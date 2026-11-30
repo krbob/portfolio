@@ -20,7 +20,7 @@ cyclonedx = "3.5.1"
 jackson = "2.22.4"
 handlebars = "4.5.7"
 jose4j = "0.9.7"
-netty = "4.2.19.Final"
+netty = "4.2.21.Final"
 
 [libraries]
 ktor-server-auth = { module = "io.ktor:ktor-server-auth", version.ref = "ktor" }
