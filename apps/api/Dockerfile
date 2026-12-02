@@ -2,7 +2,7 @@ FROM eclipse-temurin:21.0.13_9-jdk-noble@sha256:bc12ebd88ffa6dda0092940e179365b0
 
 WORKDIR /workspace
 
-COPY settings.gradle.kts settings.gradle.kts
+COPY gradle.properties settings.gradle.kts ./
 COPY build.gradle.kts build.gradle.kts
 COPY gradlew gradlew
 COPY gradle gradle
