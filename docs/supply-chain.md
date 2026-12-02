@@ -18,7 +18,8 @@ Compose definitions inherit the probe instead of duplicating or replacing its co
 HTTP 200, redirects, HTTP errors, refused connections, timeouts and independence from proxy/curlrc settings.
 Required CI also starts the production image, rejects an unavailable endpoint and waits for Docker to report it
 healthy. CI and the web image use the bundled npm to install the exact `packageManager` version and verify it
-before installing dependencies.
+before installing dependencies. If the pin includes an archive digest, the bootstrap verifies the downloaded
+tarball against that digest before installing npm.
 
 ## Dependency resolution
 

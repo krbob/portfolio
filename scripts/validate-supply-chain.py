@@ -329,7 +329,7 @@ def validate_node() -> None:
     if package.get("engines", {}).get("node") != node_version:
         fail(".node-version and package.json engines.node differ")
     package_manager = package.get("packageManager", "")
-    package_manager_match = re.fullmatch(r"npm@(\d+\.\d+\.\d+)", package_manager)
+    package_manager_match = re.fullmatch(r"npm@(\d+\.\d+\.\d+)(?:\+[a-z0-9-]+\.[a-f0-9]+)?", package_manager)
     if not package_manager_match:
         fail("packageManager must pin an exact npm version")
     if package.get("engines", {}).get("npm") != package_manager_match.group(1):
