@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { URL } from 'node:url'
 
 const { packageManager } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 if (!/^npm@\d+\.\d+\.\d+$/.test(packageManager ?? '')) {
