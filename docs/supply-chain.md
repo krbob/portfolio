@@ -17,9 +17,8 @@ the Dockerfile runs that binary during the build, so a base-image update that re
 Compose definitions inherit the probe instead of duplicating or replacing its command. Probe tests cover exact
 HTTP 200, redirects, HTTP errors, refused connections, timeouts and independence from proxy/curlrc settings.
 Required CI also starts the production image, rejects an unavailable endpoint and waits for Docker to report it
-healthy. CI and the web image
-activate Corepack's npm shim; CI also verifies that the exact `packageManager` version is in use before installing
-dependencies.
+healthy. CI and the web image use the bundled npm to install the exact `packageManager` version and verify it
+before installing dependencies.
 
 ## Dependency resolution
 

@@ -327,7 +327,7 @@ def validate_node() -> None:
     if package.get("engines", {}).get("node") != node_version:
         fail(".node-version and package.json engines.node differ")
     package_manager = package.get("packageManager", "")
-    package_manager_match = re.fullmatch(r"npm@(\d+\.\d+\.\d+)(?:\+.+)?", package_manager)
+    package_manager_match = re.fullmatch(r"npm@(\d+\.\d+\.\d+)", package_manager)
     if not package_manager_match:
         fail("packageManager must pin an exact npm version")
     if package.get("engines", {}).get("npm") != package_manager_match.group(1):
@@ -342,7 +342,7 @@ def validate_node() -> None:
     dockerfile = require_file("apps/web/Dockerfile").read_text(encoding="utf-8")
     if not re.search(rf"^FROM node:{re.escape(node_version)}-alpine@sha256:[0-9a-f]{{64}} AS build$", dockerfile, re.MULTILINE):
         fail("apps/web/Dockerfile Node image must match .node-version")
-    if "corepack enable npm" not in dockerfile:
+    if "node scripts/install-npm.mjs" not in dockerfile:
         fail("apps/web/Dockerfile must activate the packageManager-pinned npm")
 
 
@@ -362,7 +362,7 @@ def validate_ci_toolchains() -> None:
                     rf"^          {version_input}-file: {re.escape(version_file)}$", step, re.MULTILINE
                 ) or re.search(rf"^          {version_input}:", step, re.MULTILINE):
                     fail(f"{workflow_path} {action} must read {version_file} directly")
-        if "setup-node" in workflow and "corepack enable npm" not in workflow:
+        if "setup-node" in workflow and "node scripts/install-npm.mjs" not in workflow:
             fail(f"{workflow_path} must activate the packageManager-pinned npm")
 
     verify_workflow = require_file(".github/workflows/ci-verify.yml").read_text(encoding="utf-8")
