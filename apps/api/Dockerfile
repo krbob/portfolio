@@ -1,16 +1,17 @@
-FROM gradle:9.8.2-jdk21@sha256:85f8f572045bfb31874d66d7d8a2bd0c17d8cb9ad34b6a4d02f5d552b4b92c04 AS build
+FROM eclipse-temurin:21.0.13_9-jdk-noble@sha256:bc12ebd88ffa6dda0092940e179365b05aef8d813b867f9df5a1f168c9a44feb AS build
 
 WORKDIR /workspace
 
 COPY settings.gradle.kts settings.gradle.kts
 COPY build.gradle.kts build.gradle.kts
+COPY gradlew gradlew
 COPY gradle gradle
 COPY portfolio-domain portfolio-domain
 COPY contracts contracts
 COPY src src
 
-RUN --mount=type=cache,target=/home/gradle/.gradle,uid=1000,gid=1000 \
-    gradle --no-daemon installDist
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon installDist
 
 FROM eclipse-temurin:21.0.13_9-jre-noble@sha256:b4f9d2a0bc273417cf5219b7b832bbf0493ed500b7b57d5001d9f83374659060
 

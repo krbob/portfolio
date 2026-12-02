@@ -281,11 +281,13 @@ def validate_gradle() -> None:
     api_dockerfile = require_file("apps/api/Dockerfile").read_text(encoding="utf-8")
     java_major = java_version.split(".", 1)[0]
     if not re.search(
-        rf"^FROM gradle:{re.escape(distribution_match.group(1))}-jdk{re.escape(java_major)}@sha256:[0-9a-f]{{64}} AS build$",
+        rf"^FROM eclipse-temurin:{re.escape(java_major)}\.[^\s@]+-jdk-noble@sha256:[0-9a-f]{{64}} AS build$",
         api_dockerfile,
         re.MULTILINE,
     ):
-        fail("apps/api/Dockerfile Gradle and JDK build image must match the repository toolchain")
+        fail("apps/api/Dockerfile build JDK major must match the repository toolchain")
+    if "./gradlew --no-daemon installDist" not in api_dockerfile:
+        fail("apps/api/Dockerfile must build with the repository Gradle wrapper")
     if not re.search(
         rf"^FROM eclipse-temurin:{re.escape(java_major)}\.[^\s@]+-jre-noble@sha256:[0-9a-f]{{64}}$",
         api_dockerfile,

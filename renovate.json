@@ -159,7 +159,7 @@
       "groupName": "Docker images"
     },
     {
-      "description": "Keep the API runtime on Java 21 until a coordinated toolchain upgrade",
+      "description": "Keep the API build and runtime on Java 21 until a coordinated toolchain upgrade",
       "matchManagers": [
         "dockerfile"
       ],
@@ -180,19 +180,6 @@
       ],
       "groupName": "Node.js toolchain",
       "minimumGroupSize": 3
-    },
-    {
-      "description": "Keep the Gradle wrapper and API build image aligned",
-      "matchDepNames": [
-        "gradle"
-      ],
-      "matchUpdateTypes": [
-        "major",
-        "minor",
-        "patch"
-      ],
-      "groupName": "Gradle toolchain",
-      "minimumGroupSize": 2
     }
   ]
 }
