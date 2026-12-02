@@ -7,7 +7,7 @@ Portfolio treats build inputs and deployable images as separate trust boundaries
 - JDK (CI reads the exact version from `.java-version`; Gradle's Java toolchain selects that installed JDK)
 - Node.js (exact version aligned across `.node-version`, package metadata and the web build image; CI reads `.node-version`)
 - npm (exact version aligned between `packageManager`, `engines.npm` and the lockfile)
-- Gradle (exact version aligned between the wrapper and API build image, with a verified distribution SHA-256)
+- Gradle (CI and the API build image use the same checked-in wrapper, with a verified distribution SHA-256)
 
 The API and web Dockerfiles retain readable version tags but also pin every base image to an immutable manifest
 digest. The API build and runtime use Java 21, and neither runtime image updates packages from a moving
@@ -70,9 +70,8 @@ Dashboard. Existing branches can still be refreshed and merged outside that wind
 
 Kotlin and Ktor updates are grouped so their shared Gradle version-catalog inputs are tested together. TypeScript
 stays below 6 while openapi-typescript requires TypeScript 5; js-yaml 5 also remains excluded pending adoption.
-Node.js version updates wait for all three declarations (version file, package engine and Docker image); Gradle
-version updates wait for both the wrapper and Docker image. Digest-only image refreshes use the Docker images group
-without those minimum group sizes. Required CI verifies that the selected versions agree before merging. The API
+Node.js version updates wait for all three declarations (version file, package engine and Docker image). Gradle updates change the
+wrapper used by both native builds and the API image. Digest-only image refreshes use the Docker images group. Required CI verifies that the selected versions agree before merging. The API
 runtime remains on Java 21; changing its major requires a coordinated repository-toolchain and container-health
 contract upgrade rather than an isolated base-image update.
 
