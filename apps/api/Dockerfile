@@ -2,7 +2,7 @@ FROM gradle:9.8.2-jdk21@sha256:85f8f572045bfb31874d66d7d8a2bd0c17d8cb9ad34b6a4d0
 
 WORKDIR /workspace
 
-COPY settings.gradle.kts settings.gradle.kts
+COPY gradle.properties settings.gradle.kts ./
 COPY build.gradle.kts build.gradle.kts
 COPY gradle gradle
 COPY portfolio-domain portfolio-domain
