@@ -51,6 +51,7 @@ export function ChartsTab({
   pinnedBenchmarkKeys: string[]
   customBenchmarkLabels?: Record<string, string>
 }) {
+  const [performanceCurrency, setPerformanceCurrency] = useState<'PLN' | 'USD'>('PLN')
   if (historyQuery.isLoading && points.length === 0) {
     return (
       <div className="space-y-4">
@@ -98,7 +99,18 @@ export function ChartsTab({
       </div>
 
       <div className={card}>
-        <PortfolioPerformanceChart points={points} height={340} />
+        <div className="mb-4 flex justify-end">
+          <SegmentedControl
+            options={[{ value: 'PLN', label: 'PLN' }, { value: 'USD', label: 'USD' }]}
+            value={performanceCurrency}
+            onChange={setPerformanceCurrency}
+            ariaLabel={t('performanceSections.performanceCurrency')}
+          />
+        </div>
+        {performanceCurrency === 'USD' && !points.some((point) => point.portfolioPerformanceIndexUsd != null) ? (
+          <p className="text-sm text-zinc-400">{t('performanceSections.usdUnavailable')}</p>
+        ) : null}
+        <PortfolioPerformanceChart points={points} height={340} currency={performanceCurrency} />
       </div>
 
       <div className={card}>
@@ -130,6 +142,7 @@ export function ChartsTab({
       <div className={card}>
         <BenchmarkChart
           points={points}
+          currency={performanceCurrency}
           benchmarkOrder={benchmarkOrder}
           pinnedBenchmarkKeys={pinnedBenchmarkKeys}
           customBenchmarkLabels={customBenchmarkLabels}
@@ -256,6 +269,11 @@ export function ReturnsTab({
                   <abbr className="cursor-help no-underline" title={t('performance.mwrrDefinition')}>USD MWRR</abbr>
                 </th>
               )}
+              {!isReal && (
+                <th className={thRight}>
+                  <abbr className="cursor-help no-underline" title={t('performance.twrDefinition')}>USD TWR</abbr>
+                </th>
+              )}
               <th className={thRight}>{t('performanceSections.annualized')}</th>
               <th className={thRight}>{t('performanceSections.days')}</th>
             </tr>
@@ -290,6 +308,11 @@ export function ReturnsTab({
                   {!isReal && (
                     <td className={tdRight}>
                       <ReturnValue value={p.nominalUsd?.moneyWeightedReturn} available={returnsDisplayAvailable} />
+                    </td>
+                  )}
+                  {!isReal && (
+                    <td className={tdRight}>
+                      <ReturnValue value={p.nominalUsd?.timeWeightedReturn} available={returnsDisplayAvailable} />
                     </td>
                   )}
                   <td className={tdRight}>

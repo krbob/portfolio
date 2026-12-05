@@ -44,6 +44,53 @@ import java.util.UUID
 class PortfolioHistoryServiceTest {
 
     @Test
+    fun `USD index preserves FX precision beyond currency cents`() = runBlocking {
+        val fixture = historyFixture()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction())
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(prices = listOf(
+            pricePoint("2026-03-01", "4.1234"), pricePoint("2026-03-02", "4.5678")
+        ))
+        val last = fixture.service.dailyHistory().points.last()
+        assertEquals(100.0 * 4.1234 / 4.5678, requireNotNull(last.portfolioPerformanceIndexUsd).toDouble(), 0.00000001)
+    }
+
+    @Test
+    fun `USD TWR removes deposits and converts benchmark with each days FX`() = runBlocking {
+        val fixture = historyFixture()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction(grossAmount = "1000"))
+        fixture.transactionRepository.save(depositTransaction(grossAmount = "1000", tradeDate = LocalDate.parse("2026-03-02")))
+        fixture.transactionRepository.save(depositTransaction(grossAmount = "500", tradeDate = LocalDate.parse("2026-03-03"))
+            .copy(type = TransactionType.WITHDRAWAL))
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(prices = listOf(
+            pricePoint("2026-03-01", "4"), pricePoint("2026-03-02", "5"), pricePoint("2026-03-03", "4")
+        ))
+        fixture.referenceProvider.equity = ReferenceSeriesResult.Success(prices = listOf(
+            pricePoint("2026-03-01", "100"), pricePoint("2026-03-02", "110"), pricePoint("2026-03-03", "120")
+        ))
+
+        val points = fixture.service.dailyHistory().points
+
+        assertEquals(listOf(100.0, 100.0, 100.0), points.map { it.portfolioPerformanceIndex?.toDouble() })
+        assertEquals(listOf(100.0, 80.0, 100.0), points.map { it.portfolioPerformanceIndexUsd?.toDouble() })
+        assertEquals(listOf(100.0, 88.0, 120.0), points.map { it.benchmarkIndicesUsd["VWRA"]?.toDouble() })
+    }
+
+    @Test
+    fun `USD TWR never uses future FX or falls back to PLN`() = runBlocking {
+        val fixture = historyFixture()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction())
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(prices = listOf(pricePoint("2026-03-02", "4")))
+
+        val points = fixture.service.dailyHistory().points
+
+        assertTrue(points.all { it.portfolioPerformanceIndex != null })
+        assertTrue(points.all { it.portfolioPerformanceIndexUsd == null })
+    }
+
+    @Test
     fun `daily history tracks current value and contributions`() = runBlocking {
         val fixture = historyFixture()
         val account = account()

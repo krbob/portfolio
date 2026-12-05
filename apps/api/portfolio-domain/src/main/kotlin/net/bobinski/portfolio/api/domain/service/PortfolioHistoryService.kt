@@ -306,7 +306,8 @@ class PortfolioHistoryService(
 
         val enrichedPoints = attachBenchmarkIndices(
             points = points,
-            benchmarkLoads = benchmarkLoads
+            benchmarkLoads = benchmarkLoads,
+            usdPln = referenceLoads.usdPln
         )
 
         return PortfolioDailyHistory(
@@ -469,7 +470,7 @@ class PortfolioHistoryService(
 
         ReferenceLoads(
             usdPln = when (usd) {
-                is ReferenceSeriesResult.Success -> usd.prices.toLookup()
+                is ReferenceSeriesResult.Success -> usd.prices.associateTo(TreeMap()) { it.date to it.closePricePln }
                 is ReferenceSeriesResult.Failure -> TreeMap()
             },
             goldPln = when (gold) {
@@ -877,9 +878,15 @@ class PortfolioHistoryService(
 
     private fun attachBenchmarkIndices(
         points: List<PortfolioDailyHistoryPoint>,
-        benchmarkLoads: BenchmarkLoads
+        benchmarkLoads: BenchmarkLoads,
+        usdPln: TreeMap<LocalDate, BigDecimal>
     ): List<PortfolioDailyHistoryPoint> {
         val portfolioPerformanceLookup = buildPortfolioPerformanceIndex(points)
+        // End-of-day external flows use the same FX rate as the valuation. The linked
+        // USD factor is therefore the PLN factor multiplied by start FX / end FX.
+        val usdPerformance = convertIndexToUsd(portfolioPerformanceLookup, usdPln)
+        val usdBenchmarks = benchmarkLoads.indices.filterKeys { it != BenchmarkKey.INFLATION.name }
+            .mapValues { (_, index) -> convertIndexToUsd(index, usdPln) }
 
         return points.map { point ->
             val dateIndices = benchmarkLoads.indices.mapNotNull { (key, lookup) ->
@@ -887,9 +894,27 @@ class PortfolioHistoryService(
             }.toMap()
             point.copy(
                 portfolioPerformanceIndex = portfolioPerformanceLookup.lookupOn(point.date),
+                portfolioPerformanceIndexUsd = usdPerformance[point.date],
+                benchmarkIndicesUsd = usdBenchmarks.mapNotNull { (key, index) ->
+                    index[point.date]?.let { key to it }
+                }.toMap(),
                 benchmarkIndices = dateIndices
             )
         }
+    }
+
+    private fun convertIndexToUsd(
+        index: TreeMap<LocalDate, BigDecimal>,
+        usdPln: TreeMap<LocalDate, BigDecimal>
+    ): TreeMap<LocalDate, BigDecimal> {
+        if (index.isEmpty()) return TreeMap()
+        val startRate = usdPln.floorEntry(index.firstKey())?.value?.takeIf { it.signum() > 0 } ?: return TreeMap()
+        val converted = TreeMap<LocalDate, BigDecimal>()
+        for ((date, value) in index) {
+            val rate = usdPln.floorEntry(date)?.value?.takeIf { it.signum() > 0 } ?: return TreeMap()
+            converted[date] = value.multiply(startRate).divide(rate, 8, RoundingMode.HALF_UP).stripTrailingZeros()
+        }
+        return converted
     }
 
     private fun buildPortfolioPerformanceIndex(
@@ -1481,6 +1506,8 @@ data class PortfolioDailyHistoryPoint(
     val bondAllocationPct: BigDecimal,
     val cashAllocationPct: BigDecimal,
     val portfolioPerformanceIndex: BigDecimal?,
+    val portfolioPerformanceIndexUsd: BigDecimal? = null,
+    val benchmarkIndicesUsd: Map<String, BigDecimal> = emptyMap(),
     val benchmarkIndices: Map<String, BigDecimal> = emptyMap(),
     val activeHoldingCount: Int,
     val valuedHoldingCount: Int

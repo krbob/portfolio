@@ -41,6 +41,23 @@ import java.util.concurrent.atomic.AtomicInteger
 class PortfolioReturnsServiceTest {
 
     @Test
+    fun `USD TWR uses valuation FX for native USD deposits with a recorded execution rate`() = runBlocking {
+        val fixture = returnsFixture()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction(amount = "250").copy(
+            currency = "USD", fxRateToPln = BigDecimal("4.4")
+        ))
+        fixture.transactionRepository.save(interestTransaction())
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(prices = listOf(
+            pricePoint("2025-03-01", "4"), pricePoint("2026-03-01", "5")
+        ))
+
+        val result = fixture.service.returns().periods.first { it.key == ReturnPeriodKey.MAX }
+
+        assertEquals(240.0 / 275.0 - 1.0, requireNotNull(result.nominalUsd?.timeWeightedReturn).toDouble(), 0.000001)
+    }
+
+    @Test
     fun `parallel history and returns reuse one daily analytics snapshot`() = runBlocking {
         val fixture = returnsFixture(coalesceComputations = true)
         fixture.accountRepository.save(account())

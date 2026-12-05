@@ -284,6 +284,8 @@ export const portfolioMessages = {
   'performanceSections.period': { pl: 'Okres', en: 'Period' },
   'performanceSections.nominal': { pl: 'Nominalne', en: 'Nominal' },
   'performanceSections.real': { pl: 'Realne (po inflacji)', en: 'Real (inflation-adjusted)' },
+  'performanceSections.usdUnavailable': { pl: 'Brak historii kursu USD/PLN potrzebnej do obliczenia wyniku. Odśwież dane rynkowe.', en: 'USD/PLN history needed to calculate performance is unavailable. Refresh market data.' },
+  'performanceSections.performanceCurrency': { pl: 'Waluta wyniku i benchmarków', en: 'Performance and benchmark currency' },
   'performanceSections.realPln': { pl: 'PLN po inflacji', en: 'Real PLN' },
   'performanceSections.annualized': { pl: 'Rocznie', en: 'Annualized' },
   'performanceSections.days': { pl: 'Dni', en: 'Days' },

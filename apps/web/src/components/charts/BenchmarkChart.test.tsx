@@ -53,6 +53,19 @@ const orderedPoints: PortfolioDailyHistoryPoint[] = [
 describe('BenchmarkChart', () => {
   afterEach(() => cleanup())
 
+  it('uses USD portfolio and benchmark series without falling back to PLN', () => {
+    setLanguage('en')
+    const points = [
+      { ...samplePoints[0], portfolioPerformanceIndexUsd: '100', benchmarkIndicesUsd: { CUSTOM_1: '100' } },
+      { ...samplePoints[0], date: '2026-03-02', portfolioPerformanceIndexUsd: '80', benchmarkIndicesUsd: { CUSTOM_1: '88' } },
+    ]
+    render(<I18nProvider><BenchmarkChart points={points} currency="USD" customBenchmarkLabels={{ CUSTOM_1: 'USD benchmark' }} /></I18nProvider>)
+    expect(screen.getByRole('heading', { name: /USD$/ })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '80.00' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '88.00' })).toBeInTheDocument()
+    expect(screen.queryByText('Global equity')).not.toBeInTheDocument()
+  })
+
   it('localizes the benchmark legend in Polish', () => {
     setLanguage('pl')
 
@@ -62,7 +75,7 @@ describe('BenchmarkChart', () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByRole('heading', { name: 'Porównanie z benchmarkiem' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Porównanie z benchmarkiem · PLN' })).toBeInTheDocument()
     expect(screen.getAllByText('Portfel').length).toBeGreaterThan(0)
     expect(screen.getByLabelText('Wybierz benchmark')).toBeInTheDocument()
     expect(screen.queryByText(/^Portfolio$/)).not.toBeInTheDocument()

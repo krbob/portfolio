@@ -49,14 +49,14 @@ class PortfolioReadModelCacheDescriptorService(
     suspend fun dailyHistoryDescriptor(): ReadModelCacheDescriptor = descriptor(
         cacheKey = "portfolio.daily-history",
         modelName = "DAILY_HISTORY",
-        modelVersion = 12,
+        modelVersion = 13,
         preferenceUpdatedAt = preferenceUpdatedAt(PortfolioBenchmarkSettingsService.PREFERENCE_KEY)
     )
 
     suspend fun returnsDescriptor(): ReadModelCacheDescriptor = descriptor(
         cacheKey = "portfolio.returns",
         modelName = "RETURNS",
-        modelVersion = 9,
+        modelVersion = 10,
         preferenceUpdatedAt = preferenceUpdatedAt(PortfolioBenchmarkSettingsService.PREFERENCE_KEY)
     )
 
@@ -65,7 +65,7 @@ class PortfolioReadModelCacheDescriptorService(
         return descriptor(
             cacheKey = "portfolio.$model.preview",
             modelName = "${model.substringBefore('.').replace('-', '_').uppercase()}_PREVIEW",
-            modelVersion = when (model) { "daily-history" -> 12; "returns" -> 9; else -> 1 },
+            modelVersion = when (model) { "daily-history" -> 13; "returns" -> 10; else -> 1 },
             fingerprintCanonicalInputs = true,
             parameters = parameters + ("benchmarkSettings" to benchmark?.valueJson.orEmpty())
         )

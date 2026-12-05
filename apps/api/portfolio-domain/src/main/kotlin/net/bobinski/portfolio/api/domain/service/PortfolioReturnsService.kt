@@ -127,16 +127,20 @@ class PortfolioReturnsService(
             values = plnValues,
             cashFlows = plnCashFlows
         )
-        val nominalUsd = PortfolioReturnCalculator.calculateMetric(
+        val usdValues = input.history.points.mapNotNull { point ->
+            point.totalCurrentValueUsd?.let { value -> ValuationPoint(date = point.date, value = value) }
+        }
+        val usdCashFlows = input.externalCashFlows.mapNotNull { cashFlow ->
+            cashFlow.usdAmount?.let { amount -> MoneyWeightedCashFlow(date = cashFlow.date, amount = amount) }
+        }
+        val completeUsd = usdValues.size == input.history.points.size &&
+            usdCashFlows.size == input.externalCashFlows.size
+        val nominalUsd = if (completeUsd) PortfolioReturnCalculator.calculateMetric(
             start = input.window.effectiveFrom,
             end = input.history.until,
-            values = input.history.points.mapNotNull { point ->
-                point.totalCurrentValueUsd?.let { value -> ValuationPoint(date = point.date, value = value) }
-            },
-            cashFlows = input.externalCashFlows.mapNotNull { cashFlow ->
-                cashFlow.usdAmount?.let { amount -> MoneyWeightedCashFlow(date = cashFlow.date, amount = amount) }
-            }
-        )
+            values = usdValues,
+            cashFlows = usdCashFlows
+        ) else null
         val realPlnAdjustment = loadRealPlnAdjustment(
             effectiveFrom = input.window.effectiveFrom,
             end = input.history.until,
@@ -455,13 +459,9 @@ class PortfolioReturnsService(
         fxLookups: TransactionFxLookups,
         usdPlnLookup: TreeMap<LocalDate, BigDecimal>
     ): BigDecimal? {
-        val unsignedUsd = when (currency) {
-            "USD" -> grossAmount.scaleMoney(8)
-            else -> {
-                val grossPln = fxLookups.convertedAmountsOrNull(this)?.grossPln ?: return null
-                grossPln.divideBy(usdPlnLookup, tradeDate) ?: return null
-            }
-        }
+        // Value external flows at the same daily reference FX as portfolio valuations.
+        val grossPln = fxLookups.convertedAmountsOrNull(this)?.grossPln ?: return null
+        val unsignedUsd = grossPln.divideBy(usdPlnLookup, tradeDate) ?: return null
 
         return when (type) {
             TransactionType.DEPOSIT -> unsignedUsd.negate()

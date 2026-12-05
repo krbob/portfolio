@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -59,6 +59,8 @@ describe('PerformanceScreen', () => {
                 bondAllocationPct: '0.00',
                 cashAllocationPct: '14.29',
                 portfolioPerformanceIndex: '1.05',
+                portfolioPerformanceIndexUsd: '100',
+                benchmarkIndicesUsd: { CUSTOM_1: '100' },
                 benchmarkIndices: {
                   CUSTOM_1: '1.04',
                   VWRA: '1.03',
@@ -165,6 +167,9 @@ describe('PerformanceScreen', () => {
 
     expect(screen.getByRole('option', { name: 'Europa 600' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /miks docelowy/i })).not.toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Waluta wyniku i benchmarków' })).getByRole('button', { name: 'USD' }))
+    expect(screen.getByRole('heading', { name: 'Wynik portfela · USD' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Porównanie z benchmarkiem · USD' })).toBeInTheDocument()
   })
 
   it.each([false, true])('keeps returns visible, including after a failed preview refresh (%s)', async (failRefresh) => {

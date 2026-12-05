@@ -86,6 +86,14 @@ valuation pair the application removes the external flow from the current value,
 previous value and geometrically links the resulting factors. The selected-period TWR is the total
 linked factor minus one; annualized TWR uses a 365-day exponent.
 
+The performance and benchmark charts offer PLN and USD, defaulting to PLN. USD indices use each
+historical day's USD/PLN reference rate: the PLN index factor is multiplied by start FX / end FX.
+This preserves the removal of external flows, including deposits and withdrawals during the period.
+Period USD returns value external flows at the same daily FX rate as portfolio valuations. A missing
+starting FX rate makes the USD index unavailable; a later rate is never substituted for it. The
+returns table includes USD TWR alongside USD MWRR. Chart benchmarks follow the selected currency;
+the Polish CPI benchmark is only shown in PLN.
+
 TWR requires a usable start value and complete valuation points. It is intentionally withheld when
 data gaps would make the chain misleading.
 

@@ -169,6 +169,8 @@ data class PortfolioDailyHistoryPointResponse(
     val bondAllocationPct: String,
     val cashAllocationPct: String,
     val portfolioPerformanceIndex: String?,
+    val portfolioPerformanceIndexUsd: String? = null,
+    val benchmarkIndicesUsd: Map<String, String> = emptyMap(),
     val benchmarkIndices: Map<String, String> = emptyMap(),
     val activeHoldingCount: Int,
     val valuedHoldingCount: Int
@@ -514,6 +516,8 @@ internal fun PortfolioDailyHistoryPoint.toResponse(): PortfolioDailyHistoryPoint
     bondAllocationPct = bondAllocationPct.toPlainString(),
     cashAllocationPct = cashAllocationPct.toPlainString(),
     portfolioPerformanceIndex = portfolioPerformanceIndex?.toPlainString(),
+    portfolioPerformanceIndexUsd = portfolioPerformanceIndexUsd?.toPlainString(),
+    benchmarkIndicesUsd = benchmarkIndicesUsd.mapValues { (_, value) -> value.toPlainString() },
     benchmarkIndices = benchmarkIndices.mapValues { (_, value) -> value.toPlainString() },
     activeHoldingCount = activeHoldingCount,
     valuedHoldingCount = valuedHoldingCount

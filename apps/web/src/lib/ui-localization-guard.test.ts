@@ -20,6 +20,7 @@ const allowedRawUiLiterals = new Set([
   'REPLACE',
   'USD',
   'USD MWRR',
+  'USD TWR',
   'VWCE',
   'VWCE.DE',
   'YYYY-MM-DD',

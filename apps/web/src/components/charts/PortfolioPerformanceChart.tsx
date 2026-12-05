@@ -9,9 +9,10 @@ import { PerformanceIndexChart, type PerformanceIndexSeriesConfig } from './Perf
 interface PortfolioPerformanceChartProps {
   points: PortfolioDailyHistoryPoint[]
   height?: number
+  currency?: 'PLN' | 'USD'
 }
 
-export function PortfolioPerformanceChart({ points, height = 320 }: PortfolioPerformanceChartProps) {
+export function PortfolioPerformanceChart({ points, height = 320, currency = 'PLN' }: PortfolioPerformanceChartProps) {
   const series = useMemo<PerformanceIndexSeriesConfig[]>(
     () => [
       {
@@ -20,10 +21,10 @@ export function PortfolioPerformanceChart({ points, height = 320 }: PortfolioPer
         color: chartPalette.performance,
         lineWidth: 3,
         lineStyle: LineStyle.Solid,
-        getValue: (point) => point.portfolioPerformanceIndex,
+        getValue: (point) => currency === 'USD' ? point.portfolioPerformanceIndexUsd : point.portfolioPerformanceIndex,
       },
     ],
-    [],
+    [currency],
   )
 
   return (
@@ -31,7 +32,7 @@ export function PortfolioPerformanceChart({ points, height = 320 }: PortfolioPer
       points={points}
       series={series}
       height={height}
-      title={t('portfolioPerformance.title')}
+      title={`${t('portfolioPerformance.title')} · ${currency}`}
       subtitle={t('portfolioPerformance.subtitle')}
       legend={<ChartLegendItem color={chartPalette.performance} label={t('portfolioPerformance.legend')} />}
     />

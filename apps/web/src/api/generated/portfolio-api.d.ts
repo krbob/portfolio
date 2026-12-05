@@ -1387,6 +1387,10 @@ export interface components {
             bondAllocationPct: string;
             cashAllocationPct: string;
             portfolioPerformanceIndex?: string | null;
+            portfolioPerformanceIndexUsd?: string | null;
+            benchmarkIndicesUsd?: {
+                [key: string]: string;
+            };
             benchmarkIndices?: {
                 [key: string]: string;
             };

@@ -300,6 +300,8 @@ private fun PortfolioDailyHistoryPoint.toRefreshResponse(): PortfolioDailyHistor
     bondAllocationPct = bondAllocationPct.toPlainString(),
     cashAllocationPct = cashAllocationPct.toPlainString(),
     portfolioPerformanceIndex = portfolioPerformanceIndex?.toPlainString(),
+    portfolioPerformanceIndexUsd = portfolioPerformanceIndexUsd?.toPlainString(),
+    benchmarkIndicesUsd = benchmarkIndicesUsd.mapValues { (_, value) -> value.toPlainString() },
     benchmarkIndices = benchmarkIndices.mapValues { (_, v) -> v.toPlainString() },
     activeHoldingCount = activeHoldingCount,
     valuedHoldingCount = valuedHoldingCount

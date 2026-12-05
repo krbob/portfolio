@@ -29,6 +29,7 @@ type BenchmarkChartMode = 'single' | 'compare'
 interface BenchmarkChartProps {
   points: PortfolioDailyHistoryPoint[]
   height?: number
+  currency?: 'PLN' | 'USD'
   customBenchmarkLabels?: Record<string, string>
   benchmarkOrder?: string[]
   pinnedBenchmarkKeys?: string[]
@@ -37,6 +38,7 @@ interface BenchmarkChartProps {
 export function BenchmarkChart({
   points,
   height = 300,
+  currency = 'PLN',
   customBenchmarkLabels,
   benchmarkOrder,
   pinnedBenchmarkKeys,
@@ -47,14 +49,15 @@ export function BenchmarkChart({
     if (points.length === 0) return []
     const keysWithData = new Set<string>()
     for (const point of points) {
-      if (point.benchmarkIndices) {
-        for (const key of Object.keys(point.benchmarkIndices)) {
+      const indices = currency === 'USD' ? point.benchmarkIndicesUsd : point.benchmarkIndices
+      if (indices) {
+        for (const key of Object.keys(indices)) {
           keysWithData.add(key)
         }
       }
     }
     return orderAvailableBenchmarkKeys(keysWithData, benchmarkOrder)
-  }, [benchmarkOrder, points])
+  }, [benchmarkOrder, points, currency])
 
   const defaultCompareKeys = useMemo(() => {
     const pinnedSet = new Set(pinnedBenchmarkKeys ?? [])
@@ -100,7 +103,7 @@ export function BenchmarkChart({
         : BENCHMARK_LINE_COLOR,
       lineWidth: 2 as const,
       lineStyle: mode === 'compare' ? LineStyle.Solid : LineStyle.Dashed,
-      getValue: (point: PortfolioDailyHistoryPoint) => point.benchmarkIndices?.[key],
+      getValue: (point: PortfolioDailyHistoryPoint) => currency === 'USD' ? point.benchmarkIndicesUsd?.[key] : point.benchmarkIndices?.[key],
     }))
 
     return [
@@ -110,11 +113,11 @@ export function BenchmarkChart({
         color: chartPalette.portfolio,
         lineWidth: 3,
         lineStyle: LineStyle.Solid,
-        getValue: (point) => point.portfolioPerformanceIndex,
+        getValue: (point) => currency === 'USD' ? point.portfolioPerformanceIndexUsd : point.portfolioPerformanceIndex,
       },
       ...benchmarkSeries,
     ]
-  }, [customBenchmarkLabels, desiredKeys, language, mode])
+  }, [customBenchmarkLabels, desiredKeys, language, mode, currency])
 
   const compareLegendItems = resolvedCompareKeys.map((key, index) => ({
     key,
@@ -139,7 +142,7 @@ export function BenchmarkChart({
       points={points}
       series={chartSeries}
       height={height}
-      title={t('benchmark.title')}
+      title={`${t('benchmark.title')} · ${currency}`}
       subtitle={t('benchmark.subtitle')}
       legend={
         <div className="flex max-w-[720px] flex-wrap items-center justify-end gap-x-4 gap-y-2">
