@@ -93,7 +93,7 @@ PY
 }
 
 assert_fixture_requests() {
-  STOCK_REQUESTS=$1 EDO_REQUESTS=$2 python3 - <<'PY'
+  STOCK_REQUESTS=$1 EDO_REQUESTS=$2 RETURNS_JSON=$3 python3 - <<'PY'
 import json
 import os
 
@@ -103,6 +103,12 @@ assert sum(count for path, count in stock.items() if path.startswith("/v1/quote/
 assert sum(count for path, count in stock.items() if path.startswith("/v1/history/")) > 0, stock
 assert edo.get("/v1/edo/value", 0) > 0, edo
 assert edo.get("/v1/inflation/monthly", 0) > 0, edo
+assert edo.get("/bls/timeseries/data/", 0) > 0, edo
+returns = json.loads(os.environ["RETURNS_JSON"])
+full_period = next(period for period in returns["periods"] if period["key"] == "MAX")
+assert full_period.get("realUsd", {}).get("timeWeightedReturn") is not None, full_period
+assert full_period.get("usdInflationUntil") is not None, full_period
+assert full_period.get("usdInflationFromCache", False) is False, full_period
 PY
 }
 
@@ -131,9 +137,10 @@ readiness=$(curl -sSf "$API_BASE_URL/v1/readiness/details")
 overview_via_web=$(curl -sSf "$WEB_BASE_URL/api/v1/portfolio/overview")
 assert_strict_state "$overview" "$holdings" "$readiness" "$overview_via_web"
 
+returns=$(curl -sSf "$API_BASE_URL/v1/portfolio/returns")
 stock_requests=$(curl -sSf "$STOCK_FIXTURE_URL/__requests")
 edo_requests=$(curl -sSf "$EDO_FIXTURE_URL/__requests")
-assert_fixture_requests "$stock_requests" "$edo_requests"
+assert_fixture_requests "$stock_requests" "$edo_requests" "$returns"
 
 cd "$PROJECT_ROOT/apps/web"
 PORTFOLIO_E2E_BASE_URL="$WEB_BASE_URL" npm run test:e2e -- --grep @smoke

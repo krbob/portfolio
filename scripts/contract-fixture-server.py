@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Deterministic Stock Analyst / EDO HTTP fixtures for strict ecosystem smoke tests."""
+"""Deterministic Stock Analyst / EDO / BLS HTTP fixtures for strict ecosystem smoke tests."""
 
 import argparse
 import datetime as dt
@@ -46,6 +46,30 @@ class FixtureHandler(BaseHTTPRequestHandler):
             self.stock_response(parsed)
         else:
             self.edo_response(parsed)
+
+    def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
+        path = urlparse(self.path).path
+        if self.server.fixture_kind != "edo" or path != "/bls/timeseries/data/":
+            self.respond({"error": "unknown fixture path"}, HTTPStatus.NOT_FOUND)
+            return
+        self.server.request_counts[path] = self.server.request_counts.get(path, 0) + 1
+        try:
+            request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            first, last = int(request["startyear"]), int(request["endyear"])
+            if request["seriesid"] != ["CUUR0000SA0"] or not 1 <= last - first + 1 <= 10:
+                raise ValueError("unsupported CPI query")
+        except (ValueError, KeyError, TypeError):
+            self.respond({"status": "REQUEST_NOT_PROCESSED", "message": ["Invalid CPI request"]})
+            return
+        today = dt.date.today().replace(day=1)
+        points = [
+            {"year": str(year), "period": f"M{month:02d}",
+             "value": f"{100 + (year - 1900) * 0.6 + month * 0.05:.3f}"}
+            for year in range(first, last + 1) for month in range(1, 13)
+            if dt.date(year, month, 1) < today
+        ]
+        self.respond({"status": "REQUEST_SUCCEEDED", "message": [],
+                      "Results": {"series": [{"seriesID": "CUUR0000SA0", "data": points}]}})
 
     def stock_response(self, parsed) -> None:
         if parsed.path in {"/health", "/healthz", "/readyz"}:
