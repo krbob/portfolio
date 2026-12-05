@@ -22,6 +22,7 @@ interface PerformanceIndexChartProps {
   title?: string
   subtitle?: string
   legend?: ReactNode
+  headerControl?: ReactNode
 }
 
 const performanceIndexPriceFormat = { type: 'price' as const, minMove: 0.01, precision: 2 }
@@ -33,6 +34,7 @@ export function PerformanceIndexChart({
   title,
   subtitle,
   legend,
+  headerControl,
 }: PerformanceIndexChartProps) {
   const chartRef = useRef<IChartApi | null>(null)
   const hasMountedRef = useRef(false)
@@ -118,6 +120,7 @@ export function PerformanceIndexChart({
       title={title}
       subtitle={subtitle}
       legend={legend}
+      headerControl={headerControl}
       dataTable={
         <ChartDataTable
           caption={title ?? t('chart.data')}

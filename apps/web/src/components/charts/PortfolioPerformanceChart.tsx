@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { LineStyle } from 'lightweight-charts'
 import type { PortfolioDailyHistoryPoint } from '../../api/read-model'
 import { chartPalette } from '../../lib/chart-theme'
@@ -10,9 +10,10 @@ interface PortfolioPerformanceChartProps {
   points: PortfolioDailyHistoryPoint[]
   height?: number
   currency?: 'PLN' | 'USD'
+  headerControl?: ReactNode
 }
 
-export function PortfolioPerformanceChart({ points, height = 320, currency = 'PLN' }: PortfolioPerformanceChartProps) {
+export function PortfolioPerformanceChart({ points, height = 320, currency = 'PLN', headerControl }: PortfolioPerformanceChartProps) {
   const series = useMemo<PerformanceIndexSeriesConfig[]>(
     () => [
       {
@@ -35,6 +36,7 @@ export function PortfolioPerformanceChart({ points, height = 320, currency = 'PL
       title={`${t('portfolioPerformance.title')} · ${currency}`}
       subtitle={t('portfolioPerformance.subtitle')}
       legend={<ChartLegendItem color={chartPalette.performance} label={t('portfolioPerformance.legend')} />}
+      headerControl={headerControl}
     />
   )
 }

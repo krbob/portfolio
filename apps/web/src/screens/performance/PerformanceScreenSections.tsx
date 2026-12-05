@@ -99,18 +99,22 @@ export function ChartsTab({
       </div>
 
       <div className={card}>
-        <div className="mb-4 flex justify-end">
-          <SegmentedControl
-            options={[{ value: 'PLN', label: 'PLN' }, { value: 'USD', label: 'USD' }]}
-            value={performanceCurrency}
-            onChange={setPerformanceCurrency}
-            ariaLabel={t('performanceSections.performanceCurrency')}
-          />
-        </div>
+        <PortfolioPerformanceChart
+          points={points}
+          height={340}
+          currency={performanceCurrency}
+          headerControl={(
+            <SegmentedControl
+              options={[{ value: 'PLN', label: 'PLN' }, { value: 'USD', label: 'USD' }]}
+              value={performanceCurrency}
+              onChange={setPerformanceCurrency}
+              ariaLabel={t('performanceSections.performanceCurrency')}
+            />
+          )}
+        />
         {performanceCurrency === 'USD' && !points.some((point) => point.portfolioPerformanceIndexUsd != null) ? (
           <p className="text-sm text-zinc-400">{t('performanceSections.usdUnavailable')}</p>
         ) : null}
-        <PortfolioPerformanceChart points={points} height={340} currency={performanceCurrency} />
       </div>
 
       <div className={card}>
