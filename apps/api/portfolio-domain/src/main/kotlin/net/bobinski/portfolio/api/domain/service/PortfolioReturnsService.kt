@@ -149,15 +149,16 @@ class PortfolioReturnsService(
             end = input.history.until,
             values = plnValues,
             cashFlows = plnCashFlows
-        )
+        ) as? RealAdjustmentResult.Available
 
-        val realUsdAdjustment = if (completeUsd && usdInflationAdjustmentProvider != null) loadRealAdjustment(
+        val realUsdResult = if (completeUsd && usdInflationAdjustmentProvider != null) loadRealAdjustment(
             effectiveFrom = input.window.effectiveFrom,
             end = input.history.until,
             values = usdValues,
             cashFlows = usdCashFlows,
             provider = usdInflationAdjustmentProvider
         ) else null
+        val realUsdAdjustment = realUsdResult as? RealAdjustmentResult.Available
 
         return PortfolioReturnPeriod(
             key = input.window.definition.key,
@@ -173,6 +174,7 @@ class PortfolioReturnsService(
             realUsd = realUsdAdjustment?.metric,
             usdInflation = realUsdAdjustment?.inflationWindow,
             usdInflationFromCache = realUsdAdjustment?.fromCache ?: false,
+            usdInflationMissingMonth = (realUsdResult as? RealAdjustmentResult.Unavailable)?.missingCpiMonth,
             inflation = realPlnAdjustment?.inflationWindow,
             breakdown = PortfolioReturnBreakdownCalculator.calculate(
                 start = input.window.effectiveFrom,
@@ -417,39 +419,42 @@ class PortfolioReturnsService(
         values: List<ValuationPoint>,
         cashFlows: List<MoneyWeightedCashFlow>,
         provider: InflationAdjustmentProvider = inflationAdjustmentProvider
-    ): RealAdjustment? {
+    ): RealAdjustmentResult {
         val realFromMonth = inflationSupport.alignedRealStartMonth(effectiveFrom)
         val requestedUntilExclusive = inflationSupport.latestCompletePortfolioMonthExclusive(end)
         val adjustment = provider.cumulativeBetween(realFromMonth, requestedUntilExclusive)
-            as? InflationAdjustmentResult.Success ?: return null
+        if (adjustment is InflationAdjustmentResult.Failure) {
+            return RealAdjustmentResult.Unavailable(adjustment.missingMonth)
+        }
+        adjustment as InflationAdjustmentResult.Success
         val realUntilExclusive = adjustment.until
         val multiplier = adjustment.multiplier
-        if (realUntilExclusive <= realFromMonth || multiplier.signum() <= 0) return null
+        if (realUntilExclusive <= realFromMonth || multiplier.signum() <= 0) return RealAdjustmentResult.Unavailable()
 
-        val earliestValueDate = values.minOfOrNull { it.date } ?: return null
+        val earliestValueDate = values.minOfOrNull { it.date } ?: return RealAdjustmentResult.Unavailable()
         val realFrom = maxOf(realFromMonth.atDay(1), earliestValueDate)
         val realUntil = realUntilExclusive.atDay(1).minusDays(1)
         if (!realFrom.isBefore(realUntil)) {
-            return null
+            return RealAdjustmentResult.Unavailable()
         }
         val nominalMetric = PortfolioReturnCalculator.calculateMetric(
             start = realFrom,
             end = realUntil,
             values = values,
             cashFlows = cashFlows
-        ) ?: return null
+        ) ?: return RealAdjustmentResult.Unavailable()
         val inflationWindow = InflationWindow(
             from = realFromMonth,
             until = realUntilExclusive,
             multiplier = multiplier
         )
 
-        return RealAdjustment(
+        return RealAdjustmentResult.Available(
             metric = PortfolioReturnCalculator.adjustForInflation(
                 metric = nominalMetric,
                 inflation = inflationWindow,
                 periodDayCount = ChronoUnit.DAYS.between(realFrom, realUntil)
-            ) ?: return null,
+            ) ?: return RealAdjustmentResult.Unavailable(),
             inflationWindow = inflationWindow,
             fromCache = adjustment.fromCache
         )
@@ -531,11 +536,15 @@ class PortfolioReturnsService(
         val effectiveFrom: LocalDate
     )
 
-    private data class RealAdjustment(
-        val metric: ReturnMetric,
-        val inflationWindow: InflationWindow,
-        val fromCache: Boolean
-    )
+    private sealed interface RealAdjustmentResult {
+        data class Available(
+            val metric: ReturnMetric,
+            val inflationWindow: InflationWindow,
+            val fromCache: Boolean
+        ) : RealAdjustmentResult
+
+        data class Unavailable(val missingCpiMonth: YearMonth? = null) : RealAdjustmentResult
+    }
 
     private data class PerformanceIndexPoint(
         val date: LocalDate,
@@ -624,6 +633,7 @@ data class PortfolioReturnPeriod(
     val realUsd: ReturnMetric? = null,
     val usdInflation: InflationWindow? = null,
     val usdInflationFromCache: Boolean = false,
+    val usdInflationMissingMonth: YearMonth? = null,
     val inflation: InflationWindow?,
     val breakdown: ReturnBreakdown?,
     val benchmarks: List<BenchmarkComparison>

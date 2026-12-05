@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { PortfolioReturnPeriod } from '../src/api/read-model'
 
 for (const width of [1440, 390]) {
   test(`TWR currency control shares a compact chart header at ${width}px @smoke`, async ({ page }) => {
@@ -33,6 +34,27 @@ for (const width of [1440, 390]) {
     expect(bounds).not.toBeNull()
     expect(bounds!.x).toBeGreaterThanOrEqual(0)
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+  })
+
+  test(`real returns keep CPI coverage and missing data explanations in the table at ${width}px @smoke`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 })
+    await mockPerformanceApi(page, [
+      realReturnPeriod,
+      {
+        ...realReturnPeriod, key: 'MAX', label: 'MAX', from: '2025-11-07', clippedToInception: true,
+        realUsd: null, usdInflationFrom: null, usdInflationUntil: null, usdInflationMissingMonth: '2025-10',
+      },
+    ])
+    await page.goto('/performance')
+    await page.getByRole('tab', { name: 'Zwroty', exact: true }).click()
+    await page.getByRole('button', { name: 'Realne (po inflacji)' }).click()
+    const table = page.getByRole('table')
+    await expect(table.getByText('Brak CPI USA za październik 2025.')).toBeVisible()
+    await expect(table.getByText('styczeń 2026 – październik 2026', { exact: true })).toHaveCount(3)
+    await expect(table.getByRole('row', { name: /^YTD / }).getByText('+2,64%', { exact: true })).toBeVisible()
+    await expect(page.getByText(/^Realny (PLN|USD)/)).toHaveCount(0)
+    const overflow = await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(1)
   })
 }
 
@@ -112,7 +134,18 @@ async function geometry(
   }
 }
 
-async function mockPerformanceApi(page: Page) {
+const realReturnPeriod: PortfolioReturnPeriod = {
+  key: 'YTD', label: 'YTD', requestedFrom: '2026-01-01', from: '2026-01-01', until: '2026-12-05',
+  clippedToInception: false, dayCount: 338, benchmarks: [],
+  nominalPln: { moneyWeightedReturn: '0.1997', timeWeightedReturn: '0.1865' },
+  nominalUsd: { moneyWeightedReturn: '0.0254', timeWeightedReturn: '0.0376' },
+  realPln: { moneyWeightedReturn: '0.1484', timeWeightedReturn: '0.1338' },
+  realUsd: { moneyWeightedReturn: '0.0264', timeWeightedReturn: '0.0284' },
+  inflationFrom: '2026-01', inflationUntil: '2026-11',
+  usdInflationFrom: '2026-01', usdInflationUntil: '2026-11',
+}
+
+async function mockPerformanceApi(page: Page, periods: PortfolioReturnPeriod[] = []) {
   const points = [
     historyPoint('2026-07-12', '205000.00', '51250.00', '34.166667'),
     historyPoint('2026-07-13', '210000.00', '52500.00', '35.000000'),
@@ -175,7 +208,10 @@ async function mockPerformanceApi(page: Page) {
         points,
       }
     } else if (pathname.endsWith('/portfolio/returns')) {
-      body = { asOf: '2026-07-13', periods: [] }
+      body = {
+        asOf: '2026-12-05', periods, rollingReturns: [],
+        drawdowns: { current: null, max: null, observations: [], episodes: [] },
+      }
     } else if (pathname.endsWith('/portfolio/benchmark-settings')) {
       body = { enabledKeys: [], pinnedKeys: [], customBenchmarks: [], options: [] }
     } else {

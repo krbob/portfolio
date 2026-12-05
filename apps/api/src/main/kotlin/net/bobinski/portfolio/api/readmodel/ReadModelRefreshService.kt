@@ -330,6 +330,7 @@ private fun PortfolioReturnPeriod.toRefreshResponse(): PortfolioReturnPeriodResp
     usdInflationUntil = usdInflation?.until?.toString(),
     usdInflationMultiplier = usdInflation?.multiplier?.toPlainString(),
     usdInflationFromCache = usdInflationFromCache,
+    usdInflationMissingMonth = usdInflationMissingMonth?.toString(),
     inflationFrom = inflation?.from?.toString(),
     inflationUntil = inflation?.until?.toString(),
     inflationMultiplier = inflation?.multiplier?.toPlainString(),

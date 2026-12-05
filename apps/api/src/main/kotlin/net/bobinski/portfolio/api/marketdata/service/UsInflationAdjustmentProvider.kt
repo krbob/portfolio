@@ -25,8 +25,12 @@ class UsInflationAdjustmentProvider(
 
     override suspend fun cumulativeBetween(from: YearMonth, untilExclusive: YearMonth): InflationAdjustmentResult = mutex.withLock {
         val data = loadLevels(from)
-        val start = data.points[from.minusMonths(1)]
-            ?: return InflationAdjustmentResult.Failure(data.issue ?: "US CPI is missing for ${from.minusMonths(1)}.")
+        val startMonth = from.minusMonths(1)
+        val start = data.points[startMonth]
+            ?: return InflationAdjustmentResult.Failure(
+                reason = data.issue ?: "US CPI is missing for $startMonth.",
+                missingMonth = startMonth.takeIf { data.issue == null || data.points.containsKey(it) }
+            )
         val last = data.points.filter { (month, value) -> month >= from && month < untilExclusive && value != null }
             .maxByOrNull { it.key }
             ?: return InflationAdjustmentResult.Failure(data.issue ?: "US CPI has not been published for this period yet.")

@@ -58,7 +58,12 @@ class UsInflationAdjustmentProviderTest {
             val result = f.provider.cumulativeBetween(YearMonth.parse("2025-10"), MARCH) as InflationAdjustmentResult.Success
             assertEquals(1.01, result.multiplier.toDouble())
             assertTrue(f.provider.monthlySeries(YearMonth.parse("2025-10"), MARCH) is InflationSeriesResult.Failure)
-            assertTrue(f.provider.cumulativeBetween(YearMonth.parse("2025-11"), MARCH) is InflationAdjustmentResult.Failure)
+            val unavailable = f.provider.cumulativeBetween(YearMonth.parse("2025-11"), MARCH) as InflationAdjustmentResult.Failure
+            assertEquals(YearMonth.parse("2025-10"), unavailable.missingMonth)
+            f.clock.advance(Duration.ofDays(1))
+            f.statusCode = 503
+            val cachedGap = f.provider.cumulativeBetween(YearMonth.parse("2025-11"), MARCH) as InflationAdjustmentResult.Failure
+            assertEquals(unavailable.missingMonth, cachedGap.missingMonth)
             assertTrue(f.provider.cumulativeBetween(JANUARY, MARCH) is InflationAdjustmentResult.Success)
         }
     }
@@ -98,7 +103,8 @@ class UsInflationAdjustmentProviderTest {
     fun `BLS quota errors inside HTTP 200 are failures without a fabricated result`() = runBlocking {
         Fixture().use { f ->
             f.bodyOverride = """{"status":"REQUEST_NOT_PROCESSED","message":["Daily threshold exceeded"]}"""
-            assertTrue(f.provider.cumulativeBetween(JANUARY, MARCH) is InflationAdjustmentResult.Failure)
+            val unavailable = f.provider.cumulativeBetween(JANUARY, MARCH) as InflationAdjustmentResult.Failure
+            assertNull(unavailable.missingMonth)
             assertTrue(f.provider.cumulativeBetween(JANUARY, MARCH) is InflationAdjustmentResult.Failure)
             assertEquals(1, f.requests.size)
         }

@@ -105,7 +105,9 @@ PLN uses Polish CPI from EDO Calculator. USD uses BLS CPI-U all items, US city a
 adjusted (`CUUR0000SA0`). Its multiplier is the last published index in the supported window divided
 by the index for the month immediately before the window starts. An unreported month inside that
 window (such as October 2025) does not invalidate this endpoint ratio; no monthly rate is invented.
-A missing starting index makes real USD unavailable. Deflation is retained. The API and returns table
+A missing starting index makes real USD unavailable; the API identifies the missing CPI month and the
+returns table explains it next to the affected USD result. A provider outage without cached evidence
+of a missing month uses a general unavailable message. Deflation is retained. The API and returns table
 carry separate CPI ranges for PLN and USD because publication coverage can differ. Dates shown below
 the results include the last covered month, while API `until` month boundaries are exclusive. Cached
 US CPI following a provider failure is explicitly marked. Real USD measures US consumer purchasing

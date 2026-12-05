@@ -34,7 +34,8 @@ sealed interface InflationAdjustmentResult {
     ) : InflationAdjustmentResult
 
     data class Failure(
-        val reason: String
+        val reason: String,
+        val missingMonth: YearMonth? = null
     ) : InflationAdjustmentResult
 }
 

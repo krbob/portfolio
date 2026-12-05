@@ -62,12 +62,20 @@ class PortfolioReturnsServiceTest {
         assertEquals(YearMonth.parse("2026-02"), result.usdInflation?.until)
         assertEquals(YearMonth.parse("2026-03"), result.inflation?.until)
         assertTrue(result.usdInflationFromCache)
-        fixture.usdInflationProvider.between = InflationAdjustmentResult.Failure("US CPI boundary missing")
+        assertNull(result.usdInflationMissingMonth)
+        fixture.usdInflationProvider.between = InflationAdjustmentResult.Failure(
+            "US CPI boundary missing", missingMonth = YearMonth.parse("2025-02")
+        )
         val unavailable = fixture.service.returns().periods.first { it.key == ReturnPeriodKey.MAX }
         assertNull(unavailable.realUsd)
         assertNull(unavailable.usdInflation)
+        assertEquals(YearMonth.parse("2025-02"), unavailable.usdInflationMissingMonth)
         assertNotNull(unavailable.nominalUsd)
         assertNotNull(unavailable.realPln)
+        fixture.usdInflationProvider.between = InflationAdjustmentResult.Failure("US CPI request failed")
+        val outage = fixture.service.returns().periods.first { it.key == ReturnPeriodKey.MAX }
+        assertNull(outage.realUsd)
+        assertNull(outage.usdInflationMissingMonth)
     }
 
     @Test

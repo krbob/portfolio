@@ -203,8 +203,6 @@ export function ReturnsTab({
     )
   }
 
-  const realCoverageUntil = findRealCoverageMonth(data.periods, 'PLN')
-  const realUsdCoverageUntil = findRealCoverageMonth(data.periods, 'USD')
   const selectedPeriod = findSelectedReturnPeriod(data.periods, period)
   const selectedBenchmarkPeriod = selectedPeriod?.benchmarks.length ? selectedPeriod : null
   const isReal = returnsMode === 'real'
@@ -250,20 +248,7 @@ export function ReturnsTab({
           value={returnsMode}
           onChange={(v) => setReturnsMode(v as 'nominal' | 'real')}
         />
-        {isReal && realCoverageUntil ? (
-          <p className="text-xs text-zinc-400">
-            {formatMessage(t('performanceSections.cpiCoverageNote'), { coverageUntil: realCoverageUntil })}
-          </p>
-        ) : null}
       </div>
-
-      {isReal ? (
-        <p className="text-xs text-zinc-400">
-          {realUsdCoverageUntil
-            ? formatMessage(t('performanceSections.usCpiCoverageNote'), { coverageUntil: realUsdCoverageUntil })
-            : t('performanceSections.usCpiUnavailable')}
-        </p>
-      ) : null}
 
       <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
       <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900">
@@ -314,6 +299,13 @@ export function ReturnsTab({
                   <td className={tdRight}>
                     <ReturnValue value={usd?.moneyWeightedReturn} available={returnsDisplayAvailable} />
                     {isReal && <RealReturnCoverage from={p.usdInflationFrom} until={p.usdInflationUntil} />}
+                    {isReal && returnsDisplayAvailable && !usd && (
+                      <p className="mt-1 text-xs text-zinc-400">
+                        {p.usdInflationMissingMonth
+                          ? formatMessage(t('performanceSections.usCpiMissingMonth'), { month: formatYearMonth(p.usdInflationMissingMonth) })
+                          : t('performanceSections.realUsdUnavailable')}
+                      </p>
+                    )}
                     {isReal && p.usdInflationFromCache && (
                       <p className="text-xs text-amber-300">{t('performanceSections.usCpiCached')}</p>
                     )}
@@ -898,14 +890,6 @@ function returnColor(value: string | null | undefined, available = true) {
   if (n > 0) return 'text-emerald-400'
   if (n < 0) return 'text-red-400'
   return 'text-zinc-400'
-}
-
-function findRealCoverageMonth(periods: PortfolioReturnPeriod[], currency: 'PLN' | 'USD') {
-  const exclusiveCoverageMonth = periods
-    .map((period) => currency === 'USD' ? period.usdInflationUntil : period.inflationUntil)
-    .find((value): value is string => Boolean(value))
-
-  return lastCoveredMonth(exclusiveCoverageMonth)
 }
 
 function RealReturnCoverage({ from, until }: { from?: string | null; until?: string | null }) {

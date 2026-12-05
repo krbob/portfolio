@@ -1458,6 +1458,7 @@ export interface components {
             usdInflationUntil?: string | null;
             usdInflationMultiplier?: string | null;
             usdInflationFromCache?: boolean;
+            usdInflationMissingMonth?: string | null;
             inflationFrom?: string | null;
             inflationUntil?: string | null;
             inflationMultiplier?: string | null;
