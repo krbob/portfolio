@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import net.bobinski.portfolio.api.domain.model.Transaction
 import net.bobinski.portfolio.api.domain.model.TransactionType
 import net.bobinski.portfolio.api.domain.repository.TransactionRepository
+import net.bobinski.portfolio.api.marketdata.service.InflationAdjustmentResult
 import net.bobinski.portfolio.api.marketdata.service.InflationAdjustmentProvider
 import net.bobinski.portfolio.api.marketdata.service.ReferenceSeriesProvider
 import net.bobinski.portfolio.api.marketdata.service.ReferenceSeriesResult
@@ -27,7 +28,8 @@ class PortfolioReturnsService(
     private val benchmarkSettingsService: PortfolioBenchmarkSettingsService,
     private val clock: Clock,
     private val cacheDescriptorService: PortfolioReadModelCacheDescriptorService? = null,
-    private val computationCoordinator: ReadModelComputationCoordinator? = null
+    private val computationCoordinator: ReadModelComputationCoordinator? = null,
+    private val usdInflationAdjustmentProvider: InflationAdjustmentProvider? = null
 ) {
     private val inflationSupport = PortfolioInflationSupport(inflationAdjustmentProvider)
 
@@ -80,6 +82,7 @@ class PortfolioReturnsService(
             )
         }
         val inception = history.from
+        usdInflationAdjustmentProvider?.cumulativeBetween(YearMonth.from(inception), YearMonth.from(history.until))
         val benchmarkSettings = benchmarkSettingsService.settings()
         val periods = coroutineScope {
             ReturnPeriodDefinition.entries
@@ -141,12 +144,20 @@ class PortfolioReturnsService(
             values = usdValues,
             cashFlows = usdCashFlows
         ) else null
-        val realPlnAdjustment = loadRealPlnAdjustment(
+        val realPlnAdjustment = loadRealAdjustment(
             effectiveFrom = input.window.effectiveFrom,
             end = input.history.until,
             values = plnValues,
             cashFlows = plnCashFlows
         )
+
+        val realUsdAdjustment = if (completeUsd && usdInflationAdjustmentProvider != null) loadRealAdjustment(
+            effectiveFrom = input.window.effectiveFrom,
+            end = input.history.until,
+            values = usdValues,
+            cashFlows = usdCashFlows,
+            provider = usdInflationAdjustmentProvider
+        ) else null
 
         return PortfolioReturnPeriod(
             key = input.window.definition.key,
@@ -159,6 +170,9 @@ class PortfolioReturnsService(
             nominalPln = nominalPln,
             nominalUsd = nominalUsd,
             realPln = realPlnAdjustment?.metric,
+            realUsd = realUsdAdjustment?.metric,
+            usdInflation = realUsdAdjustment?.inflationWindow,
+            usdInflationFromCache = realUsdAdjustment?.fromCache ?: false,
             inflation = realPlnAdjustment?.inflationWindow,
             breakdown = PortfolioReturnBreakdownCalculator.calculate(
                 start = input.window.effectiveFrom,
@@ -397,26 +411,20 @@ class PortfolioReturnsService(
         is ReferenceSeriesResult.Failure -> TreeMap()
     }
 
-    private suspend fun loadRealPlnAdjustment(
+    private suspend fun loadRealAdjustment(
         effectiveFrom: LocalDate,
         end: LocalDate,
         values: List<ValuationPoint>,
-        cashFlows: List<MoneyWeightedCashFlow>
-    ): RealPlnAdjustment? {
+        cashFlows: List<MoneyWeightedCashFlow>,
+        provider: InflationAdjustmentProvider = inflationAdjustmentProvider
+    ): RealAdjustment? {
         val realFromMonth = inflationSupport.alignedRealStartMonth(effectiveFrom)
         val requestedUntilExclusive = inflationSupport.latestCompletePortfolioMonthExclusive(end)
-        val inflationSeries = inflationSupport.loadMonthlySeriesWithFallback(realFromMonth, requestedUntilExclusive) ?: return null
-        val realUntilExclusive = inflationSeries.until
-        if (!realFromMonth.isBefore(realUntilExclusive)) {
-            return null
-        }
-
-        val multiplier = inflationSeries.points.fold(BigDecimal.ONE) { total, point ->
-            total.multiply(point.multiplier).setScale(12, RoundingMode.HALF_UP)
-        }.stripTrailingZeros()
-        if (multiplier.signum() <= 0) {
-            return null
-        }
+        val adjustment = provider.cumulativeBetween(realFromMonth, requestedUntilExclusive)
+            as? InflationAdjustmentResult.Success ?: return null
+        val realUntilExclusive = adjustment.until
+        val multiplier = adjustment.multiplier
+        if (realUntilExclusive <= realFromMonth || multiplier.signum() <= 0) return null
 
         val earliestValueDate = values.minOfOrNull { it.date } ?: return null
         val realFrom = maxOf(realFromMonth.atDay(1), earliestValueDate)
@@ -436,13 +444,14 @@ class PortfolioReturnsService(
             multiplier = multiplier
         )
 
-        return RealPlnAdjustment(
+        return RealAdjustment(
             metric = PortfolioReturnCalculator.adjustForInflation(
                 metric = nominalMetric,
                 inflation = inflationWindow,
                 periodDayCount = ChronoUnit.DAYS.between(realFrom, realUntil)
             ) ?: return null,
-            inflationWindow = inflationWindow
+            inflationWindow = inflationWindow,
+            fromCache = adjustment.fromCache
         )
     }
 
@@ -522,9 +531,10 @@ class PortfolioReturnsService(
         val effectiveFrom: LocalDate
     )
 
-    private data class RealPlnAdjustment(
+    private data class RealAdjustment(
         val metric: ReturnMetric,
-        val inflationWindow: InflationWindow
+        val inflationWindow: InflationWindow,
+        val fromCache: Boolean
     )
 
     private data class PerformanceIndexPoint(
@@ -611,6 +621,9 @@ data class PortfolioReturnPeriod(
     val nominalPln: ReturnMetric?,
     val nominalUsd: ReturnMetric?,
     val realPln: ReturnMetric?,
+    val realUsd: ReturnMetric? = null,
+    val usdInflation: InflationWindow? = null,
+    val usdInflationFromCache: Boolean = false,
     val inflation: InflationWindow?,
     val breakdown: ReturnBreakdown?,
     val benchmarks: List<BenchmarkComparison>

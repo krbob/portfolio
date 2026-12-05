@@ -199,7 +199,8 @@ export function ReturnsTab({
     )
   }
 
-  const realCoverageUntil = findRealPlnCoverageMonth(data.periods)
+  const realCoverageUntil = findRealCoverageMonth(data.periods, 'PLN')
+  const realUsdCoverageUntil = findRealCoverageMonth(data.periods, 'USD')
   const selectedPeriod = findSelectedReturnPeriod(data.periods, period)
   const selectedBenchmarkPeriod = selectedPeriod?.benchmarks.length ? selectedPeriod : null
   const isReal = returnsMode === 'real'
@@ -252,6 +253,14 @@ export function ReturnsTab({
         ) : null}
       </div>
 
+      {isReal ? (
+        <p className="text-xs text-zinc-400">
+          {realUsdCoverageUntil
+            ? formatMessage(t('performanceSections.usCpiCoverageNote'), { coverageUntil: realUsdCoverageUntil })
+            : t('performanceSections.usCpiUnavailable')}
+        </p>
+      ) : null}
+
       <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
       <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900">
         <table className="w-full">
@@ -264,23 +273,20 @@ export function ReturnsTab({
               <th className={thRight}>
                 <abbr className="cursor-help no-underline" title={t('performance.twrDefinition')}>PLN TWR</abbr>
               </th>
-              {!isReal && (
-                <th className={thRight}>
-                  <abbr className="cursor-help no-underline" title={t('performance.mwrrDefinition')}>USD MWRR</abbr>
-                </th>
-              )}
-              {!isReal && (
-                <th className={thRight}>
-                  <abbr className="cursor-help no-underline" title={t('performance.twrDefinition')}>USD TWR</abbr>
-                </th>
-              )}
-              <th className={thRight}>{t('performanceSections.annualized')}</th>
-              <th className={thRight}>{t('performanceSections.days')}</th>
+              <th className={thRight}>
+                <abbr className="cursor-help no-underline" title={t('performance.mwrrDefinition')}>USD MWRR</abbr>
+              </th>
+              <th className={thRight}>
+                <abbr className="cursor-help no-underline" title={t('performance.twrDefinition')}>USD TWR</abbr>
+              </th>
+              <th className={thRight}>{t('performanceSections.annualizedPln')}</th>
+              {!isReal && <th className={thRight}>{t('performanceSections.days')}</th>}
             </tr>
           </thead>
           <tbody>
             {data.periods.map((p) => {
               const pln = isReal ? p.realPln : p.nominalPln
+              const usd = isReal ? p.realUsd : p.nominalUsd
               return (
                 <tr
                   key={p.key}
@@ -288,11 +294,6 @@ export function ReturnsTab({
                 >
                   <td className={`${td} font-medium text-zinc-200`}>
                     {p.label}
-                    {isReal && p.inflationFrom && p.inflationUntil && (
-                      <span className="ml-1.5 text-xs text-zinc-400">
-                        ({formatYearMonth(p.inflationFrom)} – {formatYearMonth(p.inflationUntil)})
-                      </span>
-                    )}
                     {p.clippedToInception && (
                       <span className="ml-1.5 text-xs text-zinc-400">
                         {t('performanceSections.clipped')}
@@ -301,24 +302,25 @@ export function ReturnsTab({
                   </td>
                   <td className={tdRight}>
                     <ReturnValue value={pln?.moneyWeightedReturn} available={returnsDisplayAvailable} />
+                    {isReal && <RealReturnCoverage from={p.inflationFrom} until={p.inflationUntil} />}
                   </td>
                   <td className={tdRight}>
                     <ReturnValue value={pln?.timeWeightedReturn} available={returnsDisplayAvailable} />
                   </td>
-                  {!isReal && (
-                    <td className={tdRight}>
-                      <ReturnValue value={p.nominalUsd?.moneyWeightedReturn} available={returnsDisplayAvailable} />
-                    </td>
-                  )}
-                  {!isReal && (
-                    <td className={tdRight}>
-                      <ReturnValue value={p.nominalUsd?.timeWeightedReturn} available={returnsDisplayAvailable} />
-                    </td>
-                  )}
+                  <td className={tdRight}>
+                    <ReturnValue value={usd?.moneyWeightedReturn} available={returnsDisplayAvailable} />
+                    {isReal && <RealReturnCoverage from={p.usdInflationFrom} until={p.usdInflationUntil} />}
+                    {isReal && p.usdInflationFromCache && (
+                      <p className="text-xs text-amber-300">{t('performanceSections.usCpiCached')}</p>
+                    )}
+                  </td>
+                  <td className={tdRight}>
+                    <ReturnValue value={usd?.timeWeightedReturn} available={returnsDisplayAvailable} />
+                  </td>
                   <td className={tdRight}>
                     <ReturnValue value={pln?.annualizedMoneyWeightedReturn} available={returnsDisplayAvailable} />
                   </td>
-                  <td className={`${tdRight} text-zinc-400`}>{p.dayCount}</td>
+                  {!isReal && <td className={`${tdRight} text-zinc-400`}>{p.dayCount}</td>}
                 </tr>
               )
             })}
@@ -894,11 +896,21 @@ function returnColor(value: string | null | undefined, available = true) {
   return 'text-zinc-400'
 }
 
-function findRealPlnCoverageMonth(periods: PortfolioReturnPeriod[]) {
+function findRealCoverageMonth(periods: PortfolioReturnPeriod[], currency: 'PLN' | 'USD') {
   const exclusiveCoverageMonth = periods
-    .map((period) => period.inflationUntil)
+    .map((period) => currency === 'USD' ? period.usdInflationUntil : period.inflationUntil)
     .find((value): value is string => Boolean(value))
 
+  return lastCoveredMonth(exclusiveCoverageMonth)
+}
+
+function RealReturnCoverage({ from, until }: { from?: string | null; until?: string | null }) {
+  const lastMonth = lastCoveredMonth(until)
+  if (!from || !lastMonth) return null
+  return <p className="whitespace-nowrap text-xs text-zinc-400">{formatYearMonth(from)} – {lastMonth}</p>
+}
+
+function lastCoveredMonth(exclusiveCoverageMonth?: string | null) {
   if (!exclusiveCoverageMonth) {
     return null
   }

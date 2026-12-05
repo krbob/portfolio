@@ -15,7 +15,8 @@ data class MarketDataConfig(
     val goldBenchmarkSymbol: String,
     val equityBenchmarkSymbol: String,
     val bondBenchmarkSymbol: String,
-    val stockAnalystMaxConcurrentRequests: Int = 2
+    val stockAnalystMaxConcurrentRequests: Int = 2,
+    val blsApiUrl: String = "https://api.bls.gov/publicAPI/v1"
 ) {
     init {
         require(stockAnalystMaxConcurrentRequests > 0) {
@@ -56,6 +57,9 @@ data class MarketDataConfig(
                 "portfolio.marketData.edoCalculatorApiUrl",
                 env
             ) ?: "http://127.0.0.1:18081",
+            blsApiUrl = readSetting(
+                "PORTFOLIO_BLS_API_URL", config, "portfolio.marketData.blsApiUrl", env
+            ) ?: "https://api.bls.gov/publicAPI/v1",
             goldApiUrl = readSetting(
                 "PORTFOLIO_GOLD_API_URL",
                 config,

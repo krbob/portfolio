@@ -75,8 +75,8 @@ class PortfolioMetrics {
     }
 
     companion object {
-        val SNAPSHOT_TYPES = listOf("QUOTE", "PRICE_SERIES", "INFLATION_MONTHLY", "INFLATION_WINDOW")
-        private val UPSTREAMS = listOf("stock-analyst", "edo-calculator", "other")
+        val SNAPSHOT_TYPES = listOf("QUOTE", "PRICE_SERIES", "INFLATION_MONTHLY", "INFLATION_WINDOW", "CPI_INDEX")
+        private val UPSTREAMS = listOf("stock-analyst", "edo-calculator", "bls", "other")
         private val OPERATIONS = listOf("quote", "history", "value", "inflation", "monthly-inflation", "other")
         private val OUTCOMES = listOf("success", "http_4xx", "http_429", "http_5xx", "timeout", "transport_error", "other")
     }

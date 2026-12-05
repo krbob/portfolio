@@ -41,6 +41,8 @@ import net.bobinski.portfolio.api.domain.service.TransactionFxConversionService
 import net.bobinski.portfolio.api.domain.service.TransactionCsvImportService
 import net.bobinski.portfolio.api.domain.service.TransactionImportProfileService
 import net.bobinski.portfolio.api.domain.service.TransactionService
+import net.bobinski.portfolio.api.marketdata.client.BlsCpiClient
+import net.bobinski.portfolio.api.marketdata.service.UsInflationAdjustmentProvider
 import net.bobinski.portfolio.api.marketdata.client.EdoCalculatorClient
 import net.bobinski.portfolio.api.marketdata.service.EdoSeriesCatalogService
 import net.bobinski.portfolio.api.marketdata.client.GoldApiClient
@@ -143,6 +145,8 @@ fun appModule(
             requestLimiter = StockAnalystRequestLimiter(marketDataConfig.stockAnalystMaxConcurrentRequests)
         )
     }
+    single { BlsCpiClient(httpClient = get(), json = get(), baseUrl = marketDataConfig.blsApiUrl, metrics = get()) }
+    single { UsInflationAdjustmentProvider(config = get(), client = get(), cache = get(), clock = get()) }
     single { GoldApiClient(httpClient = get(), json = get(), baseUrl = marketDataConfig.goldApiUrl) }
     single { EdoCalculatorClient(httpClient = get(), json = get(), baseUrl = marketDataConfig.edoCalculatorApiUrl, metrics = get()) }
     single {
@@ -377,6 +381,7 @@ fun appModule(
                 marketDataConfig.enabled.toString(),
                 marketDataConfig.stockAnalystApiUrl,
                 marketDataConfig.edoCalculatorApiUrl,
+                marketDataConfig.blsApiUrl,
                 marketDataConfig.goldApiUrl,
                 marketDataConfig.goldApiKey.orEmpty(),
                 marketDataConfig.staleAfterDays.toString(),
@@ -431,7 +436,8 @@ fun appModule(
             benchmarkSettingsService = get(),
             clock = get(),
             cacheDescriptorService = get(),
-            computationCoordinator = get()
+            computationCoordinator = get(),
+            usdInflationAdjustmentProvider = get<UsInflationAdjustmentProvider>()
         )
     }
     single {
@@ -502,7 +508,8 @@ fun appModule(
             referenceSeriesProvider = get(),
             fxRateHistoryProvider = get(),
             inflationAdjustmentProvider = get(),
-            clock = get()
+            clock = get(),
+            usdInflationAdjustmentProvider = get<UsInflationAdjustmentProvider>()
         )
     }
     single {

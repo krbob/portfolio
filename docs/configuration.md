@@ -104,6 +104,7 @@ information is summarized in `Data -> Backups`.
 | `PORTFOLIO_STOCK_ANALYST_API_URL` | `http://127.0.0.1:18080` | Stock/ETF/FX/benchmark API base URL |
 | `PORTFOLIO_STOCK_ANALYST_MAX_CONCURRENT_REQUESTS` | `2` | Positive integer limiting concurrent Stock Analyst requests across valuation and analytics |
 | `PORTFOLIO_STOCK_ANALYST_UI_URL` | empty | Optional browser URL used by the app switcher |
+| `PORTFOLIO_BLS_API_URL` | `https://api.bls.gov/publicAPI/v1` | BLS public API for US CPI, no key required |
 | `PORTFOLIO_EDO_CALCULATOR_API_URL` | `http://127.0.0.1:18081` | EDO API base URL |
 | `PORTFOLIO_GOLD_API_URL` | `https://api.gold-api.com` | Optional spot-gold API base URL |
 | `PORTFOLIO_GOLD_API_KEY` | empty | Optional API credential |
@@ -165,10 +166,24 @@ outages do not alter previously saved terms or affect JSON backup/import compati
 
 ### CPI availability and diagnostics
 
-Monthly CPI reads discover the latest published window through EDO Calculator. Within one API
+Polish monthly CPI reads discover the latest published window through EDO Calculator. Within one API
 process, publication checks are reused for one hour and concurrent analytics reads share them.
 Failed CPI reads have a five-minute cooldown; last-known-good data remains explicitly stale during
 that cooldown. These fixed read-path limits are independent of the scheduler settings below.
+
+USD real returns read the BLS CPI-U all-items US city average, not seasonally adjusted, series
+`CUUR0000SA0`. With market data enabled, the API requests published monthly index levels over HTTPS;
+this works in both remote and self-hosted market-data modes and needs outbound access to BLS.
+`PORTFOLIO_BLS_API_URL` can override the public API base URL. Market-data-disabled mode makes no BLS calls.
+
+US CPI levels, publication gaps and check metadata are persisted in SQLite as a separate `CPI_INDEX`
+snapshot. Analytics reads share a daily check, including across restarts. Failed checks reuse the
+last good data with an explicit stale flag and a six-hour retry cooldown. Long histories are split
+into requests of at most ten calendar years, including the month preceding the return window.
+The unregistered BLS API limits clients to 25 requests per day; repeated UI refreshes reuse the cache.
+The existing background recheck also handles failed US CPI snapshots and honors this cooldown.
+Detailed readiness does not spend BLS quota on extra probes. These operational snapshots remain
+rebuildable and do not change canonical JSON backup, import or restore semantics.
 
 Detailed readiness shares the Gold API probe result across requests for 15 minutes, including failed
 checks, and honors a longer `Retry-After`. Its details include the actual probe time and earliest next
@@ -314,7 +329,7 @@ midnight and are cleared with the read-model cache. Scheduled/manual analytics r
 separate process: the browser's live read updates the displayed preview, without another polling
 loop. Cold or incompatible caches still require a live computation.
 
-Complete stored CPI windows ending at least one month before the current month bypass the
+Complete stored Polish CPI windows ending at least one month before the current month bypass the
 publication probe. Recent windows retain the hourly publication check and outage backoff.
 
 Query freshness is configured in the web application:

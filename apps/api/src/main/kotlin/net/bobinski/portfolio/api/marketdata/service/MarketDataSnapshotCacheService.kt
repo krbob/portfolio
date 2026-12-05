@@ -68,6 +68,9 @@ class MarketDataSnapshotCacheService(
                     SnapshotPreferenceType.INFLATION_MONTHLY.preferenceType ->
                         operationalStateService.decodeOrNull(preference, StoredMonthlyInflationSnapshot.serializer())
                             ?.toPayloadSummary(preference.updatedAt)
+                    SnapshotPreferenceType.CPI_INDEX.preferenceType ->
+                        operationalStateService.decodeOrNull(preference, StoredCpiIndexSnapshot.serializer())
+                            ?.toPayloadSummary(preference.updatedAt)
                     SnapshotPreferenceType.INFLATION_WINDOW.preferenceType ->
                         operationalStateService.decodeOrNull(preference, StoredInflationWindow.serializer())
                             ?.toPayloadSummary(preference.updatedAt)
@@ -324,6 +327,51 @@ class MarketDataSnapshotCacheService(
             coveredRanges = coveredRanges,
             missingRanges = missingRanges,
             legacyPointOnly = stored.coverageRanges.isEmpty() && stored.points.isNotEmpty()
+        )
+    }
+
+    suspend fun getCpiIndex(identity: String): Map<YearMonth, BigDecimal?>? =
+        operationalStateService.getOrNull(
+            key = preferenceKey(SnapshotPreferenceType.CPI_INDEX.preferenceType, identity),
+            serializer = StoredCpiIndexSnapshot.serializer()
+        )?.points?.let { points ->
+            runCatching {
+                points.mapKeys { YearMonth.parse(it.key) }.mapValues { (_, value) ->
+                    value?.toBigDecimal()?.also { require(it.signum() > 0) }
+                }
+            }.getOrNull()
+        }
+
+    suspend fun putCpiIndex(identity: String, points: Map<YearMonth, BigDecimal?>) {
+        require(points.values.any { it != null })
+        val existing = getCpiIndex(identity)
+        operationalStateService.put(
+            key = preferenceKey(SnapshotPreferenceType.CPI_INDEX.preferenceType, identity),
+            serializer = StoredCpiIndexSnapshot.serializer(),
+            value = StoredCpiIndexSnapshot(identity, points.toSortedMap().mapKeys { it.key.toString() }
+                .mapValues { it.value?.toPlainString() })
+        )
+        updateSuccessMetadata(
+            snapshotType = SnapshotPreferenceType.CPI_INDEX,
+            identity = identity,
+            canonicalChanged = existing != points,
+            sourceFrom = points.keys.minOrNull()?.toString(),
+            sourceTo = points.keys.maxOrNull()?.toString(),
+            sourceAsOf = points.filterValues { it != null }.keys.maxOrNull()?.toString(),
+            pointCount = points.values.count { it != null }
+        )
+    }
+
+    suspend fun recordCpiIndexFailure(identity: String, reason: String?) {
+        val points = getCpiIndex(identity).orEmpty()
+        updateFailureMetadata(
+            snapshotType = SnapshotPreferenceType.CPI_INDEX,
+            identity = identity,
+            sourceFrom = points.keys.minOrNull()?.toString(),
+            sourceTo = points.keys.maxOrNull()?.toString(),
+            sourceAsOf = points.filterValues { it != null }.keys.maxOrNull()?.toString(),
+            pointCount = points.values.count { it != null },
+            reason = reason
         )
     }
 
@@ -761,6 +809,7 @@ private enum class SnapshotPreferenceType(val preferenceType: String, val summar
     QUOTE("quote", "QUOTE"),
     SERIES("series", "PRICE_SERIES"),
     INFLATION_MONTHLY("inflation-monthly", "INFLATION_MONTHLY"),
+    CPI_INDEX("cpi-index", "CPI_INDEX"),
     INFLATION_WINDOW("inflation-window", "INFLATION_WINDOW")
 }
 
@@ -946,3 +995,16 @@ private fun missingCoverageRanges(
     }
     return missing
 }
+
+@Serializable
+private data class StoredCpiIndexSnapshot(val identity: String, val points: Map<String, String?>)
+
+private fun StoredCpiIndexSnapshot.toPayloadSummary(storedAt: Instant): PayloadSnapshotSummary = PayloadSnapshotSummary(
+    key = SnapshotIdentity(SnapshotPreferenceType.CPI_INDEX, identity),
+    identity = identity,
+    storedAt = storedAt,
+    sourceFrom = points.keys.minOrNull(),
+    sourceTo = points.keys.maxOrNull(),
+    sourceAsOf = points.filterValues { it != null }.keys.maxOrNull(),
+    pointCount = points.values.count { it != null }
+)

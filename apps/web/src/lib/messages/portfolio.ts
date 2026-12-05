@@ -383,6 +383,13 @@ export const portfolioMessages = {
   'accountsScreen.activeHoldings': { pl: '{count} pozycji aktywnych', en: '{count} active holdings' },
   'accountDetails.holdingsCount': { pl: '{count} pozycji', en: '{count} holdings' },
   'performanceSections.chartTitle': { pl: 'Wartość portfela ({unit})', en: 'Portfolio Value ({unit})' },
+  'performanceSections.annualizedPln': { pl: 'PLN rocznie', en: 'PLN annualized' },
+  'performanceSections.usCpiCoverageNote': {
+    pl: 'Realny USD uwzględnia CPI USA (BLS), z danymi do {coverageUntil}. Zakresy pod wynikami mogą różnić się od PLN.',
+    en: 'Real USD uses US CPI (BLS), with data through {coverageUntil}. The ranges below returns may differ from PLN.',
+  },
+  'performanceSections.usCpiUnavailable': { pl: 'Brak CPI USA potrzebnego do obliczenia realnego USD w tym okresie.', en: 'US CPI needed for real USD returns is unavailable for this period.' },
+  'performanceSections.usCpiCached': { pl: 'Zapisane CPI USA — odśwież dane rynkowe.', en: 'Cached US CPI — refresh market data.' },
   'performanceSections.cpiCoverageNote': {
     pl: 'Realny PLN używa tylko pełnych miesięcy pokrytych CPI; bieżące pokrycie CPI do {coverageUntil}.',
     en: 'Real PLN uses CPI-covered full months only; current CPI coverage through {coverageUntil}.',

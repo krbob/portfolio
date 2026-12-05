@@ -160,6 +160,7 @@ export const supportMessages = {
   'label.readinessNotReady': { pl: 'Niegotowy', en: 'Not ready' },
   'label.marketSnapshotQuote': { pl: 'Kwotowanie', en: 'Quote' },
   'label.marketSnapshotPriceSeries': { pl: 'Seria cen', en: 'Price series' },
+  'label.marketSnapshotCpiIndex': { pl: 'Indeks CPI USA', en: 'US CPI index' },
   'label.marketSnapshotInflationMonthly': { pl: 'Inflacja miesięczna', en: 'Monthly inflation' },
   'label.marketSnapshotInflationWindow': { pl: 'Okno inflacji', en: 'Inflation window' },
   'label.transactionDeposit': { pl: 'Wpłata', en: 'Deposit' },

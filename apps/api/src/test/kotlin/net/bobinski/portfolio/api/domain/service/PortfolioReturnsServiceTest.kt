@@ -26,6 +26,7 @@ import net.bobinski.portfolio.api.persistence.inmemory.InMemoryOperationalStateR
 import net.bobinski.portfolio.api.persistence.inmemory.InMemoryPortfolioTargetRepository
 import net.bobinski.portfolio.api.persistence.inmemory.InMemoryTransactionRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -39,6 +40,35 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
 class PortfolioReturnsServiceTest {
+
+    @Test
+    fun `real USD uses US CPI and its own publication window including stale provenance`() = runBlocking {
+        val fixture = returnsFixture()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction())
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(prices = listOf(pricePoint("2025-03-01", "4")))
+        fixture.inflationProvider.monthlySeries = fixedMonthlySeries(
+            YearMonth.parse("2025-03"), YearMonth.parse("2026-03"), BigDecimal("1.05")
+        )
+        fixture.usdInflationProvider.between = InflationAdjustmentResult.Success(
+            YearMonth.parse("2025-03"), YearMonth.parse("2026-02"), BigDecimal("1.02"), fromCache = true
+        )
+
+        val result = fixture.service.returns().periods.first { it.key == ReturnPeriodKey.MAX }
+
+        assertEquals(1.0 / 1.02 - 1.0, requireNotNull(result.realUsd?.timeWeightedReturn).toDouble(), 0.000001)
+        assertEquals(1.0 / 1.02 - 1.0, requireNotNull(result.realUsd?.moneyWeightedReturn).toDouble(), 0.000001)
+        assertEquals(1.0 / 1.05 - 1.0, requireNotNull(result.realPln?.timeWeightedReturn).toDouble(), 0.000001)
+        assertEquals(YearMonth.parse("2026-02"), result.usdInflation?.until)
+        assertEquals(YearMonth.parse("2026-03"), result.inflation?.until)
+        assertTrue(result.usdInflationFromCache)
+        fixture.usdInflationProvider.between = InflationAdjustmentResult.Failure("US CPI boundary missing")
+        val unavailable = fixture.service.returns().periods.first { it.key == ReturnPeriodKey.MAX }
+        assertNull(unavailable.realUsd)
+        assertNull(unavailable.usdInflation)
+        assertNotNull(unavailable.nominalUsd)
+        assertNotNull(unavailable.realPln)
+    }
 
     @Test
     fun `USD TWR uses valuation FX for native USD deposits with a recorded execution rate`() = runBlocking {
@@ -534,6 +564,7 @@ class PortfolioReturnsServiceTest {
         val edoLotValuationProvider = FakeEdoLotValuationProvider()
         val fxRateProvider = FakeFxRateHistoryProvider()
         val inflationProvider = FakeInflationAdjustmentProvider()
+        val usdInflationProvider = FakeInflationAdjustmentProvider()
         val json = net.bobinski.portfolio.api.config.AppJsonFactory.create()
         val auditLogService = AuditLogService(
             auditEventRepository = net.bobinski.portfolio.api.persistence.inmemory.InMemoryAuditEventRepository(),
@@ -591,7 +622,8 @@ class PortfolioReturnsServiceTest {
             benchmarkSettingsService = benchmarkSettingsService,
             clock = clock,
             cacheDescriptorService = cacheDescriptorService,
-            computationCoordinator = computationCoordinator
+            computationCoordinator = computationCoordinator,
+            usdInflationAdjustmentProvider = usdInflationProvider
         )
 
         return ReturnsFixture(
@@ -601,6 +633,7 @@ class PortfolioReturnsServiceTest {
             transactionRepository = transactionRepository,
             referenceProvider = referenceProvider,
             inflationProvider = inflationProvider,
+            usdInflationProvider = usdInflationProvider,
             benchmarkSettingsService = benchmarkSettingsService
         )
     }
@@ -718,6 +751,7 @@ class PortfolioReturnsServiceTest {
         val transactionRepository: InMemoryTransactionRepository,
         val referenceProvider: FakeReferenceSeriesProvider,
         val inflationProvider: FakeInflationAdjustmentProvider,
+        val usdInflationProvider: FakeInflationAdjustmentProvider,
         val benchmarkSettingsService: PortfolioBenchmarkSettingsService
     )
 
@@ -777,6 +811,10 @@ class PortfolioReturnsServiceTest {
     }
 
     private class FakeInflationAdjustmentProvider : InflationAdjustmentProvider {
+        var between: InflationAdjustmentResult? = null
+        override suspend fun cumulativeBetween(from: YearMonth, untilExclusive: YearMonth): InflationAdjustmentResult =
+            between ?: super.cumulativeBetween(from, untilExclusive)
+
         var result: InflationAdjustmentResult = InflationAdjustmentResult.Failure("Inflation not set.")
         var monthlySeries: InflationSeriesResult = InflationSeriesResult.Failure("Monthly inflation not set.")
 

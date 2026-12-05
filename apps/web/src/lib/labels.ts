@@ -49,6 +49,7 @@ const marketDataSnapshotTypeLabels: Record<string, MessageKey> = {
   QUOTE: 'label.marketSnapshotQuote',
   PRICE_SERIES: 'label.marketSnapshotPriceSeries',
   INFLATION_MONTHLY: 'label.marketSnapshotInflationMonthly',
+  CPI_INDEX: 'label.marketSnapshotCpiIndex',
   INFLATION_WINDOW: 'label.marketSnapshotInflationWindow',
 }
 

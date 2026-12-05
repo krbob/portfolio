@@ -99,8 +99,17 @@ data gaps would make the chain misleading.
 
 ## Real return and benchmarks
 
-Real PLN return divides the nominal total-return factor by the compounded inflation multiplier for
+Real PLN and USD returns divide the corresponding nominal total-return factor by the compounded inflation multiplier for
 the latest complete supported month window. Both MWRR and TWR variants are adjusted consistently.
+PLN uses Polish CPI from EDO Calculator. USD uses BLS CPI-U all items, US city average, not seasonally
+adjusted (`CUUR0000SA0`). Its multiplier is the last published index in the supported window divided
+by the index for the month immediately before the window starts. An unreported month inside that
+window (such as October 2025) does not invalidate this endpoint ratio; no monthly rate is invented.
+A missing starting index makes real USD unavailable. Deflation is retained. The API and returns table
+carry separate CPI ranges for PLN and USD because publication coverage can differ. Dates shown below
+the results include the last covered month, while API `until` month boundaries are exclusive. Cached
+US CPI following a provider failure is explicitly marked. Real USD measures US consumer purchasing
+power; real PLN retains the Polish purchasing-power perspective.
 The upper boundary follows the CPI actually published by the provider, which can lag the last
 completed calendar month. Awaiting that publication does not mark the available CPI as stale;
 real returns stop at the published boundary. No release day is assumed in the calculation.

@@ -58,6 +58,9 @@ internal fun validateStartupConfiguration(
         require(marketDataConfig.goldApiKey == null || marketDataConfig.goldApiUrl.isHttpUrl()) {
             "Gold API integration requires a valid HTTP API URL."
         }
+        require(marketDataConfig.blsApiUrl.isHttpUrl()) {
+            "US inflation requires a valid BLS HTTP API URL."
+        }
         require(marketDataConfig.staleAfterDays > 0) {
             "Market data stale-after threshold must be positive."
         }

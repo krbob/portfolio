@@ -23,7 +23,8 @@ class MarketDataRecheckService(
     private val referenceSeriesProvider: ReferenceSeriesProvider,
     private val fxRateHistoryProvider: FxRateHistoryProvider,
     private val inflationAdjustmentProvider: InflationAdjustmentProvider,
-    private val clock: Clock
+    private val clock: Clock,
+    private val usdInflationAdjustmentProvider: InflationAdjustmentProvider? = null
 ) {
     private val mutex = Mutex()
 
@@ -88,6 +89,8 @@ class MarketDataRecheckService(
         "PRICE_SERIES" -> recheckSeries(snapshot, activeInstrumentsBySymbol, today)
         "INFLATION_MONTHLY" -> recheckMonthlyInflation(snapshot, currentMonth)
         "INFLATION_WINDOW" -> recheckInflationWindow(snapshot)
+        "CPI_INDEX" -> usdInflationAdjustmentProvider?.cumulativeSince(currentMonth.minusMonths(2))
+            ?.toRecheckOutcome() ?: RecheckOutcome.SKIPPED
         else -> RecheckOutcome.SKIPPED
     }
 

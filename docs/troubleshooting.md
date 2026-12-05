@@ -93,7 +93,7 @@ have their own snapshot policy and still consume provider quota when a live fetc
 
 ## CPI for the previous month is not published yet
 
-A completed calendar month does not mean its CPI has been published. Portfolio asks EDO Calculator
+For Polish CPI, a completed calendar month does not mean its CPI has been published. Portfolio asks EDO Calculator
 for the latest available inflation window, then requests monthly points only through that boundary.
 It uses the actual publication coverage instead of assuming a fixed release day. For example,
 early September can legitimately show CPI through July; real returns use that same supported window.
@@ -103,6 +103,14 @@ Publication coverage is checked at most hourly during analytics reads, with conc
 sharing the result. Transport/provider failures remain failures: cached CPI is served as stale,
 and automatic attempts from reads wait five minutes before trying again. Coverage more than one
 completed month behind the current month remains an actionable coverage problem.
+
+US CPI comes directly from BLS and is checked at most daily during analytics reads. Its coverage
+can differ from Polish CPI. Inspect the `CPI_INDEX` snapshot for the last successful check and failure
+reason; repeated refreshes do not bypass the daily cache or six-hour failure cooldown. Allow outbound
+access to the configured BLS API. A missing CPI month at the start boundary makes that real USD
+period unavailable; a missing interior month does not prevent a ratio between known endpoint indices.
+Nominal USD returns remain available when US CPI is unavailable. The UI shows the actual covered
+months and marks stale US CPI after a provider failure.
 
 ## USD, gold or TWR is unavailable
 

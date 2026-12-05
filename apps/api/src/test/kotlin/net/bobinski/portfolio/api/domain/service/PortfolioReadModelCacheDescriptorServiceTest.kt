@@ -194,7 +194,7 @@ class PortfolioReadModelCacheDescriptorServiceTest {
             descriptorService(marketDataCacheFingerprint = "enabled=true").returnsDescriptor()
         }
 
-        assertEquals(10, descriptor.modelVersion / CACHE_VERSION_MODULUS)
+        assertEquals(11, descriptor.modelVersion / CACHE_VERSION_MODULUS)
     }
 
     @Test

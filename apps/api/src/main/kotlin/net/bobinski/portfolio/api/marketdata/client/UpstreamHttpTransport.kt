@@ -52,6 +52,14 @@ internal class UpstreamHttpTransport(
     private val httpClient: HttpClient,
     private val metrics: PortfolioMetrics = PortfolioMetrics()
 ) {
+    suspend fun <T> post(
+        uri: URI,
+        timeout: Duration,
+        context: UpstreamRequestContext,
+        requestBody: String,
+        decodeSuccess: (String) -> T
+    ): T = execute(uri, timeout, context, decodeSuccess, { null }, requestBody = requestBody)
+
     suspend fun <T> get(
         uri: URI,
         timeout: Duration,
@@ -59,6 +67,16 @@ internal class UpstreamHttpTransport(
         decodeSuccess: (String) -> T,
         decodeError: (String) -> UpstreamErrorEnvelope?,
         retryBusy: Boolean = false
+    ): T = execute(uri, timeout, context, decodeSuccess, decodeError, retryBusy)
+
+    private suspend fun <T> execute(
+        uri: URI,
+        timeout: Duration,
+        context: UpstreamRequestContext,
+        decodeSuccess: (String) -> T,
+        decodeError: (String) -> UpstreamErrorEnvelope?,
+        retryBusy: Boolean = false,
+        requestBody: String? = null
     ): T = withContext(Dispatchers.IO) {
         val startedAt = System.nanoTime()
         try {
@@ -67,7 +85,7 @@ internal class UpstreamHttpTransport(
                 while (true) {
                     try {
                         return@withTimeoutOrNull Result.success(
-                            request(uri, timeout, context, decodeSuccess, decodeError)
+                            request(uri, timeout, context, decodeSuccess, decodeError, requestBody)
                         )
                     } catch (exception: MarketDataClientException) {
                         val remainingMillis = timeout.toMillis() - (System.nanoTime() - startedAt) / 1_000_000
@@ -98,10 +116,13 @@ internal class UpstreamHttpTransport(
         timeout: Duration,
         context: UpstreamRequestContext,
         decodeSuccess: (String) -> T,
-        decodeError: (String) -> UpstreamErrorEnvelope?
+        decodeError: (String) -> UpstreamErrorEnvelope?,
+        requestBody: String?
     ): T {
-        val request = HttpRequest.newBuilder().uri(uri).timeout(timeout)
-            .header("Accept", "application/json").GET().build()
+        val builder = HttpRequest.newBuilder().uri(uri).timeout(timeout).header("Accept", "application/json")
+        val request = if (requestBody == null) builder.GET().build() else builder
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(requestBody)).build()
         val response = send(request, context)
         val status = response.statusCode()
         metrics.upstreamRequest(context.upstream, context.operation, when {

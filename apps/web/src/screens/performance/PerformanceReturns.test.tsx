@@ -1,0 +1,57 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { PortfolioReturnPeriod } from '../../api/read-model'
+import type { usePortfolioReturns } from '../../hooks/use-read-model'
+import { I18nProvider } from '../../lib/i18n'
+import { ReturnsTab } from './PerformanceScreenSections'
+
+const period: PortfolioReturnPeriod = {
+  key: 'MAX', label: 'MAX', requestedFrom: '2025-01-01', from: '2025-01-01', until: '2026-03-15',
+  clippedToInception: false, dayCount: 438, benchmarks: [],
+  nominalPln: { moneyWeightedReturn: '0.12', timeWeightedReturn: '0.10' },
+  nominalUsd: { moneyWeightedReturn: '0.15', timeWeightedReturn: '0.14' },
+  realPln: { moneyWeightedReturn: '0.06', timeWeightedReturn: '0.05' },
+  realUsd: { moneyWeightedReturn: '0.09', timeWeightedReturn: '0.08' },
+  inflationFrom: '2025-01', inflationUntil: '2026-03',
+  usdInflationFrom: '2025-01', usdInflationUntil: '2026-02', usdInflationFromCache: true,
+}
+
+function renderReturns(override: Partial<PortfolioReturnPeriod> = {}) {
+  Object.defineProperty(window.navigator, 'language', { configurable: true, value: 'en-GB' })
+  Object.defineProperty(window.navigator, 'languages', { configurable: true, value: ['en-GB'] })
+  const query = {
+    data: {
+      asOf: '2026-03-15', periods: [{ ...period, ...override }], rollingReturns: [],
+      drawdowns: { current: null, max: null, observations: [], episodes: [] },
+    },
+    isLoading: false, isError: false, isFetching: false,
+  } as unknown as ReturnType<typeof usePortfolioReturns>
+  render(<I18nProvider><ReturnsTab returnsQuery={query} returnsDisplayAvailable period="MAX" onPeriodChange={vi.fn()} /></I18nProvider>)
+}
+
+describe('real USD returns', () => {
+  afterEach(cleanup)
+
+  it('switches both currencies to real returns and shows independent inclusive coverage', () => {
+    renderReturns()
+    expect(screen.getByText('+15.00%')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Real (inflation-adjusted)' }))
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('+9.00%')).toBeInTheDocument()
+    expect(within(table).getByText('+8.00%')).toBeInTheDocument()
+    expect(within(table).getByText('+6.00%')).toBeInTheDocument()
+    expect(within(table).getByText(/January 2025 – January 2026/)).toBeInTheDocument()
+    expect(within(table).getByText(/January 2025 – February 2026/)).toBeInTheDocument()
+    expect(screen.getByText('Cached US CPI — refresh market data.')).toBeInTheDocument()
+    expect(screen.queryByText('+15.00%')).not.toBeInTheDocument()
+    expect(within(table).queryByRole('columnheader', { name: 'Days' })).not.toBeInTheDocument()
+  })
+
+  it('shows missing real USD without substituting nominal USD or Polish inflation', () => {
+    renderReturns({ realUsd: null, usdInflationFrom: null, usdInflationUntil: null, usdInflationFromCache: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Real (inflation-adjusted)' }))
+    expect(screen.queryByText('+15.00%')).not.toBeInTheDocument()
+    expect(screen.getByText('+6.00%')).toBeInTheDocument()
+    expect(screen.getByText('US CPI needed for real USD returns is unavailable for this period.')).toBeInTheDocument()
+  })
+})

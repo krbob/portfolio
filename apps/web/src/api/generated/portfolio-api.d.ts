@@ -1453,6 +1453,11 @@ export interface components {
             nominalPln?: components["schemas"]["ReturnMetricResponse"];
             nominalUsd?: components["schemas"]["ReturnMetricResponse"];
             realPln?: components["schemas"]["ReturnMetricResponse"];
+            realUsd?: components["schemas"]["ReturnMetricResponse"];
+            usdInflationFrom?: string | null;
+            usdInflationUntil?: string | null;
+            usdInflationMultiplier?: string | null;
+            usdInflationFromCache?: boolean;
             inflationFrom?: string | null;
             inflationUntil?: string | null;
             inflationMultiplier?: string | null;
