@@ -13,6 +13,7 @@ import {
   fetchReadModelCacheSnapshots,
   fetchPortfolioReturns,
   type ManualContributionPreviewPayload,
+  type PortfolioPerformanceScope,
   type ReadModelResponse,
   type ReadModelReadOptions,
 } from '../api/read-model'
@@ -54,18 +55,18 @@ export function usePortfolioAccounts() {
   })
 }
 
-export function usePortfolioDailyHistory() {
+export function usePortfolioDailyHistory(scope: PortfolioPerformanceScope = 'ALL') {
   return useReadModelSnapshotQuery({
-    queryKey: ['portfolio-daily-history'],
-    fetch: fetchPortfolioDailyHistory,
+    queryKey: ['portfolio-daily-history', ...(scope === 'ALL' ? [] : [scope])],
+    fetch: (options) => fetchPortfolioDailyHistory({ ...options, scope }),
     staleTime: DEFAULT_QUERY_STALE_TIME_MS,
   })
 }
 
-export function usePortfolioReturns() {
+export function usePortfolioReturns(scope: PortfolioPerformanceScope = 'ALL') {
   return useReadModelSnapshotQuery({
-    queryKey: ['portfolio-returns'],
-    fetch: fetchPortfolioReturns,
+    queryKey: ['portfolio-returns', ...(scope === 'ALL' ? [] : [scope])],
+    fetch: (options) => fetchPortfolioReturns({ ...options, scope }),
     staleTime: DEFAULT_QUERY_STALE_TIME_MS,
   })
 }

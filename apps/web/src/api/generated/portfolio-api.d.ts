@@ -1409,6 +1409,7 @@ export interface components {
             missingFxTransactions: number;
             unsupportedCorrectionTransactions: number;
             points: components["schemas"]["PortfolioDailyHistoryPointResponse"][];
+            scope?: string;
         };
         /** ReturnMetricResponse */
         ReturnMetricResponse: {
@@ -1532,6 +1533,7 @@ export interface components {
             periods: components["schemas"]["PortfolioReturnPeriodResponse"][];
             rollingReturns: components["schemas"]["RollingReturnWindowResponse"][];
             drawdowns: components["schemas"]["PortfolioDrawdownsResponse"];
+            scope?: string;
         };
         /** PortfolioContributionPlanTargetMixResponse */
         PortfolioContributionPlanTargetMixResponse: {
@@ -2721,6 +2723,8 @@ export interface operations {
     getPortfolioDailyHistory: {
         parameters: {
             query?: {
+                /** @description Performance boundary: ALL (default), EQUITIES or BONDS. Asset-class views exclude cash and use instrument-linked purchases, sales, redemptions, income and costs as boundary flows. */
+                scope?: "ALL" | "EQUITIES" | "BONDS";
                 /** @description Return a complete compatible preview; follow refreshRequired with a live read. Defaults to false. */
                 preferCached?: boolean;
             };
@@ -2748,6 +2752,8 @@ export interface operations {
     getPortfolioReturns: {
         parameters: {
             query?: {
+                /** @description Performance boundary: ALL (default), EQUITIES or BONDS. Asset-class views exclude cash and use instrument-linked purchases, sales, redemptions, income and costs as boundary flows. */
+                scope?: "ALL" | "EQUITIES" | "BONDS";
                 /** @description Return a complete compatible preview; follow refreshRequired with a live read. Defaults to false. */
                 preferCached?: boolean;
             };

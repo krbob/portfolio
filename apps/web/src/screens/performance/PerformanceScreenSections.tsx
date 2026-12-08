@@ -3,6 +3,7 @@ import type {
   BenchmarkComparison,
   DrawdownEpisode,
   PortfolioDailyHistoryPoint,
+  PortfolioPerformanceScope,
   PortfolioDrawdowns,
   PortfolioReturnPeriod,
   PortfolioReturns,
@@ -29,6 +30,7 @@ export const TABS = [
 ]
 
 export function ChartsTab({
+  scope = 'ALL',
   historyQuery,
   points,
   period,
@@ -40,6 +42,7 @@ export function ChartsTab({
   pinnedBenchmarkKeys,
   customBenchmarkLabels,
 }: {
+  scope?: PortfolioPerformanceScope
   historyQuery: ReturnType<typeof usePortfolioDailyHistory>
   points: PortfolioDailyHistoryPoint[]
   period: Period
@@ -76,7 +79,7 @@ export function ChartsTab({
       <StatePanel
         eyebrow={t('performanceSections.chartsEmptyEyebrow')}
         title={t('performanceSections.chartsEmptyTitle')}
-        description={t('performanceSections.chartsEmptyDescription')}
+        description={t(scope === 'ALL' ? 'performanceSections.chartsEmptyDescription' : 'performance.scopeEmpty')}
       />
     )
   }
@@ -103,6 +106,7 @@ export function ChartsTab({
           points={points}
           height={340}
           currency={performanceCurrency}
+          label={scope === 'ALL' ? undefined : t(scope === 'EQUITIES' ? 'performance.scopeEquities' : 'performance.scopeBonds')}
           headerControl={(
             <SegmentedControl
               options={[{ value: 'PLN', label: 'PLN' }, { value: 'USD', label: 'USD' }]}
@@ -112,6 +116,9 @@ export function ChartsTab({
             />
           )}
         />
+        {performanceCurrency === 'PLN' && !points.some((point) => point.portfolioPerformanceIndex != null) ? (
+          <p className="text-sm text-zinc-400">{t('performance.noDataSubtitle')}</p>
+        ) : null}
         {performanceCurrency === 'USD' && !points.some((point) => point.portfolioPerformanceIndexUsd != null) ? (
           <p className="text-sm text-zinc-400">{t('performanceSections.usdUnavailable')}</p>
         ) : null}
@@ -124,7 +131,9 @@ export function ChartsTab({
           contributionsKey={series.contributionsKey}
           unit={unit}
           height={360}
-          title={formatMessage(t('performanceSections.chartTitle'), { unit })}
+          title={scope === 'ALL' ? formatMessage(t('performanceSections.chartTitle'), { unit }) : `${t(scope === 'EQUITIES' ? 'performance.scopeEquities' : 'performance.scopeBonds')} (${unit})`}
+          contributionsLabel={scope === 'ALL' ? undefined : t('performance.scopeNetFlows')}
+          subtitle={scope === 'ALL' ? undefined : formatMessage(t('performance.scopeValueSubtitle'), { unit })}
           headerControl={(
             <div className="flex shrink-0 items-center justify-between gap-3">
               <span className="text-sm font-medium text-zinc-400">{t('performanceSections.unit')}</span>
@@ -153,19 +162,21 @@ export function ChartsTab({
         />
       </div>
 
-      <div className={card}>
+      {scope === 'ALL' ? <div className={card}>
         <AllocationTimeChart points={points} />
-      </div>
+      </div> : null}
     </div>
   )
 }
 
 export function ReturnsTab({
+  scope = 'ALL',
   returnsQuery,
   returnsDisplayAvailable,
   period,
   onPeriodChange,
 }: {
+  scope?: PortfolioPerformanceScope
   returnsQuery: ReturnType<typeof usePortfolioReturns>
   returnsDisplayAvailable: boolean
   period: Period
@@ -198,7 +209,7 @@ export function ReturnsTab({
       <StatePanel
         eyebrow={t('performanceSections.returnsEmptyEyebrow')}
         title={t('performanceSections.returnsEmptyTitle')}
-        description={t('performanceSections.returnsEmptyDescription')}
+        description={t(scope === 'ALL' ? 'performanceSections.returnsEmptyDescription' : 'performance.scopeEmpty')}
       />
     )
   }
@@ -229,6 +240,7 @@ export function ReturnsTab({
 
       {selectedPeriod ? (
         <ReturnsBreakdownCard
+          scope={scope}
           period={selectedPeriod}
           returnsDisplayAvailable={returnsDisplayAvailable}
         />
@@ -491,9 +503,11 @@ function benchmarkStatusLabel(status: BenchmarkComparison['status']) {
 }
 
 function ReturnsBreakdownCard({
+  scope,
   period,
   returnsDisplayAvailable,
 }: {
+  scope: PortfolioPerformanceScope
   period: PortfolioReturnPeriod
   returnsDisplayAvailable: boolean
 }) {
@@ -526,7 +540,7 @@ function ReturnsBreakdownCard({
               tone="neutral"
             />
             <BreakdownMetric
-              label={t('performanceSections.depositsWithdrawals')}
+              label={t(scope === 'ALL' ? 'performanceSections.depositsWithdrawals' : 'performance.scopeNetFlows')}
               value={formatSignedCurrencyPln(breakdown.netExternalFlowsPln)}
               tone={numericTone(breakdown.netExternalFlowsPln)}
               subtitle={t('performanceSections.externalFlows')}

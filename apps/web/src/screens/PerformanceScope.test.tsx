@@ -1,0 +1,77 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { I18nProvider } from '../lib/i18n'
+import { PerformanceScreen } from './PerformanceScreen'
+
+const historyPoint = {
+  date: '2026-03-01', totalBookValuePln: '100', totalCurrentValuePln: '120', netContributionsPln: '100', cashBalancePln: '0',
+  totalCurrentValueUsd: '30', netContributionsUsd: '25', cashBalanceUsd: '0', totalCurrentValueAu: '0.012',
+  netContributionsAu: '0.01', cashBalanceAu: '0', equityCurrentValuePln: '120', bondCurrentValuePln: '0', cashCurrentValuePln: '0',
+  equityAllocationPct: '100', bondAllocationPct: '0', cashAllocationPct: '0', portfolioPerformanceIndex: '120',
+  portfolioPerformanceIndexUsd: '120', benchmarkIndices: {}, benchmarkIndicesUsd: {}, activeHoldingCount: 1, valuedHoldingCount: 1,
+}
+const period = {
+  key: 'MAX', label: 'MAX', requestedFrom: '2025-03-01', from: '2025-03-01', until: '2026-03-01',
+  clippedToInception: false, dayCount: 365, benchmarks: [],
+  nominalPln: { moneyWeightedReturn: '0.2', timeWeightedReturn: '0.18' },
+  nominalUsd: { moneyWeightedReturn: '0.15', timeWeightedReturn: '0.14' },
+}
+
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+it('uses one scope for charts and returns, keeps controls on empty scopes and restores the whole portfolio', async () => {
+  Object.defineProperty(window.navigator, 'language', { configurable: true, value: 'pl-PL' })
+  Object.defineProperty(window.navigator, 'languages', { configurable: true, value: ['pl-PL'] })
+  const requests: string[] = []
+  globalThis.fetch = vi.fn(async (input) => {
+    const path = String(input)
+    requests.push(path)
+    const url = new URL(path, 'http://localhost')
+    const scope = url.searchParams.get('scope') ?? 'ALL'
+    let body: unknown = []
+    if (url.pathname.endsWith('/history/daily')) {
+      body = {
+        scope, from: '2025-03-01', until: '2026-03-01', valuationState: 'MARK_TO_MARKET',
+        instrumentHistoryIssueCount: 0, referenceSeriesIssueCount: 0, benchmarkSeriesIssueCount: 0,
+        missingFxTransactions: 0, unsupportedCorrectionTransactions: 0,
+        points: scope === 'BONDS' ? [] : [{ ...historyPoint, totalCurrentValuePln: scope === 'ALL' ? '1000' : '120' }],
+      }
+    } else if (url.pathname.endsWith('/returns')) {
+      body = {
+        scope, asOf: '2026-03-01', periods: scope === 'BONDS' ? [] : [{ ...period, nominalPln: scope === 'ALL' ? { moneyWeightedReturn: '0.05', timeWeightedReturn: '0.04' } : period.nominalPln }],
+        rollingReturns: [], drawdowns: { current: null, max: null, observations: [], episodes: [] },
+      }
+    } else if (url.pathname.endsWith('/overview')) {
+      body = { totalCurrentValuePln: '1000' }
+    } else if (url.pathname.endsWith('/benchmark-settings')) {
+      body = { enabledKeys: [], pinnedKeys: [], customBenchmarks: [], options: [] }
+    }
+    return new Response(JSON.stringify(body), { status: 200 })
+  })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<MemoryRouter><QueryClientProvider client={client}><I18nProvider><PerformanceScreen /></I18nProvider></QueryClientProvider></MemoryRouter>)
+
+  const scopeControl = await screen.findByRole('group', { name: 'Zakres wyników' })
+  fireEvent.click(within(screen.getByRole('group', { name: 'Waluta wyniku i benchmarków' })).getByRole('button', { name: 'USD' }))
+  fireEvent.click(within(scopeControl).getByRole('button', { name: 'Akcje' }))
+  await screen.findByRole('heading', { name: 'Akcje · USD' })
+  expect(screen.getByText('Ostatnia wartość').parentElement).toHaveTextContent('120')
+  expect(screen.getByText('Ostatnia wartość').parentElement).not.toHaveTextContent('1000')
+  expect(requests.some((url) => url.includes('/history/daily?') && url.includes('scope=EQUITIES'))).toBe(true)
+  expect(requests.some((url) => url.includes('/returns?') && url.includes('scope=EQUITIES'))).toBe(true)
+  fireEvent.click(screen.getByRole('tab', { name: 'Zwroty' }))
+  const table = await screen.findByRole('table')
+  expect(within(table).getByText('+20,00%')).toBeInTheDocument()
+  expect(within(table).getByText('+18,00%')).toBeInTheDocument()
+  expect(within(scopeControl).getByRole('button', { name: 'Akcje' })).toHaveAttribute('aria-pressed', 'true')
+
+  fireEvent.click(within(scopeControl).getByRole('button', { name: 'Obligacje' }))
+  await screen.findByText('Brak transakcji dla tej części portfela. Wybierz inny zakres, aby zobaczyć wyniki.')
+  expect(screen.queryByText('+20,00%')).not.toBeInTheDocument()
+  fireEvent.click(within(scopeControl).getByRole('button', { name: 'Cały portfel' }))
+  await waitFor(() => expect(within(screen.getByRole('table')).getByText('+5,00%')).toBeInTheDocument())
+  expect(screen.queryByText('+20,00%')).not.toBeInTheDocument()
+  client.clear()
+})

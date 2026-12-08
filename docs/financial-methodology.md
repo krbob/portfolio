@@ -10,7 +10,7 @@ by replaying them in `tradeDate`, `createdAt`, then `id` order. The journal is l
 edit, delete, batch import or state import must never make an instrument quantity negative at any
 point in that replay.
 
-Only `DEPOSIT` and `WITHDRAWAL` are external portfolio cash flows for return calculations. Buys,
+For the whole portfolio, only `DEPOSIT` and `WITHDRAWAL` are external cash flows for return calculations. Buys,
 sells, fees, taxes, interest and redemptions change assets or cash inside the portfolio and are not
 new investor capital.
 
@@ -66,9 +66,43 @@ one exists rather than treating that move as an investment return.
 Calendar gaps such as weekends are expected. A missing requested range, missing FX conversion or
 unvalued holding is a data-quality issue and can make a currency view or return metric unavailable.
 
+## Performance by asset class
+
+Performance has a shared whole-portfolio, equities or bonds selection for history charts, return
+periods, rolling TWR, drawdowns and the value bridge. Classification follows each instrument's
+canonical asset class: an equity ETF belongs to equities, a bond ETF and EDO belong to bonds.
+These are derived views of the existing ledger, not separate accounts or additional transactions.
+
+An asset-class view contains the selected holdings without idle cash. Its boundary flows are:
+
+- purchases: capital in, including the trade's fees and taxes;
+- sales and redemptions: net proceeds out, after the trade's fees and taxes;
+- instrument-linked interest: a distribution out;
+- instrument-linked standalone fees and taxes: capital supplied to pay those expenses.
+
+Only transactions linked to an instrument in the selected class participate. Account deposits,
+withdrawals, unassigned income and unassigned costs remain in the whole-portfolio view. Selling
+one class and buying another therefore transfers capital between the selected boundaries without
+creating an investment gain. The scoped value chart labels its capital series as net flows rather
+than account deposits. Returns for the classes are calculated independently; they must not be added
+or averaged to reconstruct the whole portfolio's return.
+
+Each scoped history starts with a zero opening close on the day before its first linked transaction.
+This provides a chart baseline that includes the first purchase's costs. When the preceding value
+is zero and fresh capital funds a purchase, TWR uses closing value divided by that capital; otherwise
+it retains the normal end-of-day flow convention. A complete exit includes the net proceeds in that
+day's factor. Subsequent empty days are flat and a later purchase continues the linked index.
+USD factors use USD valuations and flows directly, so FX changes while the class is empty do not
+produce returns. A zero holding value remains zero without requiring an FX conversion. An
+unsupported return chain or a missing required valuation/conversion remains unavailable.
+
+An asset class with no transactions has no history or return periods. A shorter history clips the
+requested period to that class's inception. Current instrument classification applies when history
+is rebuilt; changing an instrument's asset class reclassifies its historical transactions as well.
+
 ## Money-weighted return (MWRR)
 
-MWRR reflects both investment performance and the timing/size of deposits and withdrawals. The
+MWRR reflects both investment performance and the timing/size of capital flows across the selected boundary. The
 implementation solves an irregular-date XIRR problem:
 
 - a period that starts after inception begins with the portfolio value as a negative cash flow;
@@ -81,12 +115,12 @@ valuations are missing or the numerical problem has no stable solution.
 
 ## Time-weighted return (TWR)
 
-TWR isolates portfolio performance from external deposits and withdrawals. For each consecutive
+TWR isolates performance from capital flows across the selected boundary. For each consecutive
 valuation pair the application removes the external flow from the current value, divides by the
 previous value and geometrically links the resulting factors. The selected-period TWR is the total
 linked factor minus one; annualized TWR uses a 365-day exponent.
 
-The performance and benchmark charts offer PLN and USD, defaulting to PLN. USD indices use each
+The performance and benchmark charts offer PLN and USD, defaulting to PLN. Whole-portfolio USD indices use each
 historical day's USD/PLN reference rate: the PLN index factor is multiplied by start FX / end FX.
 This preserves the removal of external flows, including deposits and withdrawals during the period.
 Period USD returns value external flows at the same daily FX rate as portfolio valuations. A missing

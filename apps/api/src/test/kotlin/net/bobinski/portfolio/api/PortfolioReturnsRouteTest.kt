@@ -11,8 +11,33 @@ import io.ktor.server.testing.testApplication
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 
 class PortfolioReturnsRouteTest {
+
+    @Test
+    fun `analytics scopes validate input and keep cached previews separate`() = testApplication {
+        application { module() }
+        val accountId = createAccount()
+        createTransaction("""{"accountId":"$accountId","type":"DEPOSIT","tradeDate":"2026-03-01","grossAmount":"1000","currency":"PLN"}""")
+        for (endpoint in listOf("history/daily", "returns")) {
+            val itemsKey = if (endpoint == "returns") "periods" else "points"
+            for (scope in listOf("ALL", "BONDS", "EQUITIES", "ALL", "BONDS")) {
+                val response = client.get("/v1/portfolio/$endpoint?scope=$scope&preferCached=true")
+                assertEquals(HttpStatusCode.OK, response.status)
+                val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+                assertEquals(scope, (body["scope"]?.jsonPrimitive?.content ?: "ALL"))
+                assertEquals(scope != "ALL", body.getValue(itemsKey).jsonArray.isEmpty())
+            }
+            assertEquals(HttpStatusCode.BadRequest, client.get("/v1/portfolio/$endpoint?scope=CASH").status)
+            assertEquals(HttpStatusCode.BadRequest, client.get("/v1/portfolio/$endpoint?scope=").status)
+            val implicitAll = client.get("/v1/portfolio/$endpoint?preferCached=true")
+            assertTrue(Json.parseToJsonElement(implicitAll.bodyAsText()).jsonObject.getValue(itemsKey).jsonArray.isNotEmpty())
+        }
+    }
 
     @Test
     fun `returns endpoint exposes period summary`() = testApplication {

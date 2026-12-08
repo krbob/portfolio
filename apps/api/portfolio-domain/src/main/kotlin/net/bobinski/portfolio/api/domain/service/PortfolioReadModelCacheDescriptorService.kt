@@ -46,26 +46,26 @@ class PortfolioReadModelCacheDescriptorService(
         fingerprintCanonicalInputs = true
     )
 
-    suspend fun dailyHistoryDescriptor(): ReadModelCacheDescriptor = descriptor(
-        cacheKey = "portfolio.daily-history",
+    suspend fun dailyHistoryDescriptor(scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL): ReadModelCacheDescriptor = descriptor(
+        cacheKey = "portfolio.daily-history${scope.cacheSuffix()}",
         modelName = "DAILY_HISTORY",
-        modelVersion = 13,
+        modelVersion = 14,
         preferenceUpdatedAt = preferenceUpdatedAt(PortfolioBenchmarkSettingsService.PREFERENCE_KEY)
     )
 
-    suspend fun returnsDescriptor(): ReadModelCacheDescriptor = descriptor(
-        cacheKey = "portfolio.returns",
+    suspend fun returnsDescriptor(scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL): ReadModelCacheDescriptor = descriptor(
+        cacheKey = "portfolio.returns${scope.cacheSuffix()}",
         modelName = "RETURNS",
-        modelVersion = 12,
+        modelVersion = 13,
         preferenceUpdatedAt = preferenceUpdatedAt(PortfolioBenchmarkSettingsService.PREFERENCE_KEY)
     )
 
     suspend fun previewDescriptor(model: String, parameters: Map<String, String> = emptyMap()): ReadModelCacheDescriptor {
         val benchmark = appPreferenceRepository.get(PortfolioBenchmarkSettingsService.PREFERENCE_KEY)
         return descriptor(
-            cacheKey = "portfolio.$model.preview",
+            cacheKey = "portfolio.$model.preview" + parameters["scope"]?.takeUnless { it == "ALL" }?.let { ".$it" }.orEmpty(),
             modelName = "${model.substringBefore('.').replace('-', '_').uppercase()}_PREVIEW",
-            modelVersion = when (model) { "daily-history" -> 13; "returns" -> 12; else -> 1 },
+            modelVersion = when (model) { "daily-history" -> 14; "returns" -> 13; else -> 1 },
             fingerprintCanonicalInputs = true,
             parameters = parameters + ("benchmarkSettings" to benchmark?.valueJson.orEmpty())
         )
@@ -186,3 +186,5 @@ class PortfolioReadModelCacheDescriptorService(
         marketDataSnapshotUpdatedAt
     ).maxOrNull()
 }
+
+private fun PortfolioPerformanceScope.cacheSuffix(): String = if (this == PortfolioPerformanceScope.ALL) "" else ".$name"

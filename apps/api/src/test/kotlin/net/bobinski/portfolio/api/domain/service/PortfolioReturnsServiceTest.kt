@@ -6,6 +6,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import net.bobinski.portfolio.api.domain.model.Account
+import net.bobinski.portfolio.api.domain.model.AssetClass
+import net.bobinski.portfolio.api.domain.model.Instrument
+import net.bobinski.portfolio.api.domain.model.InstrumentKind
+import net.bobinski.portfolio.api.domain.model.ValuationSource
+import net.bobinski.portfolio.api.domain.model.EdoTerms
 import net.bobinski.portfolio.api.domain.model.AccountType
 import net.bobinski.portfolio.api.domain.model.Transaction
 import net.bobinski.portfolio.api.domain.model.TransactionType
@@ -40,6 +45,132 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
 class PortfolioReturnsServiceTest {
+
+    @Test
+    fun `asset class returns include linked costs and income and classify ETFs and EDO by asset class`() = runBlocking {
+        val fixture = returnsFixture(coalesceComputations = true)
+        fixture.accountRepository.save(account())
+        val equities = scopeInstrument("equity", AssetClass.EQUITIES)
+        val bondEtf = scopeInstrument("bond-etf", AssetClass.BONDS)
+        val edo = scopeInstrument("edo", AssetClass.BONDS, InstrumentKind.BOND_EDO)
+        listOf(equities, bondEtf, edo).forEach { fixture.instrumentRepository.save(it) }
+        fixture.historyProvider.prices[equities.id] = listOf(pricePoint("2025-03-01", "100"), pricePoint("2026-03-01", "120"))
+        fixture.historyProvider.prices[bondEtf.id] = listOf(pricePoint("2025-03-01", "100"), pricePoint("2026-03-01", "105"))
+        fixture.edoProvider.prices = listOf(pricePoint("2025-03-01", "100"), pricePoint("2026-03-01", "106"))
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(prices = listOf(pricePoint("2025-03-01", "4")))
+        fixture.referenceProvider.gold = ReferenceSeriesResult.Success(prices = listOf(pricePoint("2025-03-01", "10000")))
+        val transactions = listOf(
+            depositTransaction(),
+            trade(equities, "2025-03-01", "100", fee = "10"),
+            trade(bondEtf, "2025-03-01", "100"),
+            trade(edo, "2025-03-01", "100"),
+            interestTransaction(amount = "10").copy(instrumentId = equities.id, id = UUID.randomUUID()),
+            feeTransaction(amount = "2").copy(instrumentId = equities.id, id = UUID.randomUUID()),
+            taxTransaction(amount = "3").copy(instrumentId = equities.id, id = UUID.randomUUID()),
+            interestTransaction(amount = "100"),
+            feeTransaction(amount = "50")
+        )
+        transactions.forEach { fixture.transactionRepository.save(it) }
+        val equityHistory = fixture.historyService.dailyHistory(scope = PortfolioPerformanceScope.EQUITIES)
+        val bondHistory = fixture.historyService.dailyHistory(scope = PortfolioPerformanceScope.BONDS)
+        val allHistory = fixture.historyService.dailyHistory()
+        assertEquals(LocalDate.parse("2025-02-28"), equityHistory.from)
+        assertEquals(100.0, requireNotNull(equityHistory.points.first().portfolioPerformanceIndex).toDouble())
+        assertEquals(100.0, requireNotNull(equityHistory.points.first().portfolioPerformanceIndexUsd).toDouble())
+        assertEquals(100.0 * 125.0 / 110.0, requireNotNull(equityHistory.points.last().portfolioPerformanceIndex).toDouble(), 1e-3)
+        assertEquals(120.0, equityHistory.points.last().totalCurrentValuePln.toDouble())
+        assertEquals(0, equityHistory.points.last().cashBalancePln.signum())
+        assertEquals(105.0, equityHistory.points.last().netContributionsPln.toDouble())
+        assertEquals(211.0, bondHistory.points.last().totalCurrentValuePln.toDouble())
+        assertEquals(1076.0, allHistory.points.last().totalCurrentValuePln.toDouble())
+
+        val equity = fixture.service.returns(PortfolioPerformanceScope.EQUITIES).periods.first { it.key == ReturnPeriodKey.MAX }
+        val bonds = fixture.service.returns(PortfolioPerformanceScope.BONDS).periods.first { it.key == ReturnPeriodKey.MAX }
+        val all = fixture.service.returns().periods.first { it.key == ReturnPeriodKey.MAX }
+        assertEquals(125.0 / 110.0 - 1, requireNotNull(equity.nominalPln?.timeWeightedReturn).toDouble(), 1e-8)
+        assertEquals(125.0 / 110.0 - 1, requireNotNull(equity.nominalPln?.moneyWeightedReturn).toDouble(), 1e-8)
+        assertEquals(0.055, requireNotNull(bonds.nominalPln?.timeWeightedReturn).toDouble(), 1e-8)
+        assertEquals(0.055, requireNotNull(bonds.nominalPln?.moneyWeightedReturn).toDouble(), 1e-8)
+        assertEquals(0.076, requireNotNull(all.nominalPln?.moneyWeightedReturn).toDouble(), 1e-8)
+        val breakdown = requireNotNull(equity.breakdown)
+        assertEquals(15.0, breakdown.netInvestmentResultPln.toDouble())
+        assertEquals(-12.0, breakdown.feesPln.toDouble())
+        assertEquals(-3.0, breakdown.taxesPln.toDouble())
+        assertEquals(10.0, breakdown.interestAndCouponsPln.toDouble())
+        assertEquals(20.0, breakdown.marketAndFxPln.toDouble())
+        assertEquals(transactions.toSet(), fixture.transactionRepository.list().toSet())
+    }
+
+    @Test
+    fun `scoped TWR links a full exit and reentry and ignores FX changes while no assets are held`() = runBlocking {
+        val fixture = returnsFixture()
+        fixture.accountRepository.save(account())
+        val instrument = scopeInstrument("equity", AssetClass.EQUITIES)
+        fixture.instrumentRepository.save(instrument)
+        fixture.historyProvider.prices[instrument.id] = listOf(
+            pricePoint("2025-03-01", "100"), pricePoint("2025-06-01", "110"),
+            pricePoint("2026-02-01", "100"), pricePoint("2026-03-01", "120")
+        )
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(prices = listOf(
+            pricePoint("2025-03-01", "4"), pricePoint("2025-09-01", "5")
+        ))
+        listOf(
+            depositTransaction(),
+            trade(instrument, "2025-03-01", "100"),
+            trade(instrument, "2025-06-01", "110", type = TransactionType.SELL),
+            trade(instrument, "2026-02-01", "100", fee = "10")
+        ).forEach { fixture.transactionRepository.save(it) }
+        val history = fixture.historyService.dailyHistory(scope = PortfolioPerformanceScope.EQUITIES)
+        val emptyPoint = history.points.first { it.date == LocalDate.parse("2025-10-01") }
+        assertEquals(0, emptyPoint.totalCurrentValuePln.signum())
+        assertEquals(110.0, requireNotNull(emptyPoint.portfolioPerformanceIndex).toDouble(), 1e-4)
+        assertEquals(110.0, requireNotNull(emptyPoint.portfolioPerformanceIndexUsd).toDouble(), 1e-4)
+        assertEquals(120.0, requireNotNull(history.points.last().portfolioPerformanceIndex).toDouble(), 1e-3)
+        assertEquals(120.0, requireNotNull(history.points.last().portfolioPerformanceIndexUsd).toDouble(), 1e-3)
+        val returns = fixture.service.returns(history)
+        val max = returns.periods.first { it.key == ReturnPeriodKey.MAX }
+        val ytd = returns.periods.first { it.key == ReturnPeriodKey.YTD }
+        assertEquals(0.2, requireNotNull(max.nominalPln?.timeWeightedReturn).toDouble(), 1e-8)
+        assertEquals(0.2, requireNotNull(max.nominalUsd?.timeWeightedReturn).toDouble(), 1e-8)
+        assertEquals(120.0 / 110.0 - 1, requireNotNull(ytd.nominalPln?.timeWeightedReturn).toDouble(), 1e-8)
+    }
+
+    @Test
+    fun `an empty asset class has no returns and missing FX in another class does not poison it`() = runBlocking {
+        val fixture = returnsFixture()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction())
+        assertTrue(fixture.historyService.dailyHistory(scope = PortfolioPerformanceScope.BONDS).points.isEmpty())
+        assertTrue(fixture.service.returns(PortfolioPerformanceScope.BONDS).periods.isEmpty())
+        val equities = scopeInstrument("equity", AssetClass.EQUITIES)
+        val bonds = scopeInstrument("bonds", AssetClass.BONDS)
+        listOf(equities, bonds).forEach { fixture.instrumentRepository.save(it) }
+        listOf(equities, bonds).forEach { fixture.historyProvider.prices[it.id] = listOf(pricePoint("2025-03-01", "100")) }
+        fixture.transactionRepository.save(trade(equities, "2025-03-01", "25").copy(currency = "EUR"))
+        fixture.transactionRepository.save(trade(bonds, "2025-03-01", "100"))
+        val incomplete = fixture.historyService.dailyHistory(scope = PortfolioPerformanceScope.EQUITIES)
+        assertEquals(1, incomplete.missingFxTransactions)
+        assertTrue(incomplete.points.all { it.portfolioPerformanceIndex == null })
+        assertTrue(fixture.service.returns(incomplete).periods.all { it.nominalPln == null && it.nominalUsd == null })
+        val history = fixture.historyService.dailyHistory(scope = PortfolioPerformanceScope.BONDS)
+        assertEquals(0, history.missingFxTransactions)
+        assertEquals(ValuationState.STALE, history.valuationState)
+        assertEquals(0.0, requireNotNull(fixture.service.returns(history).periods.last().nominalPln?.moneyWeightedReturn).toDouble(), 1e-8)
+    }
+
+    private fun scopeInstrument(name: String, assetClass: AssetClass, kind: InstrumentKind = InstrumentKind.ETF): Instrument = Instrument(
+        id = UUID.nameUUIDFromBytes(name.toByteArray()), name = name, kind = kind, assetClass = assetClass,
+        symbol = if (kind == InstrumentKind.BOND_EDO) null else name, currency = "PLN",
+        valuationSource = if (kind == InstrumentKind.BOND_EDO) ValuationSource.EDO_CALCULATOR else ValuationSource.STOCK_ANALYST,
+        edoTerms = if (kind == InstrumentKind.BOND_EDO) EdoTerms(YearMonth.parse("2025-03"), 600, 200) else null,
+        isActive = true, createdAt = CREATED_AT, updatedAt = CREATED_AT
+    )
+
+    private fun trade(instrument: Instrument, date: String, gross: String, fee: String = "0", type: TransactionType = TransactionType.BUY): Transaction =
+        depositTransaction(date, gross).copy(
+            id = UUID.randomUUID(), instrumentId = instrument.id, type = type,
+            quantity = BigDecimal.ONE, unitPrice = BigDecimal(gross), feeAmount = BigDecimal(fee)
+        )
 
     @Test
     fun `real USD uses US CPI and its own publication window including stale provenance`() = runBlocking {
@@ -635,6 +766,9 @@ class PortfolioReturnsServiceTest {
         )
 
         return ReturnsFixture(
+            instrumentRepository = instrumentRepository,
+            historyProvider = historyProvider,
+            edoProvider = edoLotValuationProvider,
             service = service,
             historyService = historyService,
             accountRepository = accountRepository,
@@ -753,6 +887,9 @@ class PortfolioReturnsServiceTest {
         )
 
     private data class ReturnsFixture(
+        val instrumentRepository: InMemoryInstrumentRepository,
+        val historyProvider: FakeHistoricalInstrumentValuationProvider,
+        val edoProvider: FakeEdoLotValuationProvider,
         val service: PortfolioReturnsService,
         val historyService: PortfolioHistoryService,
         val accountRepository: InMemoryAccountRepository,
@@ -792,14 +929,16 @@ class PortfolioReturnsServiceTest {
     }
 
     private class FakeHistoricalInstrumentValuationProvider : HistoricalInstrumentValuationProvider {
+        val prices = mutableMapOf<UUID, List<net.bobinski.portfolio.api.marketdata.model.HistoricalPricePoint>>()
         override suspend fun dailyPriceSeries(
             instrument: net.bobinski.portfolio.api.domain.model.Instrument,
             from: LocalDate,
             to: LocalDate
-        ): HistoricalInstrumentValuationResult = HistoricalInstrumentValuationResult.Success(prices = emptyList())
+        ): HistoricalInstrumentValuationResult = HistoricalInstrumentValuationResult.Success(prices = prices[instrument.id].orEmpty())
     }
 
     private class FakeEdoLotValuationProvider : net.bobinski.portfolio.api.marketdata.service.EdoLotValuationProvider {
+        var prices = emptyList<net.bobinski.portfolio.api.marketdata.model.HistoricalPricePoint>()
         override suspend fun value(lotTerms: net.bobinski.portfolio.api.domain.model.EdoLotTerms) =
             throw UnsupportedOperationException("Not used in returns tests.")
 
@@ -807,7 +946,7 @@ class PortfolioReturnsServiceTest {
             lotTerms: net.bobinski.portfolio.api.domain.model.EdoLotTerms,
             from: LocalDate,
             to: LocalDate
-        ): HistoricalInstrumentValuationResult = HistoricalInstrumentValuationResult.Success(prices = emptyList())
+        ): HistoricalInstrumentValuationResult = HistoricalInstrumentValuationResult.Success(prices = prices)
     }
 
     private class FakeFxRateHistoryProvider : FxRateHistoryProvider {

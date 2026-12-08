@@ -98,7 +98,7 @@ Then verify read-only product state:
 - the largest holding quantity and approximate value are plausible;
 - valuation state is not silently partial and missing-FX counts are understood;
 - `Portfolio -> Holdings` and `Portfolio -> Accounts` render;
-- `Performance` shows expected PLN/USD/gold availability and TWR;
+- `Performance` shows expected PLN/USD/gold availability and TWR; switching between the whole portfolio, equities and bonds updates the charts, summary and returns table consistently, including an empty asset class;
 - changing the performance unit preserves scroll and focus;
 - `Data -> Backups` shows recent completed backups;
 - `System -> Diagnostics` and `System -> Market data` explain any degraded state;
