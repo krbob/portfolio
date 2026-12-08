@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { queryClient as productionQueryClient } from '../lib/query-client'
 import { I18nProvider } from '../lib/i18n'
 import { PerformanceScreen } from './PerformanceScreen'
 
@@ -50,7 +51,7 @@ it('uses one scope for charts and returns, keeps controls on empty scopes and re
     }
     return new Response(JSON.stringify(body), { status: 200 })
   })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = new QueryClient({ defaultOptions: { queries: { ...productionQueryClient.getDefaultOptions().queries, retry: false } } })
   render(<MemoryRouter><QueryClientProvider client={client}><I18nProvider><PerformanceScreen /></I18nProvider></QueryClientProvider></MemoryRouter>)
 
   const scopeControl = await screen.findByRole('group', { name: 'Zakres wyników' })
@@ -73,5 +74,64 @@ it('uses one scope for charts and returns, keeps controls on empty scopes and re
   fireEvent.click(within(scopeControl).getByRole('button', { name: 'Cały portfel' }))
   await waitFor(() => expect(within(screen.getByRole('table')).getByText('+5,00%')).toBeInTheDocument())
   expect(screen.queryByText('+20,00%')).not.toBeInTheDocument()
+  client.clear()
+})
+
+
+it.each(['history/daily', 'returns'])('withholds previous-scope data when %s finishes before the other request', async (firstEndpoint) => {
+  Object.defineProperty(window.navigator, 'language', { configurable: true, value: 'pl-PL' })
+  Object.defineProperty(window.navigator, 'languages', { configurable: true, value: ['pl-PL'] })
+  const pending = new Map<string, () => void>()
+  globalThis.fetch = vi.fn(async (input) => {
+    const url = new URL(String(input), 'http://localhost')
+    const scope = url.searchParams.get('scope') ?? 'ALL'
+    const endpoint = url.pathname.endsWith('/history/daily') ? 'history/daily' : url.pathname.split('/').at(-1)!
+    if (scope === 'EQUITIES' && (endpoint === 'history/daily' || endpoint === 'returns')) {
+      await new Promise<void>((resolve) => pending.set(endpoint, resolve))
+    }
+    let body: unknown = []
+    if (endpoint === 'history/daily') {
+      body = {
+        scope, from: '2025-03-01', until: '2026-03-01', valuationState: 'MARK_TO_MARKET',
+        instrumentHistoryIssueCount: 0, referenceSeriesIssueCount: 0, benchmarkSeriesIssueCount: 0,
+        missingFxTransactions: 0, unsupportedCorrectionTransactions: 0,
+        points: [{ ...historyPoint, totalCurrentValuePln: scope === 'ALL' ? '1000' : '120' }],
+      }
+    } else if (endpoint === 'returns') {
+      body = {
+        scope, asOf: '2026-03-01',
+        periods: [{ ...period, nominalPln: scope === 'ALL' ? { moneyWeightedReturn: '0.05', timeWeightedReturn: '0.04' } : period.nominalPln }],
+        rollingReturns: [], drawdowns: { current: null, max: null, observations: [], episodes: [] },
+      }
+    } else if (endpoint === 'overview') {
+      body = { totalCurrentValuePln: '1000' }
+    } else if (endpoint === 'benchmark-settings') {
+      body = { enabledKeys: [], pinnedKeys: [], customBenchmarks: [], options: [] }
+    }
+    return new Response(JSON.stringify(body), { status: 200 })
+  })
+  const client = new QueryClient({ defaultOptions: { queries: { ...productionQueryClient.getDefaultOptions().queries, retry: false } } })
+  render(<MemoryRouter><QueryClientProvider client={client}><I18nProvider><PerformanceScreen /></I18nProvider></QueryClientProvider></MemoryRouter>)
+  await screen.findByText('+5,00%')
+  const latestValue = () => screen.getByText('Ostatnia wartość').nextElementSibling?.textContent
+  const allValue = latestValue()
+  fireEvent.click(within(screen.getByRole('group', { name: 'Zakres wyników' })).getByRole('button', { name: 'Akcje' }))
+  await waitFor(() => expect(pending.size).toBe(2))
+  expect(latestValue()).not.toBe(allValue)
+  expect(screen.queryByText('+5,00%')).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Akcje · PLN' })).not.toBeInTheDocument()
+
+  await act(async () => pending.get(firstEndpoint)!())
+  await waitFor(() => expect(client.isFetching({ queryKey: [firstEndpoint === 'returns' ? 'portfolio-returns' : 'portfolio-daily-history', 'EQUITIES'] })).toBe(0))
+  expect(latestValue()).not.toBe(allValue)
+  expect(screen.queryByText('+5,00%')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Zwroty' }))
+  expect(screen.queryByText('+5,00%')).not.toBeInTheDocument()
+  expect(screen.queryByText('+4,00%')).not.toBeInTheDocument()
+
+  const secondEndpoint = firstEndpoint === 'returns' ? 'history/daily' : 'returns'
+  await act(async () => pending.get(secondEndpoint)!())
+  await waitFor(() => expect(within(screen.getByRole('table')).getByText('+20,00%')).toBeInTheDocument())
+  expect(latestValue()).toContain('120')
   client.clear()
 })

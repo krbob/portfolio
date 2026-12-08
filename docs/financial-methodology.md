@@ -95,6 +95,9 @@ day's factor. Subsequent empty days are flat and a later purchase continues the 
 USD factors use USD valuations and flows directly, so FX changes while the class is empty do not
 produce returns. A zero holding value remains zero without requiring an FX conversion. An
 unsupported return chain or a missing required valuation/conversion remains unavailable.
+Provider success alone does not establish complete valuation: every daily point must value all
+active holdings. Book-value substitutes withhold scoped returns and mark history partially valued,
+so an incomplete refresh cannot replace a compatible complete snapshot.
 
 An asset class with no transactions has no history or return periods. A shorter history clips the
 requested period to that class's inception. Current instrument classification applies when history

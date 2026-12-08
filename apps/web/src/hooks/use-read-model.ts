@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query'
 import {
   fetchMarketDataSnapshots,
   fetchPortfolioAccounts,
@@ -135,6 +135,9 @@ function useReadModelSnapshotQuery<T>(options: {
   const query = useMarketDataReadQuery({
     queryKey: options.queryKey,
     staleTime: options.staleTime ?? LIVE_QUERY_STALE_TIME_MS,
+    // Snapshots belong to this exact scope/locale. Same-key refreshes retain
+    // their cache, but a new key must not inherit another selection's values.
+    placeholderData: undefined,
     queryFn: async (signal) => {
       const preview = await options.fetch({ preferCached: true, signal })
       if (!preview.snapshot?.refreshRequired) return preview
@@ -150,6 +153,7 @@ function useMarketDataReadQuery<T>(options: {
   queryFn: (signal?: AbortSignal) => Promise<T>
   enabled?: boolean
   staleTime?: number
+  placeholderData?: UseQueryOptions<T>['placeholderData']
 }) {
   const queryClient = useQueryClient()
   return useQuery({

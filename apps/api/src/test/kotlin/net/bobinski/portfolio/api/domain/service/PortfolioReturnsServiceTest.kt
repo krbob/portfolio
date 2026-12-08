@@ -158,6 +158,35 @@ class PortfolioReturnsServiceTest {
         assertEquals(0.0, requireNotNull(fixture.service.returns(history).periods.last().nominalPln?.moneyWeightedReturn).toDouble(), 1e-8)
     }
 
+    @Test
+    fun `scoped returns withhold book value substitutions until daily holding coverage is complete`() = runBlocking {
+        val fixture = returnsFixture()
+        fixture.accountRepository.save(account())
+        val instrument = scopeInstrument("late-history", AssetClass.EQUITIES)
+        fixture.instrumentRepository.save(instrument)
+        fixture.transactionRepository.save(depositTransaction())
+        fixture.transactionRepository.save(trade(instrument, "2025-03-01", "100"))
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(prices = listOf(pricePoint("2025-02-28", "4")))
+        fixture.referenceProvider.gold = ReferenceSeriesResult.Success(prices = listOf(pricePoint("2025-02-28", "10000")))
+        fixture.historyProvider.prices[instrument.id] = listOf(
+            pricePoint("2025-03-03", "100"), pricePoint("2026-03-01", "110")
+        )
+
+        val incomplete = fixture.historyService.dailyHistory(scope = PortfolioPerformanceScope.EQUITIES)
+        assertTrue(incomplete.points.any { it.activeHoldingCount > it.valuedHoldingCount })
+        assertEquals(ValuationState.PARTIALLY_VALUED, incomplete.valuationState)
+        assertTrue(incomplete.points.all { it.portfolioPerformanceIndex == null && it.portfolioPerformanceIndexUsd == null })
+        val returns = fixture.service.returns(incomplete)
+        assertTrue(returns.periods.all { it.nominalPln == null && it.nominalUsd == null && it.realPln == null && it.realUsd == null })
+        assertTrue(returns.drawdowns.observations.isEmpty())
+
+        fixture.historyProvider.prices[instrument.id] = listOf(pricePoint("2025-03-01", "100")) + fixture.historyProvider.prices.getValue(instrument.id)
+        val complete = fixture.historyService.dailyHistory(scope = PortfolioPerformanceScope.EQUITIES)
+        assertEquals(ValuationState.MARK_TO_MARKET, complete.valuationState)
+        assertTrue(complete.points.all { it.portfolioPerformanceIndex != null && it.portfolioPerformanceIndexUsd != null })
+        assertEquals(0.1, requireNotNull(fixture.service.returns(complete).periods.last().nominalPln?.timeWeightedReturn).toDouble(), 1e-8)
+    }
+
     private fun scopeInstrument(name: String, assetClass: AssetClass, kind: InstrumentKind = InstrumentKind.ETF): Instrument = Instrument(
         id = UUID.nameUUIDFromBytes(name.toByteArray()), name = name, kind = kind, assetClass = assetClass,
         symbol = if (kind == InstrumentKind.BOND_EDO) null else name, currency = "PLN",

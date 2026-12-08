@@ -40,4 +40,5 @@ enum class PortfolioPerformanceScope(val assetClass: AssetClass?) {
 
 internal fun PortfolioDailyHistory.hasCompleteScopedReturnInputs(): Boolean =
     missingFxTransactions == 0 && unsupportedCorrectionTransactions == 0 &&
+        points.all { it.valuedHoldingCount == it.activeHoldingCount } &&
         (valuationState == ValuationState.MARK_TO_MARKET || valuationState == ValuationState.STALE)

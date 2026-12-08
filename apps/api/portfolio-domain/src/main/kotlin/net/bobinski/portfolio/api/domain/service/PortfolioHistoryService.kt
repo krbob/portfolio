@@ -326,10 +326,12 @@ class PortfolioHistoryService(
             scope = scope
         )
 
+        val missingScopedValuations = scope != PortfolioPerformanceScope.ALL &&
+            points.any { it.valuedHoldingCount < it.activeHoldingCount }
         val history = PortfolioDailyHistory(
             from = from,
             until = until,
-            valuationState = if (missingFxTransactions > 0) {
+            valuationState = if (missingFxTransactions > 0 || missingScopedValuations) {
                 ValuationState.PARTIALLY_VALUED
             } else {
                 historyLoads.valuationState
