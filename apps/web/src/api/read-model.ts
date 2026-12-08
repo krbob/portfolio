@@ -20,6 +20,8 @@ export type PortfolioHolding =
 export type PortfolioAccountSummary =
   paths['/v1/portfolio/accounts']['get']['responses'][200]['content']['application/json'][number]
 
+export type PortfolioPerformanceScope = NonNullable<NonNullable<paths['/v1/portfolio/history/daily']['get']['parameters']['query']>['scope']>
+
 export type PortfolioDailyHistory =
   paths['/v1/portfolio/history/daily']['get']['responses'][200]['content']['application/json']
 
@@ -112,10 +114,10 @@ export interface ReadModelSnapshot {
   refreshFailed: boolean
 }
 export interface ReadModelResponse<T> { value: T; snapshot?: ReadModelSnapshot }
-export interface ReadModelReadOptions { preferCached?: boolean; signal?: AbortSignal }
+export interface ReadModelReadOptions { preferCached?: boolean; signal?: AbortSignal; scope?: PortfolioPerformanceScope }
 
-async function requestReadModel<T>(path: string, { preferCached = false, signal }: ReadModelReadOptions, headers = {}): Promise<ReadModelResponse<T>> {
-  const response = await requestResponse(`${path}?preferCached=${preferCached}`, { signal, headers })
+async function requestReadModel<T>(path: string, { preferCached = false, signal, scope }: ReadModelReadOptions, headers = {}): Promise<ReadModelResponse<T>> {
+  const response = await requestResponse(`${path}?preferCached=${preferCached}${scope && scope !== 'ALL' ? `&scope=${scope}` : ''}`, { signal, headers })
   const generatedAt = response.headers.get('X-Read-Model-Generated-At')
   return {
     value: await response.json() as T,

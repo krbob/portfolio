@@ -58,6 +58,9 @@ checked again before publishing. Incomplete or failed refreshes retain the compa
 snapshot. This preview survives restarts; it does not change the live valuation path used by holdings,
 allocation or contribution planning. History, returns and alerts also have persistent complete
 previews, with canonical contents, effective targets and benchmark settings in the fingerprint.
+The performance scope isolates both history/returns computations and their persistent previews.
+The backend replays only the selected class's instrument-linked transactions and calculates the
+boundary flows, indices and returns; the SPA selects the scope without portfolio calculations.
 Alert settings and locale isolate alert previews. Their body contracts stay stable while response
 headers carry generation and refresh metadata. A failed background browser read keeps the displayed
 result. These small, fixed sets of rows are separate from scheduled/manual analytics caches and

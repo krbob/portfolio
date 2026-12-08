@@ -21,7 +21,8 @@ internal object PortfolioReturnCalculator {
         start: LocalDate,
         end: LocalDate,
         values: List<ValuationPoint>,
-        cashFlows: List<MoneyWeightedCashFlow>
+        cashFlows: List<MoneyWeightedCashFlow>,
+        fundedStarts: Boolean = false
     ): ReturnMetric? {
         if (values.isEmpty()) {
             return null
@@ -44,7 +45,8 @@ internal object PortfolioReturnCalculator {
             start = start,
             end = end,
             values = values,
-            cashFlows = cashFlows
+            cashFlows = cashFlows,
+            fundedStarts = fundedStarts
         )
 
         return ReturnMetric(
@@ -140,7 +142,8 @@ internal object PortfolioReturnCalculator {
         start: LocalDate,
         end: LocalDate,
         values: List<ValuationPoint>,
-        cashFlows: List<MoneyWeightedCashFlow>
+        cashFlows: List<MoneyWeightedCashFlow>,
+        fundedStarts: Boolean = false
     ): TimeWeightedMetric? {
         val orderedValues = values.sortedBy(ValuationPoint::date)
         val startValue = orderedValues.valueOnOrBefore(start) ?: return null
@@ -154,8 +157,10 @@ internal object PortfolioReturnCalculator {
                 start = start,
                 startValue = startValue,
                 valuations = periodValuations,
-                cashFlows = cashFlows
-            )
+                cashFlows = cashFlows,
+                includeStartingFlow = fundedStarts && values.none { it.date < start }
+            ),
+            fundedStarts = fundedStarts
         ) ?: return null
         val totalReturn = totalFactor - 1.0
         return TimeWeightedMetric(
@@ -172,11 +177,16 @@ internal object PortfolioReturnCalculator {
         start: LocalDate,
         startValue: BigDecimal,
         valuations: List<ValuationPoint>,
-        cashFlows: List<MoneyWeightedCashFlow>
+        cashFlows: List<MoneyWeightedCashFlow>,
+        includeStartingFlow: Boolean
     ): List<TimeWeightedReturnCalculator.Point> {
         val cashFlowsByDate = cashFlows.groupBy(MoneyWeightedCashFlow::date)
             .mapValues { (_, items) -> items.sumOf(MoneyWeightedCashFlow::amount) }
-        return listOf(TimeWeightedReturnCalculator.Point(date = start, value = startValue)) +
+        return listOf(TimeWeightedReturnCalculator.Point(
+            date = start,
+            value = startValue,
+            externalFlowIntoPortfolio = if (includeStartingFlow) cashFlowsByDate[start]?.negate() ?: BigDecimal.ZERO else BigDecimal.ZERO
+        )) +
             valuations.map { valuation ->
                 TimeWeightedReturnCalculator.Point(
                     date = valuation.date,

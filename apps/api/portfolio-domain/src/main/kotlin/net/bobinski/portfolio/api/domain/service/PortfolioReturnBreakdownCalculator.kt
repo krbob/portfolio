@@ -12,7 +12,8 @@ internal object PortfolioReturnBreakdownCalculator {
         end: LocalDate,
         values: List<ValuationPoint>,
         transactions: List<Transaction>,
-        fxLookups: TransactionFxLookups
+        fxLookups: TransactionFxLookups,
+        scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL
     ): ReturnBreakdown? {
         if (values.isEmpty()) {
             return null
@@ -24,7 +25,7 @@ internal object PortfolioReturnBreakdownCalculator {
         val accumulator = BreakdownAccumulator()
         transactions
             .filter { transaction -> transaction.isWithinPeriod(start, end, sinceInception) }
-            .forEach { transaction -> accumulator.add(transaction, fxLookups) }
+            .forEach { transaction -> accumulator.add(transaction, fxLookups, scope) }
 
         return accumulator.toBreakdown(openingValue = openingValue, closingValue = closingValue)
     }
@@ -56,7 +57,7 @@ internal object PortfolioReturnBreakdownCalculator {
         var taxes: BigDecimal = BigDecimal.ZERO.money(),
         var skippedFxTransactionCount: Int = 0
     ) {
-        fun add(transaction: Transaction, fxLookups: TransactionFxLookups) {
+        fun add(transaction: Transaction, fxLookups: TransactionFxLookups, scope: PortfolioPerformanceScope) {
             val converted = fxLookups.convertedAmountsOrNull(transaction)
             if (converted == null) {
                 skippedFxTransactionCount += 1
@@ -64,6 +65,9 @@ internal object PortfolioReturnBreakdownCalculator {
             }
 
             addGrossAmount(transaction.type, converted.grossPln)
+            if (scope != PortfolioPerformanceScope.ALL) {
+                netExternalFlows = netExternalFlows.add(scope.flowInto(transaction.type, converted)).money()
+            }
             if (converted.feePln.signum() > 0) {
                 fees = fees.subtract(converted.feePln).money()
             }

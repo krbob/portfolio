@@ -282,6 +282,12 @@ API responses are cached in memory per browser tab. A new tab or full page reloa
 empty data cache; the service worker caches the application shell and assets, not `/api/` responses.
 The web client continues to request API responses with HTTP `cache: no-store`.
 
+Performance keeps separate browser query entries and persistent API previews for the whole
+portfolio, equities and bonds. Switching scopes never displays another scope's cached values.
+Asset-class analytics are computed on demand; scheduled/manual analytics refresh continues to
+rebuild the whole portfolio. All scopes use the same canonical-input invalidation and compatible
+fallback rules.
+
 The dashboard additionally uses a persistent API overview snapshot in SQLite. After the first
 complete valuation has been saved, a new browser session or API restart can display it immediately.
 The dashboard's fixed-size Data freshness control shows refresh activity or failure; when idle it

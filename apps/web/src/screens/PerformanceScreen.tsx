@@ -1,7 +1,8 @@
+import type { PortfolioPerformanceScope } from '../api/read-model'
 import { ReadModelSnapshotStatus } from '../components/ReadModelSnapshotStatus'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PageHeader } from '../components/layout'
-import { EmptyState, ErrorState, FadeIn, LoadingState, RefreshIndicator, StatCard, TabBar } from '../components/ui'
+import { EmptyState, ErrorState, FadeIn, LoadingState, RefreshIndicator, SegmentedControl, StatCard, TabBar } from '../components/ui'
 import { useBackgroundRefreshing } from '../hooks/use-background-refreshing'
 import { usePortfolioDailyHistory, usePortfolioHoldings, usePortfolioOverview, usePortfolioReturns } from '../hooks/use-read-model'
 import { usePortfolioBenchmarkSettings } from '../hooks/use-write-model'
@@ -26,14 +27,15 @@ import type { Period, Tab, Unit } from './performance/PerformanceScreenSections'
 
 export function PerformanceScreen() {
   const { language } = useI18n()
+  const [scope, setScope] = useState<PortfolioPerformanceScope>('ALL')
   const [tab, setTab] = useState<Tab>('charts')
   const [period, setPeriod] = useState<Period>('MAX')
   const [unit, setUnit] = useState<Unit>('PLN')
   const unitViewportRef = useRef<UnitViewportSnapshot | null>(null)
 
   const overviewQuery = usePortfolioOverview()
-  const historyQuery = usePortfolioDailyHistory()
-  const returnsQuery = usePortfolioReturns()
+  const historyQuery = usePortfolioDailyHistory(scope)
+  const returnsQuery = usePortfolioReturns(scope)
   const holdingsQuery = usePortfolioHoldings()
   const benchmarkSettingsQuery = usePortfolioBenchmarkSettings()
   const isRefreshing = useBackgroundRefreshing([overviewQuery, historyQuery, returnsQuery, holdingsQuery])
@@ -120,7 +122,7 @@ export function PerformanceScreen() {
     }
   }, [unit])
 
-  if ((historyQuery.isLoading || returnsQuery.isLoading || holdingsQuery.isLoading) && !hasHistory && !hasReturns) {
+  if (scope === 'ALL' && (historyQuery.isLoading || returnsQuery.isLoading || holdingsQuery.isLoading) && !hasHistory && !hasReturns) {
     return (
       <>
         <PageHeader title={t('performance.title')} />
@@ -133,7 +135,7 @@ export function PerformanceScreen() {
     )
   }
 
-  if (historyQuery.isError && returnsQuery.isError && !hasHistory && !hasReturns) {
+  if (scope === 'ALL' && historyQuery.isError && returnsQuery.isError && !hasHistory && !hasReturns) {
     return (
       <>
         <PageHeader title={t('performance.title')} />
@@ -146,7 +148,7 @@ export function PerformanceScreen() {
     )
   }
 
-  if (!historyQuery.isLoading && !returnsQuery.isLoading && !hasHistory && !hasReturns) {
+  if (scope === 'ALL' && !historyQuery.isLoading && !returnsQuery.isLoading && !hasHistory && !hasReturns) {
     return (
       <>
         <PageHeader title={t('performance.title')} />
@@ -168,14 +170,26 @@ export function PerformanceScreen() {
       <ReadModelSnapshotStatus label={language === 'pl' ? 'Zwroty' : 'Returns'} snapshot={returnsQuery.snapshot} isFetching={returnsQuery.isFetching} isError={returnsQuery.isError} onRetry={() => void returnsQuery.refetch()} />
 
       <FadeIn>
+      <div className="mb-4">
+        <SegmentedControl
+          options={[
+            { value: 'ALL', label: t('performance.scopeAll') },
+            { value: 'EQUITIES', label: t('performance.scopeEquities') },
+            { value: 'BONDS', label: t('performance.scopeBonds') },
+          ]}
+          value={scope}
+          onChange={setScope}
+          ariaLabel={t('performance.scopeLabel')}
+        />
+      </div>
       <p className="mb-4 max-w-4xl text-sm leading-6 text-ui-text-muted">
-        {t('performance.returnMethodHint')}
+        {t(scope === 'ALL' ? 'performance.returnMethodHint' : 'performance.scopeMethodHint')}
       </p>
       {/* Top stat cards */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label={t('performance.latestValue')}
-          value={overviewQuery.data ? formatCurrencyPln(overviewQuery.data.totalCurrentValuePln) : latest ? formatCurrencyPln(latest.totalCurrentValuePln) : missingDataLabel(language)}
+          value={scope === 'ALL' && overviewQuery.data ? formatCurrencyPln(overviewQuery.data.totalCurrentValuePln) : latest ? formatCurrencyPln(latest.totalCurrentValuePln) : missingDataLabel(language)}
           subtitle={!overviewQuery.data && !latest ? t('performance.noDataSubtitle') : undefined}
         />
         <StatCard
@@ -199,7 +213,7 @@ export function PerformanceScreen() {
       </div>
 
       {/* Top/bottom contributors */}
-      <PerformanceContributors holdings={holdingsQuery.data ?? []} />
+      <PerformanceContributors holdings={(holdingsQuery.data ?? []).filter((holding) => scope === 'ALL' || holding.assetClass === scope)} />
 
       {/* Tab bar */}
       <TabBar
@@ -222,6 +236,7 @@ export function PerformanceScreen() {
           >
             <ChartsTab
               historyQuery={historyQuery}
+              scope={scope}
               points={filteredPoints}
               period={period}
               onPeriodChange={setPeriod}
@@ -241,6 +256,7 @@ export function PerformanceScreen() {
           >
             <ReturnsTab
               returnsQuery={returnsQuery}
+              scope={scope}
               returnsDisplayAvailable={returnsDisplayAvailable}
               period={period}
               onPeriodChange={setPeriod}

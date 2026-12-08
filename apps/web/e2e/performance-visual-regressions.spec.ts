@@ -2,6 +2,27 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PortfolioReturnPeriod } from '../src/api/read-model'
 
 for (const width of [1440, 390]) {
+  test(`performance scope stays consistent and usable with empty assets at ${width}px @smoke`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 })
+    await mockPerformanceApi(page, [realReturnPeriod])
+    await page.goto('/performance')
+    const scope = page.getByRole('group', { name: 'Zakres wyników' })
+    await scope.getByRole('button', { name: 'Akcje', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Akcje · PLN' })).toBeVisible()
+    const bounds = await scope.boundingBox()
+    expect(bounds!.x).toBeGreaterThanOrEqual(0)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+    await page.screenshot({ path: testInfo.outputPath('equities.png') })
+    await page.getByRole('tab', { name: 'Zwroty', exact: true }).click()
+    await expect(page.getByRole('table').getByText('+19,97%', { exact: true })).toBeVisible()
+    await expect(scope.getByRole('button', { name: 'Akcje', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await scope.getByRole('button', { name: 'Obligacje', exact: true }).click()
+    await expect(page.getByText('Brak transakcji dla tej części portfela. Wybierz inny zakres, aby zobaczyć wyniki.')).toBeVisible()
+    await scope.getByRole('button', { name: 'Cały portfel', exact: true }).click()
+    await expect(page.getByRole('table').getByText('+19,97%', { exact: true })).toBeVisible()
+    expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBeLessThanOrEqual(1)
+  })
+
   test(`TWR currency control shares a compact chart header at ${width}px @smoke`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 })
     await mockPerformanceApi(page)
@@ -152,7 +173,9 @@ async function mockPerformanceApi(page: Page, periods: PortfolioReturnPeriod[] =
   ]
 
   await page.route('**/api/v1/**', async (route) => {
-    const pathname = new URL(route.request().url()).pathname
+    const url = new URL(route.request().url())
+    const pathname = url.pathname
+    const scope = url.searchParams.get('scope') ?? 'ALL'
     let body: unknown
 
     if (pathname.endsWith('/auth/session')) {
@@ -205,11 +228,11 @@ async function mockPerformanceApi(page: Page, periods: PortfolioReturnPeriod[] =
         benchmarkSeriesIssueCount: 0,
         missingFxTransactions: 0,
         unsupportedCorrectionTransactions: 0,
-        points,
+        points: scope === 'BONDS' ? [] : scope === 'EQUITIES' ? points.map((point) => ({ ...point, totalCurrentValuePln: point.equityCurrentValuePln, cashBalancePln: '0' })) : points,
       }
     } else if (pathname.endsWith('/portfolio/returns')) {
       body = {
-        asOf: '2026-12-05', periods, rollingReturns: [],
+        asOf: '2026-12-05', periods: scope === 'BONDS' ? [] : periods, rollingReturns: [],
         drawdowns: { current: null, max: null, observations: [], episodes: [] },
       }
     } else if (pathname.endsWith('/portfolio/benchmark-settings')) {

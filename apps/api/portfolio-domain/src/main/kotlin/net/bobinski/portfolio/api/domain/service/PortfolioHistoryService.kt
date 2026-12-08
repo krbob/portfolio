@@ -55,22 +55,27 @@ class PortfolioHistoryService(
     )
     private val inflationSupport = PortfolioInflationSupport(inflationAdjustmentProvider)
 
-    suspend fun dailyHistory(forceRefresh: Boolean = false): PortfolioDailyHistory {
-        val coordinator = computationCoordinator ?: return computeDailyHistory()
-        val descriptor = cacheDescriptorService?.dailyHistoryDescriptor()
-            ?: return computeDailyHistory()
+    suspend fun dailyHistory(
+        forceRefresh: Boolean = false,
+        scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL
+    ): PortfolioDailyHistory {
+        val coordinator = computationCoordinator ?: return computeDailyHistory(scope)
+        val descriptor = cacheDescriptorService?.dailyHistoryDescriptor(scope)
+            ?: return computeDailyHistory(scope)
         val key = descriptor.computationKey("domain:daily-history")
         return if (forceRefresh) {
-            coordinator.refresh(key) { computeDailyHistory() }
+            coordinator.refresh(key) { computeDailyHistory(scope) }
         } else {
-            coordinator.getOrCompute(key) { computeDailyHistory() }
+            coordinator.getOrCompute(key) { computeDailyHistory(scope) }
         }
     }
 
-    private suspend fun computeDailyHistory(): PortfolioDailyHistory {
+    private suspend fun computeDailyHistory(scope: PortfolioPerformanceScope): PortfolioDailyHistory {
         val accounts = accountRepository.list()
-        val instruments = instrumentRepository.list()
-        val transactions = transactionRepository.list()
+        val allInstruments = instrumentRepository.list()
+        val instruments = allInstruments.filter { scope.assetClass == null || it.assetClass == scope.assetClass }
+        val scopeInstrumentIds = instruments.map { it.id }.toSet()
+        val transactions = scope.transactions(transactionRepository.list(), scopeInstrumentIds)
             .sortedWith(TransactionLedger.order)
 
         if (transactions.isEmpty()) {
@@ -85,11 +90,14 @@ class PortfolioHistoryService(
                 benchmarkStatuses = emptyList(),
                 missingFxTransactions = 0,
                 unsupportedCorrectionTransactions = 0,
-                points = emptyList()
+                points = emptyList(),
+                scope = scope
             )
         }
 
-        val from = transactions.minOf(Transaction::tradeDate)
+        val firstTransactionDate = transactions.minOf(Transaction::tradeDate)
+        // A zero opening close lets inception charts include the first purchase's costs.
+        val from = if (scope == PortfolioPerformanceScope.ALL) firstTransactionDate else firstTransactionDate.minusDays(1)
         val until = LocalDate.now(clock)
         val historyLoads = loadInstrumentHistories(
             instruments = instruments,
@@ -119,6 +127,13 @@ class PortfolioHistoryService(
                 val converted = fxLookups.convertedAmountsOrNull(transaction)
                 if (converted == null) {
                     missingFxTransactions += 1
+                }
+
+                if (scope != PortfolioPerformanceScope.ALL && converted != null) {
+                    val flow = scope.flowInto(transaction.type, converted)
+                    netContributionsPln = netContributionsPln.add(flow, MONEY_CONTEXT)
+                    netContributionsUsd = netContributionsUsd.addReferenceUnits(flow, referenceLoads.usdPln, date)
+                    netContributionsAu = netContributionsAu.addReferenceUnits(flow, referenceLoads.goldPln, date)
                 }
 
                 when (transaction.type) {
@@ -274,7 +289,7 @@ class PortfolioHistoryService(
                 .sumOf { holding -> holding.currentValueOn(date, historyLoads).money() }
             val investedBookValuePln = activeHoldings.sumOf { it.costBasisPln.money() }
             val investedCurrentValuePln = activeHoldings.sumOf { it.currentValueOn(date, historyLoads).money() }
-            val cashCurrentValuePln = cashBalancePln.money()
+            val cashCurrentValuePln = if (scope == PortfolioPerformanceScope.ALL) cashBalancePln.money() else BigDecimal.ZERO
             val totalBookValuePln = investedBookValuePln.add(cashCurrentValuePln, MONEY_CONTEXT).money()
             val totalCurrentValuePln = investedCurrentValuePln.add(cashCurrentValuePln, MONEY_CONTEXT).money()
 
@@ -284,10 +299,10 @@ class PortfolioHistoryService(
                 totalCurrentValuePln = totalCurrentValuePln,
                 netContributionsPln = netContributionsPln.money(),
                 cashBalancePln = cashCurrentValuePln,
-                totalCurrentValueUsd = totalCurrentValuePln.divideBy(referenceLoads.usdPln, date),
+                totalCurrentValueUsd = if (scope != PortfolioPerformanceScope.ALL && totalCurrentValuePln.signum() == 0) BigDecimal.ZERO else totalCurrentValuePln.divideBy(referenceLoads.usdPln, date),
                 netContributionsUsd = netContributionsUsd.referenceUnits(),
                 cashBalanceUsd = cashCurrentValuePln.divideBy(referenceLoads.usdPln, date),
-                totalCurrentValueAu = totalCurrentValuePln.divideBy(referenceLoads.goldPln, date),
+                totalCurrentValueAu = if (scope != PortfolioPerformanceScope.ALL && totalCurrentValuePln.signum() == 0) BigDecimal.ZERO else totalCurrentValuePln.divideBy(referenceLoads.goldPln, date),
                 netContributionsAu = netContributionsAu.referenceUnits(),
                 cashBalanceAu = cashCurrentValuePln.divideBy(referenceLoads.goldPln, date),
                 equityCurrentValuePln = equityCurrentValuePln.money(),
@@ -307,13 +322,16 @@ class PortfolioHistoryService(
         val enrichedPoints = attachBenchmarkIndices(
             points = points,
             benchmarkLoads = benchmarkLoads,
-            usdPln = referenceLoads.usdPln
+            usdPln = referenceLoads.usdPln,
+            scope = scope
         )
 
-        return PortfolioDailyHistory(
+        val missingScopedValuations = scope != PortfolioPerformanceScope.ALL &&
+            points.any { it.valuedHoldingCount < it.activeHoldingCount }
+        val history = PortfolioDailyHistory(
             from = from,
             until = until,
-            valuationState = if (missingFxTransactions > 0) {
+            valuationState = if (missingFxTransactions > 0 || missingScopedValuations) {
                 ValuationState.PARTIALLY_VALUED
             } else {
                 historyLoads.valuationState
@@ -324,8 +342,13 @@ class PortfolioHistoryService(
             benchmarkStatuses = benchmarkLoads.statuses,
             missingFxTransactions = missingFxTransactions,
             unsupportedCorrectionTransactions = unsupportedCorrectionTransactions,
-            points = enrichedPoints
+            points = enrichedPoints,
+            scopeInstrumentIds = scopeInstrumentIds,
+            scope = scope
         )
+        return if (scope == PortfolioPerformanceScope.ALL || history.hasCompleteScopedReturnInputs()) history else {
+            history.copy(points = history.points.map { it.copy(portfolioPerformanceIndex = null, portfolioPerformanceIndexUsd = null) })
+        }
     }
 
     private suspend fun loadInstrumentHistories(
@@ -879,12 +902,17 @@ class PortfolioHistoryService(
     private fun attachBenchmarkIndices(
         points: List<PortfolioDailyHistoryPoint>,
         benchmarkLoads: BenchmarkLoads,
-        usdPln: TreeMap<LocalDate, BigDecimal>
+        usdPln: TreeMap<LocalDate, BigDecimal>,
+        scope: PortfolioPerformanceScope
     ): List<PortfolioDailyHistoryPoint> {
-        val portfolioPerformanceLookup = buildPortfolioPerformanceIndex(points)
+        val portfolioPerformanceLookup = buildPortfolioPerformanceIndex(points, scope = scope)
         // End-of-day external flows use the same FX rate as the valuation. The linked
         // USD factor is therefore the PLN factor multiplied by start FX / end FX.
-        val usdPerformance = convertIndexToUsd(portfolioPerformanceLookup, usdPln)
+        val usdPerformance = if (scope == PortfolioPerformanceScope.ALL) {
+            convertIndexToUsd(portfolioPerformanceLookup, usdPln)
+        } else {
+            buildPortfolioPerformanceIndex(points, scope = scope, usd = true)
+        }
         val usdBenchmarks = benchmarkLoads.indices.filterKeys { it != BenchmarkKey.INFLATION.name }
             .mapValues { (_, index) -> convertIndexToUsd(index, usdPln) }
 
@@ -918,19 +946,27 @@ class PortfolioHistoryService(
     }
 
     private fun buildPortfolioPerformanceIndex(
-        points: List<PortfolioDailyHistoryPoint>
-    ): TreeMap<LocalDate, BigDecimal> = TimeWeightedReturnCalculator.buildIndex(
-        points.mapIndexed { index, point ->
-            val previous = points.getOrNull(index - 1)
-            TimeWeightedReturnCalculator.Point(
-                date = point.date,
-                value = point.totalCurrentValuePln,
-                externalFlowIntoPortfolio = previous
-                    ?.let { point.netContributionsPln.subtract(it.netContributionsPln) }
-                    ?: BigDecimal.ZERO
-            )
-        }
-    )
+        points: List<PortfolioDailyHistoryPoint>,
+        scope: PortfolioPerformanceScope,
+        usd: Boolean = false
+    ): TreeMap<LocalDate, BigDecimal> {
+        if (usd && points.any { it.totalCurrentValueUsd == null || it.netContributionsUsd == null }) return TreeMap()
+        return TimeWeightedReturnCalculator.buildIndex(
+            points.mapIndexed { index, point ->
+                val previous = points.getOrNull(index - 1)
+                TimeWeightedReturnCalculator.Point(
+                    date = point.date,
+                    value = if (usd) requireNotNull(point.totalCurrentValueUsd) else point.totalCurrentValuePln,
+                    externalFlowIntoPortfolio = if (usd) {
+                        requireNotNull(point.netContributionsUsd).subtract(previous?.netContributionsUsd ?: BigDecimal.ZERO)
+                    } else {
+                        point.netContributionsPln.subtract(previous?.netContributionsPln ?: BigDecimal.ZERO)
+                    }
+                )
+            },
+            fundedStarts = scope != PortfolioPerformanceScope.ALL
+        )
+    }
 
     private fun buildNormalizedIndexLookup(
         from: LocalDate,
@@ -1484,7 +1520,9 @@ data class PortfolioDailyHistory(
     val benchmarkStatuses: List<BenchmarkSeriesHealth> = emptyList(),
     val missingFxTransactions: Int,
     val unsupportedCorrectionTransactions: Int,
-    val points: List<PortfolioDailyHistoryPoint>
+    val points: List<PortfolioDailyHistoryPoint>,
+    val scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL,
+    val scopeInstrumentIds: Set<UUID> = emptySet()
 )
 
 data class PortfolioDailyHistoryPoint(

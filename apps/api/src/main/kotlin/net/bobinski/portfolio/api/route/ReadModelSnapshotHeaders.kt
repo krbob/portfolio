@@ -4,6 +4,17 @@ import io.ktor.openapi.Operation
 import kotlin.reflect.typeOf
 import io.ktor.server.application.ApplicationCall
 import net.bobinski.portfolio.api.readmodel.ReadModelSnapshot
+import net.bobinski.portfolio.api.domain.service.PortfolioPerformanceScope
+
+internal fun Operation.Builder.performanceScopeDocumentation() {
+    parameters {
+        query("scope") {
+            description = "Performance boundary: ALL (default), EQUITIES or BONDS. Asset-class views exclude cash and use instrument-linked purchases, sales, redemptions, income and costs as boundary flows."
+            required = false
+            schema = buildSchema(typeOf<PortfolioPerformanceScope>())
+        }
+    }
+}
 
 internal fun ApplicationCall.prefersCachedReadModel(): Boolean = request.queryParameters["preferCached"]?.let {
     requireNotNull(it.toBooleanStrictOrNull()) { "preferCached must be true or false." }

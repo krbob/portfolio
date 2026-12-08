@@ -262,6 +262,7 @@ enum class ReadModelRefreshTrigger {
 }
 
 private fun PortfolioDailyHistory.toRefreshResponse(): PortfolioDailyHistoryResponse = PortfolioDailyHistoryResponse(
+    scope = scope.name,
     from = from.toString(),
     until = until.toString(),
     valuationState = valuationState.name,
@@ -308,6 +309,7 @@ private fun PortfolioDailyHistoryPoint.toRefreshResponse(): PortfolioDailyHistor
 )
 
 private fun PortfolioReturns.toRefreshResponse(): PortfolioReturnsResponse = PortfolioReturnsResponse(
+    scope = scope.name,
     asOf = asOf.toString(),
     periods = periods.map(PortfolioReturnPeriod::toRefreshResponse),
     rollingReturns = rollingReturns.map(RollingReturnWindow::toRefreshResponse),

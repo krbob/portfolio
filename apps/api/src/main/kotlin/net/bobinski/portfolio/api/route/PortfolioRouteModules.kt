@@ -13,6 +13,7 @@ import net.bobinski.portfolio.api.domain.model.AssetClass
 import kotlin.text.toBigDecimalOrNull
 import net.bobinski.portfolio.api.domain.service.PortfolioAllocationService
 import net.bobinski.portfolio.api.domain.service.PortfolioHistoryService
+import net.bobinski.portfolio.api.domain.service.PortfolioPerformanceScope
 import net.bobinski.portfolio.api.domain.service.PortfolioReadModelCacheDescriptorService
 import net.bobinski.portfolio.api.domain.service.PortfolioReadModelService
 import net.bobinski.portfolio.api.domain.service.PortfolioReturnsService
@@ -110,12 +111,13 @@ internal fun Route.registerPortfolioAnalyticsReadModelRoutes(
     portfolioReturnsService: PortfolioReturnsService,
 ) {
     get("/history/daily") {
+        val scope = call.performanceScope()
         val result = snapshots.read(
             preferCached = call.prefersCachedReadModel(),
             serializer = PortfolioDailyHistoryResponse.serializer(),
-            descriptor = { portfolioReadModelCacheDescriptorService.previewDescriptor("daily-history") }
+            descriptor = { portfolioReadModelCacheDescriptorService.previewDescriptor("daily-history", scope.parameters()) }
         ) {
-            val history = portfolioHistoryService.dailyHistory(forceRefresh = true).toResponse()
+            val history = portfolioHistoryService.dailyHistory(forceRefresh = true, scope = scope).toResponse()
             SnapshotCandidate(history, history.isPreferredForCache())
         }
         call.snapshotHeaders(result)
@@ -125,15 +127,16 @@ internal fun Route.registerPortfolioAnalyticsReadModelRoutes(
         summary = "Get daily portfolio history",
         description = "Returns daily history. preferCached=true returns a complete snapshot of the same portfolio immediately. X-Read-Model-* headers report generation time, cache origin, refreshRequired and refreshFailed; request a live read when refresh is required.",
         tag = "Portfolio"
-    ) { snapshotReadDocumentation() }
+    ) { snapshotReadDocumentation(); performanceScopeDocumentation() }
 
     get("/returns") {
+        val scope = call.performanceScope()
         val result = snapshots.read(
             preferCached = call.prefersCachedReadModel(),
             serializer = PortfolioReturnsResponse.serializer(),
-            descriptor = { portfolioReadModelCacheDescriptorService.previewDescriptor("returns") }
+            descriptor = { portfolioReadModelCacheDescriptorService.previewDescriptor("returns", scope.parameters()) }
         ) {
-            val history = portfolioHistoryService.dailyHistory(forceRefresh = true)
+            val history = portfolioHistoryService.dailyHistory(forceRefresh = true, scope = scope)
             SnapshotCandidate(portfolioReturnsService.returns(history).toResponse(), history.isPreferredForCache())
         }
         call.snapshotHeaders(result)
@@ -143,8 +146,18 @@ internal fun Route.registerPortfolioAnalyticsReadModelRoutes(
         summary = "Get portfolio returns",
         description = "Returns portfolio returns. preferCached=true returns a complete snapshot of the same portfolio immediately. X-Read-Model-* headers report generation time, cache origin, refreshRequired and refreshFailed; request a live read when refresh is required.",
         tag = "Portfolio"
-    ) { snapshotReadDocumentation() }
+    ) { snapshotReadDocumentation(); performanceScopeDocumentation() }
 }
+
+private fun ApplicationCall.performanceScope(): PortfolioPerformanceScope =
+    request.queryParameters["scope"]?.let { raw ->
+        requireNotNull(PortfolioPerformanceScope.entries.firstOrNull { it.name == raw }) {
+            "scope must be ALL, EQUITIES or BONDS."
+        }
+    } ?: PortfolioPerformanceScope.ALL
+
+private fun PortfolioPerformanceScope.parameters(): Map<String, String> =
+    if (this == PortfolioPerformanceScope.ALL) emptyMap() else mapOf("scope" to name)
 
 internal fun PortfolioDailyHistoryResponse.isPreferredForCache(): Boolean =
     isPortfolioAnalyticsHistoryPreferredForCache(

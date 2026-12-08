@@ -33,19 +33,19 @@ class PortfolioReturnsService(
 ) {
     private val inflationSupport = PortfolioInflationSupport(inflationAdjustmentProvider)
 
-    suspend fun returns(): PortfolioReturns {
+    suspend fun returns(scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL): PortfolioReturns {
         val coordinator = computationCoordinator
-            ?: return computeReturns(portfolioHistoryService.dailyHistory())
-        val descriptor = cacheDescriptorService?.returnsDescriptor()
-            ?: return computeReturns(portfolioHistoryService.dailyHistory())
+            ?: return computeReturns(portfolioHistoryService.dailyHistory(scope = scope))
+        val descriptor = cacheDescriptorService?.returnsDescriptor(scope)
+            ?: return computeReturns(portfolioHistoryService.dailyHistory(scope = scope))
         return coordinator.getOrCompute(descriptor.computationKey("domain:returns")) {
-            computeReturns(portfolioHistoryService.dailyHistory())
+            computeReturns(portfolioHistoryService.dailyHistory(scope = scope))
         }
     }
 
     suspend fun returns(history: PortfolioDailyHistory): PortfolioReturns {
         val coordinator = computationCoordinator ?: return computeReturns(history)
-        val descriptor = cacheDescriptorService?.returnsDescriptor()
+        val descriptor = cacheDescriptorService?.returnsDescriptor(history.scope)
             ?: return computeReturns(history)
         return coordinator.refresh(descriptor.computationKey("domain:returns")) {
             computeReturns(history)
@@ -58,6 +58,7 @@ class PortfolioReturnsService(
         if (history.points.isEmpty()) {
             return PortfolioReturns(
                 asOf = today,
+                scope = history.scope,
                 periods = emptyList(),
                 rollingReturns = emptyList(),
                 drawdowns = PortfolioDrawdowns(
@@ -69,16 +70,18 @@ class PortfolioReturnsService(
             )
         }
 
-        val transactions = transactionRepository.list()
+        val transactions = history.scope.transactions(transactionRepository.list(), history.scopeInstrumentIds)
             .sortedWith(TransactionLedger.order)
-        val externalTransactions = transactions.filter { it.type == TransactionType.DEPOSIT || it.type == TransactionType.WITHDRAWAL }
+        val externalTransactions = if (history.scope == PortfolioPerformanceScope.ALL) {
+            transactions.filter { it.type == TransactionType.DEPOSIT || it.type == TransactionType.WITHDRAWAL }
+        } else transactions
         val fxLookups = transactionFxConversionService.loadLookups(transactions)
         val usdPlnLookup = loadUsdPlnLookup(from = history.from, to = history.until)
         val externalCashFlows = externalTransactions.map { transaction ->
             ExternalCashFlow(
                 date = transaction.tradeDate,
-                plnAmount = transaction.toSignedPlnAmountOrNull(fxLookups),
-                usdAmount = transaction.toSignedUsdAmountOrNull(fxLookups, usdPlnLookup)
+                plnAmount = transaction.toSignedPlnAmountOrNull(fxLookups, history.scope),
+                usdAmount = transaction.toSignedUsdAmountOrNull(fxLookups, usdPlnLookup, history.scope)
             )
         }
         val inception = history.from
@@ -111,6 +114,7 @@ class PortfolioReturnsService(
 
         return PortfolioReturns(
             asOf = history.until,
+            scope = history.scope,
             periods = periods,
             rollingReturns = buildRollingReturns(history),
             drawdowns = buildDrawdowns(history)
@@ -124,39 +128,44 @@ class PortfolioReturnsService(
         val plnCashFlows = input.externalCashFlows.mapNotNull { cashFlow ->
             cashFlow.plnAmount?.let { amount -> MoneyWeightedCashFlow(date = cashFlow.date, amount = amount) }
         }
-        val nominalPln = PortfolioReturnCalculator.calculateMetric(
+        val completeScope = input.history.scope == PortfolioPerformanceScope.ALL || input.history.hasCompleteScopedReturnInputs()
+        val nominalPln = if (completeScope) PortfolioReturnCalculator.calculateMetric(
             start = input.window.effectiveFrom,
             end = input.history.until,
             values = plnValues,
-            cashFlows = plnCashFlows
-        )
+            cashFlows = plnCashFlows,
+            fundedStarts = input.history.scope != PortfolioPerformanceScope.ALL
+        ) else null
         val usdValues = input.history.points.mapNotNull { point ->
             point.totalCurrentValueUsd?.let { value -> ValuationPoint(date = point.date, value = value) }
         }
         val usdCashFlows = input.externalCashFlows.mapNotNull { cashFlow ->
             cashFlow.usdAmount?.let { amount -> MoneyWeightedCashFlow(date = cashFlow.date, amount = amount) }
         }
-        val completeUsd = usdValues.size == input.history.points.size &&
+        val completeUsd = completeScope && usdValues.size == input.history.points.size &&
             usdCashFlows.size == input.externalCashFlows.size
         val nominalUsd = if (completeUsd) PortfolioReturnCalculator.calculateMetric(
             start = input.window.effectiveFrom,
             end = input.history.until,
             values = usdValues,
-            cashFlows = usdCashFlows
+            cashFlows = usdCashFlows,
+            fundedStarts = input.history.scope != PortfolioPerformanceScope.ALL
         ) else null
-        val realPlnAdjustment = loadRealAdjustment(
+        val realPlnAdjustment = if (completeScope) loadRealAdjustment(
             effectiveFrom = input.window.effectiveFrom,
             end = input.history.until,
             values = plnValues,
-            cashFlows = plnCashFlows
-        ) as? RealAdjustmentResult.Available
+            cashFlows = plnCashFlows,
+            fundedStarts = input.history.scope != PortfolioPerformanceScope.ALL
+        ) as? RealAdjustmentResult.Available else null
 
         val realUsdResult = if (completeUsd && usdInflationAdjustmentProvider != null) loadRealAdjustment(
             effectiveFrom = input.window.effectiveFrom,
             end = input.history.until,
             values = usdValues,
             cashFlows = usdCashFlows,
-            provider = usdInflationAdjustmentProvider
+            provider = usdInflationAdjustmentProvider,
+            fundedStarts = input.history.scope != PortfolioPerformanceScope.ALL
         ) else null
         val realUsdAdjustment = realUsdResult as? RealAdjustmentResult.Available
 
@@ -181,7 +190,8 @@ class PortfolioReturnsService(
                 end = input.history.until,
                 values = plnValues,
                 transactions = input.transactions,
-                fxLookups = input.fxLookups
+                fxLookups = input.fxLookups,
+                scope = input.history.scope
             ),
             benchmarks = input.buildBenchmarkComparisons(nominalPln)
         )
@@ -418,7 +428,8 @@ class PortfolioReturnsService(
         end: LocalDate,
         values: List<ValuationPoint>,
         cashFlows: List<MoneyWeightedCashFlow>,
-        provider: InflationAdjustmentProvider = inflationAdjustmentProvider
+        provider: InflationAdjustmentProvider = inflationAdjustmentProvider,
+        fundedStarts: Boolean = false
     ): RealAdjustmentResult {
         val realFromMonth = inflationSupport.alignedRealStartMonth(effectiveFrom)
         val requestedUntilExclusive = inflationSupport.latestCompletePortfolioMonthExclusive(end)
@@ -441,7 +452,8 @@ class PortfolioReturnsService(
             start = realFrom,
             end = realUntil,
             values = values,
-            cashFlows = cashFlows
+            cashFlows = cashFlows,
+            fundedStarts = fundedStarts
         ) ?: return RealAdjustmentResult.Unavailable()
         val inflationWindow = InflationWindow(
             from = realFromMonth,
@@ -460,29 +472,16 @@ class PortfolioReturnsService(
         )
     }
 
-    private fun Transaction.toSignedPlnAmountOrNull(fxLookups: TransactionFxLookups): BigDecimal? {
-        val grossPln = fxLookups.convertedAmountsOrNull(this)?.grossPln ?: return null
-        return when (type) {
-            TransactionType.DEPOSIT -> grossPln.negate()
-            TransactionType.WITHDRAWAL -> grossPln
-            else -> null
-        }
-    }
+    private fun Transaction.toSignedPlnAmountOrNull(
+        fxLookups: TransactionFxLookups,
+        scope: PortfolioPerformanceScope
+    ): BigDecimal? = fxLookups.convertedAmountsOrNull(this)?.let { scope.flowInto(type, it).negate() }
 
     private fun Transaction.toSignedUsdAmountOrNull(
         fxLookups: TransactionFxLookups,
-        usdPlnLookup: TreeMap<LocalDate, BigDecimal>
-    ): BigDecimal? {
-        // Value external flows at the same daily reference FX as portfolio valuations.
-        val grossPln = fxLookups.convertedAmountsOrNull(this)?.grossPln ?: return null
-        val unsignedUsd = grossPln.divideBy(usdPlnLookup, tradeDate) ?: return null
-
-        return when (type) {
-            TransactionType.DEPOSIT -> unsignedUsd.negate()
-            TransactionType.WITHDRAWAL -> unsignedUsd
-            else -> null
-        }
-    }
+        usdPlnLookup: TreeMap<LocalDate, BigDecimal>,
+        scope: PortfolioPerformanceScope
+    ): BigDecimal? = toSignedPlnAmountOrNull(fxLookups, scope)?.divideBy(usdPlnLookup, tradeDate)
 
     private fun BigDecimal.divideBy(
         lookup: TreeMap<LocalDate, BigDecimal>,
@@ -616,7 +615,8 @@ data class PortfolioReturns(
     val asOf: LocalDate,
     val periods: List<PortfolioReturnPeriod>,
     val rollingReturns: List<RollingReturnWindow>,
-    val drawdowns: PortfolioDrawdowns
+    val drawdowns: PortfolioDrawdowns,
+    val scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL
 )
 
 data class PortfolioReturnPeriod(

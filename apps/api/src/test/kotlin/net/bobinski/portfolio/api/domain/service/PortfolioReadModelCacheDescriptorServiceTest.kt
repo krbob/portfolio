@@ -31,6 +31,20 @@ import org.junit.jupiter.api.Test
 class PortfolioReadModelCacheDescriptorServiceTest {
 
     @Test
+    fun `performance scopes use distinct domain and preview cache entries`() = runBlocking {
+        val service = descriptorService(marketDataCacheFingerprint = "scope-test")
+        val history = PortfolioPerformanceScope.entries.map { service.dailyHistoryDescriptor(it) }
+        val returns = PortfolioPerformanceScope.entries.map { service.returnsDescriptor(it) }
+        val previews = PortfolioPerformanceScope.entries.map {
+            service.previewDescriptor("returns", if (it == PortfolioPerformanceScope.ALL) emptyMap() else mapOf("scope" to it.name))
+        }
+        assertEquals(3, history.map { it.storageKey() }.distinct().size)
+        assertEquals(3, returns.map { it.storageKey() }.distinct().size)
+        assertEquals(3, previews.map { it.cacheKey }.distinct().size)
+        assertEquals("portfolio.daily-history", history.first().storageKey())
+    }
+
+    @Test
     fun `overview checks source revisions without loading historical payloads`() = runBlocking {
         val delegate = InMemoryOperationalStateRepository()
         val payloadPrefix = MarketDataSnapshotPreferences.PAYLOAD_KEY_PREFIX
@@ -194,7 +208,7 @@ class PortfolioReadModelCacheDescriptorServiceTest {
             descriptorService(marketDataCacheFingerprint = "enabled=true").returnsDescriptor()
         }
 
-        assertEquals(12, descriptor.modelVersion / CACHE_VERSION_MODULUS)
+        assertEquals(13, descriptor.modelVersion / CACHE_VERSION_MODULUS)
     }
 
     @Test

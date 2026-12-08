@@ -13,6 +13,8 @@ interface PortfolioValueChartProps {
   contributionsKey: 'netContributionsPln' | 'netContributionsUsd' | 'netContributionsAu'
   unit: 'PLN' | 'USD' | 'AU'
   height?: number
+  contributionsLabel?: string
+  subtitle?: string
   title?: string
   headerControl?: ReactNode
 }
@@ -25,6 +27,8 @@ export function PortfolioValueChart({
   height = 320,
   title = 'Portfolio Value',
   headerControl,
+  contributionsLabel = t('portfolioValue.contributions'),
+  subtitle,
 }: PortfolioValueChartProps) {
   const resolvedTitle = title === 'Portfolio Value' ? t('portfolioValue.title') : title
   const chartRef = useRef<IChartApi | null>(null)
@@ -106,12 +110,12 @@ export function PortfolioValueChart({
     <ChartContainer
       height={height}
       title={resolvedTitle}
-      subtitle={formatMessage(t('portfolioValue.subtitle'), { unit })}
+      subtitle={subtitle ?? formatMessage(t('portfolioValue.subtitle'), { unit })}
       headerControl={headerControl}
       legend={
         <>
           <ChartLegendItem color={chartPalette.portfolio} label={formatMessage(t('portfolioValue.valueLegend'), { unit })} />
-          <ChartLegendItem color={chartPalette.contributions} label={t('portfolioValue.contributions')} dashed />
+          <ChartLegendItem color={chartPalette.contributions} label={contributionsLabel} dashed />
         </>
       }
       dataTable={
@@ -120,7 +124,7 @@ export function PortfolioValueChart({
           columns={[
             t('chart.date'),
             formatMessage(t('portfolioValue.valueLegend'), { unit }),
-            `${t('portfolioValue.contributions')} (${unit})`,
+            `${contributionsLabel} (${unit})`,
           ]}
           rows={points.map((point) => ({
             key: point.date,

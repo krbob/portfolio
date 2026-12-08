@@ -146,7 +146,8 @@ data class PortfolioDailyHistoryResponse(
     val benchmarkStatuses: List<BenchmarkStatusResponse> = emptyList(),
     val missingFxTransactions: Int,
     val unsupportedCorrectionTransactions: Int,
-    val points: List<PortfolioDailyHistoryPointResponse>
+    val points: List<PortfolioDailyHistoryPointResponse>,
+    val scope: String = "ALL"
 )
 
 @Serializable
@@ -181,7 +182,8 @@ data class PortfolioReturnsResponse(
     val asOf: String,
     val periods: List<PortfolioReturnPeriodResponse>,
     val rollingReturns: List<RollingReturnWindowResponse>,
-    val drawdowns: PortfolioDrawdownsResponse
+    val drawdowns: PortfolioDrawdownsResponse,
+    val scope: String = "ALL"
 )
 
 @Serializable
@@ -491,6 +493,7 @@ internal fun CurrencyAmountSnapshot.toResponse(): CurrencyAmountResponse = Curre
 )
 
 internal fun PortfolioDailyHistory.toResponse(): PortfolioDailyHistoryResponse = PortfolioDailyHistoryResponse(
+    scope = scope.name,
     from = from.toString(),
     until = until.toString(),
     valuationState = valuationState.name,
@@ -530,6 +533,7 @@ internal fun PortfolioDailyHistoryPoint.toResponse(): PortfolioDailyHistoryPoint
 )
 
 internal fun PortfolioReturns.toResponse(): PortfolioReturnsResponse = PortfolioReturnsResponse(
+    scope = scope.name,
     asOf = asOf.toString(),
     periods = periods.map { it.toResponse() },
     rollingReturns = rollingReturns.map { it.toResponse() },

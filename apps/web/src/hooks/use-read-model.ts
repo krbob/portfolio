@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query'
 import {
   fetchMarketDataSnapshots,
   fetchPortfolioAccounts,
@@ -13,6 +13,7 @@ import {
   fetchReadModelCacheSnapshots,
   fetchPortfolioReturns,
   type ManualContributionPreviewPayload,
+  type PortfolioPerformanceScope,
   type ReadModelResponse,
   type ReadModelReadOptions,
 } from '../api/read-model'
@@ -54,18 +55,18 @@ export function usePortfolioAccounts() {
   })
 }
 
-export function usePortfolioDailyHistory() {
+export function usePortfolioDailyHistory(scope: PortfolioPerformanceScope = 'ALL') {
   return useReadModelSnapshotQuery({
-    queryKey: ['portfolio-daily-history'],
-    fetch: fetchPortfolioDailyHistory,
+    queryKey: ['portfolio-daily-history', ...(scope === 'ALL' ? [] : [scope])],
+    fetch: (options) => fetchPortfolioDailyHistory({ ...options, scope }),
     staleTime: DEFAULT_QUERY_STALE_TIME_MS,
   })
 }
 
-export function usePortfolioReturns() {
+export function usePortfolioReturns(scope: PortfolioPerformanceScope = 'ALL') {
   return useReadModelSnapshotQuery({
-    queryKey: ['portfolio-returns'],
-    fetch: fetchPortfolioReturns,
+    queryKey: ['portfolio-returns', ...(scope === 'ALL' ? [] : [scope])],
+    fetch: (options) => fetchPortfolioReturns({ ...options, scope }),
     staleTime: DEFAULT_QUERY_STALE_TIME_MS,
   })
 }
@@ -134,6 +135,9 @@ function useReadModelSnapshotQuery<T>(options: {
   const query = useMarketDataReadQuery({
     queryKey: options.queryKey,
     staleTime: options.staleTime ?? LIVE_QUERY_STALE_TIME_MS,
+    // Snapshots belong to this exact scope/locale. Same-key refreshes retain
+    // their cache, but a new key must not inherit another selection's values.
+    placeholderData: undefined,
     queryFn: async (signal) => {
       const preview = await options.fetch({ preferCached: true, signal })
       if (!preview.snapshot?.refreshRequired) return preview
@@ -149,6 +153,7 @@ function useMarketDataReadQuery<T>(options: {
   queryFn: (signal?: AbortSignal) => Promise<T>
   enabled?: boolean
   staleTime?: number
+  placeholderData?: UseQueryOptions<T>['placeholderData']
 }) {
   const queryClient = useQueryClient()
   return useQuery({
