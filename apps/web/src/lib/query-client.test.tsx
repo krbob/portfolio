@@ -1,11 +1,11 @@
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppReadiness } from '../hooks/use-app-readiness'
 import { usePortfolioDailyHistory, usePortfolioOverview } from '../hooks/use-read-model'
 import { useAccounts } from '../hooks/use-write-model'
-import { queryClient as applicationClient } from './query-client'
+import { listenForAppFocus, queryClient as applicationClient } from './query-client'
 
 describe('browser query cache policy', () => {
   let client: QueryClient
@@ -13,6 +13,7 @@ describe('browser query cache policy', () => {
   let calls: Record<string, number>
 
   beforeEach(() => {
+    focusManager.setEventListener(listenForAppFocus)
     now = Date.parse('2026-09-09T10:00:00Z')
     vi.spyOn(Date, 'now').mockImplementation(() => now)
     setVisibility('visible')
@@ -82,6 +83,33 @@ describe('browser query cache policy', () => {
     await waitForInitialData()
     await returnAfter(301_000)
     expect(Object.values(calls)).toEqual([2, 2, 2, 2])
+  })
+
+  it.each(['focus', 'pageshow'])('refreshes on %s alone when visibilitychange is missing', async (event) => {
+    mountQueries()
+    await waitForInitialData()
+    await act(async () => {
+      now += 61_000
+      window.dispatchEvent(new Event(event))
+    })
+    await waitFor(() => expect(calls['/api/v1/portfolio/overview?preferCached=true']).toBe(2))
+    expect(calls['/api/v1/accounts']).toBe(1)
+  })
+
+  it('ignores focus while hidden and coalesces overlapping resume events', () => {
+    const listener = vi.fn()
+    const unsubscribe = focusManager.subscribe(listener)
+    try {
+      setVisibility('hidden')
+      window.dispatchEvent(new Event('focus'))
+      expect(listener).not.toHaveBeenCalledWith(true)
+      setVisibility('visible')
+      window.dispatchEvent(new Event('pageshow'))
+      window.dispatchEvent(new Event('focus'))
+      expect(listener.mock.calls.filter(([visible]) => visible)).toHaveLength(1)
+    } finally {
+      unsubscribe()
+    }
   })
 
   it('uses the same freshness policy after reconnecting', async () => {

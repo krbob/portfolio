@@ -22,7 +22,9 @@ models backed by SQLite.
 The calculation rules and data-quality boundaries are documented in
 [Financial methodology](docs/financial-methodology.md).
 The dashboard shows the last complete saved valuation with its calculation time while refreshing
-market data in the background. Browser and API data reuse are described in the
+market data in the background. Returning to the app refreshes expired data on the current screen.
+On mobile, pull down at the top of the screen to check again immediately. When a new web version
+is available, save any edits before choosing **Reload**. Browser and API data reuse are described in the
 [cache policy](docs/configuration.md#browser-data-cache).
 
 ## Repository layout

@@ -29,18 +29,19 @@ export function PortfolioTargetsSection() {
   const rebalancingSettingsQuery = usePortfolioRebalancingSettings()
   const saveRebalancingSettingsMutation = useSavePortfolioRebalancingSettings()
 
+  const [policyDirty, setPolicyDirty] = useState(false)
   const [toleranceBandInput, setToleranceBandInput] = useState('5.00')
   const [rebalancingMode, setRebalancingMode] = useState<RebalancingMode>('CONTRIBUTIONS_ONLY')
   const [settingsFeedback, setSettingsFeedback] = useState<string | null>(null)
   const [settingsActionError, setSettingsActionError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!rebalancingSettingsQuery.data) {
+    if (policyDirty || !rebalancingSettingsQuery.data) {
       return
     }
     setToleranceBandInput(rebalancingSettingsQuery.data.toleranceBandPctPoints)
     setRebalancingMode(rebalancingSettingsQuery.data.mode as RebalancingMode)
-  }, [rebalancingSettingsQuery.data])
+  }, [policyDirty, rebalancingSettingsQuery.data])
 
 
   async function handleRebalancingSettingsSubmit(event: FormEvent<HTMLFormElement>) {
@@ -53,6 +54,7 @@ export function PortfolioTargetsSection() {
         toleranceBandPctPoints: sanitizePercentInput(toleranceBandInput) || '0',
         mode: rebalancingMode,
       })
+      setPolicyDirty(false)
       setSettingsFeedback(
         formatMessage(t('targets.savePolicyFeedback'), {
           band: formatPercent(result.toleranceBandPctPoints, { maximumFractionDigits: 2, suffix: ' pp' }),
@@ -112,7 +114,10 @@ export function PortfolioTargetsSection() {
                 className={`${input} pr-14`}
                 inputMode="decimal"
                 value={toleranceBandInput}
-                onChange={(event) => setToleranceBandInput(sanitizePercentInput(event.target.value))}
+                onChange={(event) => {
+                  setPolicyDirty(true)
+                  setToleranceBandInput(sanitizePercentInput(event.target.value))
+                }}
               />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-400">
                 pp
@@ -124,7 +129,10 @@ export function PortfolioTargetsSection() {
             <span className={labelClass}>{t('targets.rebalancingMode')}</span>
             <SegmentedControl
               value={rebalancingMode}
-              onChange={setRebalancingMode}
+              onChange={(value) => {
+                setPolicyDirty(true)
+                setRebalancingMode(value)
+              }}
               options={strategyModeOptions}
               ariaLabel={t('targets.rebalancingMode')}
             />

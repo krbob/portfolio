@@ -349,11 +349,22 @@ Query freshness is configured in the web application:
 | Application metadata | 1 minute |
 | Authentication session | 30 seconds |
 
-These windows control reuse on screen mounts, returning to a visible tab and reconnecting. They
-are not polling intervals. Returning to the app does not globally invalidate the cache. Mutations
-and explicit refresh actions still invalidate their affected queries immediately, even within the
-freshness window. Backup status retains its separate 30-second polling interval, shortened to five
-seconds while a backup is running or post-change protection is pending.
+These windows control reuse on screen mounts, returning to a visible tab and reconnecting.
+The browser listens for `visibilitychange`, `pageshow` and window `focus` to cover suspended home
+screen apps and restored tabs. It groups overlapping signals within one second and rechecks only
+expired active queries. Backup status retains its separate 30-second polling interval, shortened
+to five seconds while a backup is running or post-change protection is pending.
+
+On touch screens below 1024 CSS pixels wide, pulling down 80 pixels from the top of the main
+content and releasing requests active view data again, including fresh entries. The gesture
+leaves the page mounted, shares in-flight reads and skips session and application metadata.
+Normal API snapshot and market-data freshness rules still apply. Mutations continue to
+invalidate their affected queries immediately.
+
+Production builds also check the deployed JavaScript and stylesheet filenames in
+`/index.html` on startup, on return or reconnect after one minute, and on pull-to-refresh.
+The check bypasses the cached shell and runs without a polling timer. A changed build offers
+**Reload**. Dismissing the notice hides it for that build while the layout stays mounted.
 
 Concurrent valuation and analytics reads share one final diagnostics refresh after all settle,
 including failures. An initial diagnostics read can still show the previous state while those reads

@@ -4,6 +4,17 @@ Start with `System -> Diagnostics`, then `System -> Market data`, then the Dashb
 panel. These views distinguish upstream availability, snapshot freshness, coverage gaps and
 portfolio calculation state.
 
+## The mobile app still shows old data after returning
+
+Scroll to the top and pull down on the page title until **Release to refresh** appears.
+This checks the current screen against the API, including transactions entered on another
+device. If offline, reconnect and try again. On the dashboard, open **Data freshness** to
+check the calculation times and retry failed reads. A current calculation can still use
+older market quotes.
+
+If a new version is available, save any edits and choose **Reload** to load the updated
+interface. Pulling down alone keeps the current page open.
+
 ## Dashboard shows a saved valuation while loading
 
 This is expected during background refresh. The displayed calculation time belongs to the saved

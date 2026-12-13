@@ -8,6 +8,8 @@ import { useDialogFocus } from '../ui/use-dialog-focus'
 import { QuickAddTransactionButton } from '../QuickAddTransactionButton'
 import { MarketDataStatusBar } from '../MarketDataStatusBar'
 import { AppSwitcher } from '../AppSwitcher'
+import { AppUpdateNotice } from './AppUpdateNotice'
+import { PullToRefresh } from './PullToRefresh'
 import { Sidebar } from './Sidebar'
 import { resolveRouteTitle } from './navigation'
 
@@ -176,6 +178,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <p className="truncate text-sm font-semibold text-ui-text">{currentTitle}</p>
             </div>
 
+            <PullToRefresh mainRef={mainRef} />
             <AppSwitcher compact />
           </div>
         </header>
@@ -205,6 +208,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           </div>
         </main>
+        <AppUpdateNotice />
         <QuickAddTransactionButton />
       </div>
 

@@ -1,14 +1,16 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
 import { App } from './App'
 import { I18nProvider } from './lib/i18n'
-import { queryClient } from './lib/query-client'
+import { listenForAppFocus, queryClient } from './lib/query-client'
 import { initializeUiHandoff } from './lib/ui-handoff'
 import './app.css'
 
 const PRELOAD_RELOAD_KEY = 'portfolio:preload-reload-at'
+
+focusManager.setEventListener(listenForAppFocus)
 
 const uiHandoff = initializeUiHandoff()
 
