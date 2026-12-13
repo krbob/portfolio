@@ -19,6 +19,12 @@ export const appMessages = {
   'common.processing': { pl: 'Przetwarzanie...', en: 'Working...' },
   'common.missingData': { pl: 'b/d', en: 'N/A' },
   'common.refreshing': { pl: 'Odświeżanie\u2026', en: 'Refreshing\u2026' },
+  'app.updateAvailable': { pl: 'Dostępna jest nowa wersja. Zapisz zmiany przed przeładowaniem.', en: 'An update is available. Save your changes before reloading.' },
+  'app.reload': { pl: 'Przeładuj', en: 'Reload' },
+  'mobile.pull': { pl: 'Pociągnij, aby odświeżyć', en: 'Pull to refresh' },
+  'mobile.release': { pl: 'Puść, aby odświeżyć', en: 'Release to refresh' },
+  'mobile.refreshOffline': { pl: 'Brak połączenia. Spróbuj ponownie po połączeniu z siecią.', en: 'You’re offline. Try again when connected.' },
+  'mobile.refreshFailed': { pl: 'Nie udało się odświeżyć wszystkich danych. Spróbuj ponownie.', en: 'Some data could not be refreshed. Try again.' },
   'app.loadingTitle': { pl: 'Przygotowujemy ekran', en: 'Preparing workspace' },
   'app.loadingDescription': {
     pl: 'Wczytujemy widok i związane z nim dane portfela.',

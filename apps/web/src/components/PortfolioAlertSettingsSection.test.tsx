@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../lib/i18n'
@@ -51,7 +51,7 @@ describe('PortfolioAlertSettingsSection', () => {
       throw new Error(`Unhandled fetch in alert settings test: ${url}`)
     })
 
-    renderSection()
+    const client = renderSection()
 
     expect(await screen.findByRole('heading', { name: 'Konfiguracja alertów portfela' })).toBeInTheDocument()
 
@@ -61,6 +61,12 @@ describe('PortfolioAlertSettingsSection', () => {
     await userEvent.type(screen.getByLabelText(/próg dryfu alokacji/i), '7,5')
     await userEvent.clear(screen.getByLabelText(/próg wyniku względem benchmarku/i))
     await userEvent.type(screen.getByLabelText(/próg wyniku względem benchmarku/i), '4.25')
+    // A resume can deliver updated settings from another device while editing.
+    await act(async () => {
+      client.setQueryData(['portfolio-alert-settings'], (old: Record<string, unknown> | undefined) => ({
+        ...old, allocationDriftThresholdPctPoints: '9.00',
+      }))
+    })
     await userEvent.click(screen.getByRole('button', { name: 'Zapisz alerty' }))
 
     await waitFor(() => {
@@ -96,6 +102,7 @@ function renderSection() {
       </I18nProvider>
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
 function jsonResponse(body: unknown) {

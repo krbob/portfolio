@@ -57,16 +57,14 @@ export function PortfolioBenchmarkSettingsSection() {
   const [equityBenchmarkSchedule, setEquityBenchmarkSchedule] = useState<EquityBenchmarkScheduleFormRow[]>([])
   const [feedback, setFeedback] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const equityBenchmarkScheduleDirtyRef = useRef(false)
+  const dirtyRef = useRef(false)
 
   useEffect(() => {
-    if (!settingsQuery.data) {
+    if (dirtyRef.current || !settingsQuery.data) {
       return
     }
     setRows(buildBenchmarkRows(settingsQuery.data))
-    if (!equityBenchmarkScheduleDirtyRef.current) {
-      setEquityBenchmarkSchedule(buildEquityBenchmarkScheduleRows(equityBenchmarkScheduleFrom(settingsQuery.data)))
-    }
+    setEquityBenchmarkSchedule(buildEquityBenchmarkScheduleRows(equityBenchmarkScheduleFrom(settingsQuery.data)))
   }, [settingsQuery.data])
 
   const equityBenchmarkScheduleValidations = useMemo(() => {
@@ -86,9 +84,14 @@ export function PortfolioBenchmarkSettingsSection() {
     custom: rows.filter((row) => row.removable),
   }), [rows])
 
-  function toggleEnabled(key: string) {
+  function markDirty() {
     setFeedback(null)
     setActionError(null)
+    dirtyRef.current = true
+  }
+
+  function toggleEnabled(key: string) {
+    markDirty()
     setRows((current) =>
       current.map((row) => {
         if (row.key !== key) {
@@ -105,8 +108,7 @@ export function PortfolioBenchmarkSettingsSection() {
   }
 
   function togglePinned(key: string) {
-    setFeedback(null)
-    setActionError(null)
+    markDirty()
     setRows((current) =>
       current.map((row) => (
         row.key === key && row.enabled
@@ -117,8 +119,7 @@ export function PortfolioBenchmarkSettingsSection() {
   }
 
   function updateCustomBenchmark(key: string, field: 'label' | 'symbol', value: string) {
-    setFeedback(null)
-    setActionError(null)
+    markDirty()
     setRows((current) =>
       current.map((row) => {
         if (row.key !== key) {
@@ -133,14 +134,12 @@ export function PortfolioBenchmarkSettingsSection() {
   }
 
   function addCustomBenchmark() {
-    setFeedback(null)
-    setActionError(null)
+    markDirty()
     setRows((current) => [...current, createEmptyCustomBenchmark(new Set(current.map((row) => row.key)))])
   }
 
   function removeCustomBenchmark(key: string) {
-    setFeedback(null)
-    setActionError(null)
+    markDirty()
     setRows((current) => current.filter((row) => row.key !== key))
   }
 
@@ -149,9 +148,7 @@ export function PortfolioBenchmarkSettingsSection() {
     field: 'effectiveFrom' | 'symbol',
     value: string,
   ) {
-    setFeedback(null)
-    setActionError(null)
-    equityBenchmarkScheduleDirtyRef.current = true
+    markDirty()
     setEquityBenchmarkSchedule((current) => current.map((phase) => (
       phase.key === key
         ? { ...phase, [field]: field === 'symbol' ? normalizeBenchmarkSymbol(value) : value }
@@ -160,9 +157,7 @@ export function PortfolioBenchmarkSettingsSection() {
   }
 
   function addEquityBenchmarkSchedulePhase() {
-    setFeedback(null)
-    setActionError(null)
-    equityBenchmarkScheduleDirtyRef.current = true
+    markDirty()
     setEquityBenchmarkSchedule((current) => [
       ...current,
       {
@@ -174,9 +169,7 @@ export function PortfolioBenchmarkSettingsSection() {
   }
 
   function removeEquityBenchmarkSchedulePhase(key: string) {
-    setFeedback(null)
-    setActionError(null)
-    equityBenchmarkScheduleDirtyRef.current = true
+    markDirty()
     setEquityBenchmarkSchedule((current) => current.filter((phase, index) => index === 0 || phase.key !== key))
   }
 
@@ -217,7 +210,7 @@ export function PortfolioBenchmarkSettingsSection() {
         })),
       })
       setRows(buildBenchmarkRows(result))
-      equityBenchmarkScheduleDirtyRef.current = false
+      dirtyRef.current = false
       setEquityBenchmarkSchedule(buildEquityBenchmarkScheduleRows(equityBenchmarkScheduleFrom(result)))
       setFeedback(
         language

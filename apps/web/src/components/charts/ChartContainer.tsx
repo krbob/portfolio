@@ -68,7 +68,7 @@ export function ChartContainer({
   }, [height])
 
   return (
-    <div>
+    <div data-no-pull>
       {(title || legend || headerControl) && (
         <div className="mb-3 flex min-h-10 flex-col gap-3 md:flex-row md:items-start md:justify-between">
           {title && (

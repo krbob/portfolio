@@ -16,3 +16,28 @@ export const queryClient = new QueryClient({
     },
   },
 })
+
+// A restored page can report pageshow or focus without a visibility transition.
+// Let Query decide which active reads are stale, even when events arrive together.
+export function listenForAppFocus(notify: () => void) {
+  let lastVisibleAt = -Infinity
+  function onResume() {
+    if (document.visibilityState === 'hidden') {
+      lastVisibleAt = -Infinity
+    } else {
+      const now = Date.now()
+      if (now - lastVisibleAt < 1_000 && now >= lastVisibleAt) return
+      lastVisibleAt = now
+    }
+    notify()
+  }
+
+  document.addEventListener('visibilitychange', onResume)
+  window.addEventListener('pageshow', onResume)
+  window.addEventListener('focus', onResume)
+  return () => {
+    document.removeEventListener('visibilitychange', onResume)
+    window.removeEventListener('pageshow', onResume)
+    window.removeEventListener('focus', onResume)
+  }
+}

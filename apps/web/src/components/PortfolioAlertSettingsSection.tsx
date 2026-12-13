@@ -62,12 +62,13 @@ const DEFAULT_FORM: AlertSettingsForm = {
 export function PortfolioAlertSettingsSection() {
   const settingsQuery = usePortfolioAlertSettings()
   const saveMutation = useSavePortfolioAlertSettings()
+  const [dirty, setDirty] = useState(false)
   const [form, setForm] = useState<AlertSettingsForm>(DEFAULT_FORM)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!settingsQuery.data) {
+    if (dirty || !settingsQuery.data) {
       return
     }
 
@@ -83,7 +84,7 @@ export function PortfolioAlertSettingsSection() {
       allocationDriftThresholdPctPoints: settingsQuery.data.allocationDriftThresholdPctPoints,
       benchmarkUnderperformanceThresholdPctPoints: settingsQuery.data.benchmarkUnderperformanceThresholdPctPoints,
     })
-  }, [settingsQuery.data])
+  }, [dirty, settingsQuery.data])
 
   const enabledTypeCount = useMemo(
     () => ALERT_TYPES.filter((type) => form.enabledTypes[type.value]).length,
@@ -112,6 +113,7 @@ export function PortfolioAlertSettingsSection() {
         allocationDriftThresholdPctPoints: allocationThreshold.toFixed(2),
         benchmarkUnderperformanceThresholdPctPoints: benchmarkThreshold.toFixed(2),
       })
+      setDirty(false)
       setFeedback(
         formatMessage(t('alertSettings.savedFeedback'), {
           types: String(result.enabledTypes.length),
@@ -125,12 +127,14 @@ export function PortfolioAlertSettingsSection() {
   function updateForm(update: Partial<AlertSettingsForm>) {
     setFeedback(null)
     setActionError(null)
+    setDirty(true)
     setForm((current) => ({ ...current, ...update }))
   }
 
   function toggleType(type: AlertType) {
     setFeedback(null)
     setActionError(null)
+    setDirty(true)
     setForm((current) => ({
       ...current,
       enabledTypes: {
