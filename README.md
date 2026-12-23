@@ -9,6 +9,7 @@ models backed by SQLite.
 ## What it covers
 
 - accounts, instruments, transactions, effective-dated allocation schedules and reusable CSV import profiles
+- scheduled transactions that appear in the journal immediately and affect the portfolio on their trade date (UTC)
 - holdings, allocation drift and contribution-first rebalancing guidance
 - read-only withdrawal previews with explicit account priority and user-supplied tax buffers
 - daily history and performance in PLN, USD and gold

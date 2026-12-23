@@ -17,6 +17,21 @@ export const queryClient = new QueryClient({
   },
 })
 
+// Both transaction edits and a new trade day can change every performance scope.
+export function invalidatePortfolioViews(client: QueryClient) {
+  return Promise.all([
+    'portfolio-accounts',
+    'portfolio-allocation',
+    'portfolio-allocation-contribution-plan',
+    'portfolio-targets',
+    'portfolio-overview',
+    'portfolio-holdings',
+    'portfolio-daily-history',
+    'portfolio-returns',
+    'portfolio-alerts',
+  ].map((key) => client.invalidateQueries({ queryKey: [key] })))
+}
+
 // A restored page can report pageshow or focus without a visibility transition.
 // Let Query decide which active reads are stale, even when events arrive together.
 export function listenForAppFocus(notify: () => void) {

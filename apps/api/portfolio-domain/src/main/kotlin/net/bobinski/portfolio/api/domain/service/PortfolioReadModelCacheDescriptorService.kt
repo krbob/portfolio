@@ -29,19 +29,21 @@ class PortfolioReadModelCacheDescriptorService(
 ) {
     companion object {
         private const val FINGERPRINT_MODULUS = 100_000_000
+        private const val HISTORY_VERSION = 15
+        private const val RETURNS_VERSION = 14
     }
 
     suspend fun valuationDescriptor(): ReadModelCacheDescriptor = descriptor(
         cacheKey = "portfolio.valuation-snapshot",
         modelName = "VALUATION_SNAPSHOT",
-        modelVersion = 1,
+        modelVersion = 2,
         includeTargets = false
     )
 
     suspend fun overviewDescriptor(): ReadModelCacheDescriptor = descriptor(
         cacheKey = "portfolio.overview",
         modelName = "OVERVIEW",
-        modelVersion = 1,
+        modelVersion = 2,
         includeTargets = false,
         fingerprintCanonicalInputs = true
     )
@@ -49,14 +51,14 @@ class PortfolioReadModelCacheDescriptorService(
     suspend fun dailyHistoryDescriptor(scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL): ReadModelCacheDescriptor = descriptor(
         cacheKey = "portfolio.daily-history${scope.cacheSuffix()}",
         modelName = "DAILY_HISTORY",
-        modelVersion = 14,
+        modelVersion = HISTORY_VERSION,
         preferenceUpdatedAt = preferenceUpdatedAt(PortfolioBenchmarkSettingsService.PREFERENCE_KEY)
     )
 
     suspend fun returnsDescriptor(scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL): ReadModelCacheDescriptor = descriptor(
         cacheKey = "portfolio.returns${scope.cacheSuffix()}",
         modelName = "RETURNS",
-        modelVersion = 13,
+        modelVersion = RETURNS_VERSION,
         preferenceUpdatedAt = preferenceUpdatedAt(PortfolioBenchmarkSettingsService.PREFERENCE_KEY)
     )
 
@@ -65,7 +67,11 @@ class PortfolioReadModelCacheDescriptorService(
         return descriptor(
             cacheKey = "portfolio.$model.preview" + parameters["scope"]?.takeUnless { it == "ALL" }?.let { ".$it" }.orEmpty(),
             modelName = "${model.substringBefore('.').replace('-', '_').uppercase()}_PREVIEW",
-            modelVersion = when (model) { "daily-history" -> 14; "returns" -> 13; else -> 1 },
+            modelVersion = when (model) {
+                "daily-history" -> HISTORY_VERSION
+                "returns" -> RETURNS_VERSION
+                else -> 2
+            },
             fingerprintCanonicalInputs = true,
             parameters = parameters + ("benchmarkSettings" to benchmark?.valueJson.orEmpty())
         )
@@ -88,9 +94,10 @@ class PortfolioReadModelCacheDescriptorService(
         } else {
             emptyList()
         }
-        val transactions = transactionRepository.list()
-        val marketDataSnapshotUpdatedAt = marketDataSnapshotCanonicalUpdatedAt()
         val today = LocalDate.now(clock)
+        // A scheduled trade entering the ledger must invalidate previews even without a new write.
+        val transactions = transactionRepository.listThrough(today)
+        val marketDataSnapshotUpdatedAt = marketDataSnapshotCanonicalUpdatedAt()
         val canonicalRevision = maxUpdatedAt(
             accounts = accounts,
             instruments = instruments,

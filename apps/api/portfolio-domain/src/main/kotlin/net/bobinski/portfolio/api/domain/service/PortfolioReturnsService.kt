@@ -70,7 +70,7 @@ class PortfolioReturnsService(
             )
         }
 
-        val transactions = history.scope.transactions(transactionRepository.list(), history.scopeInstrumentIds)
+        val transactions = history.scope.transactions(transactionRepository.listThrough(history.until), history.scopeInstrumentIds)
             .sortedWith(TransactionLedger.order)
         val externalTransactions = if (history.scope == PortfolioPerformanceScope.ALL) {
             transactions.filter { it.type == TransactionType.DEPOSIT || it.type == TransactionType.WITHDRAWAL }

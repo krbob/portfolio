@@ -52,8 +52,9 @@ The API overview has a separate persistent preview in `read_model_cache`. A cach
 returns the last complete valuation for the same canonical ledger with its calculation timestamp;
 the browser then performs a live read in the background when the preview requires refreshing.
 Concurrent live overview requests share the existing supervised computation coordinator. The saved
-envelope records a fingerprint of account, instrument and transaction contents, so deletes and
-restores with unchanged timestamps cannot reuse another ledger's valuation. Canonical inputs are
+envelope fingerprints accounts, instruments and transactions through the UTC valuation date.
+When a scheduled entry takes effect, the fingerprint changes even without a write. Deletes and
+restores with unchanged timestamps cannot reuse another effective ledger's valuation. Canonical inputs are
 checked again before publishing. Incomplete or failed refreshes retain the compatible complete
 snapshot. This preview survives restarts; it does not change the live valuation path used by holdings,
 allocation or contribution planning. History, returns and alerts also have persistent complete

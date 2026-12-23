@@ -18,8 +18,21 @@ export const transactionMessages = {
   'journal.latestTradeDate': { pl: 'Ostatnia data transakcji', en: 'Latest trade date' },
   'journal.editTransaction': { pl: 'Edytuj transakcję', en: 'Edit transaction' },
   'journal.editSaveHint': {
-    pl: 'Zapis od razu zaktualizuje dziennik, wycenę, historię, alokację i zwroty.',
-    en: 'Saving will immediately update the journal, valuation, history, allocation and returns.',
+    pl: 'Zmiana daty transakcji zmienia dzień, od którego wpis wpływa na portfel.',
+    en: 'Changing the trade date changes when this entry affects your portfolio.',
+  },
+  'journal.scheduled': { pl: 'Zaplanowana', en: 'Scheduled' },
+  'journal.scheduledHint': {
+    pl: 'Wpis wpłynie na portfel w dniu transakcji o 00:00 UTC.',
+    en: 'This entry affects your portfolio from 00:00 UTC on the trade date.',
+  },
+  'journal.saleTaxHint': {
+    pl: 'W polu „Podatek” wpisz tylko kwotę pobraną przy sprzedaży. Jeśli zapłacisz później, zostaw 0 i dodaj osobną transakcję „Podatek” z datą płatności.',
+    en: 'Enter only tax withheld at the time of sale. If you pay later, leave tax at 0 and add a separate Tax transaction dated on the payment day.',
+  },
+  'journal.taxPaymentHint': {
+    pl: 'Jako datę transakcji wybierz dzień zapłaty. Kwotę wpisz w polu „Kwota brutto”, a w polu „Podatek” zostaw 0.',
+    en: 'Use the payment date as the trade date. Enter the payment under Gross amount and leave Tax amount at 0.',
   },
   'journal.createHint': {
     pl: 'Uzupełnij tylko pola potrzebne dla wybranego typu. Instrument i ilość są wymagane wyłącznie dla kupna, sprzedaży i wykupu.',
@@ -75,7 +88,6 @@ export const transactionMessages = {
   'journal.grossAmount': { pl: 'Kwota brutto', en: 'Gross amount' },
   'journal.grossAmountAuto': { pl: 'Liczona z ilości i ceny.', en: 'Calculated from quantity and price.' },
   'journal.grossAmountManual': { pl: 'Możesz nadpisać ręcznie.', en: 'You can override it manually.' },
-  'journal.grossAmountDirect': { pl: 'Wpisz kwotę operacji ręcznie.', en: 'Enter the transaction amount manually.' },
   'journal.recalculate': { pl: 'Przelicz', en: 'Recalculate' },
   'journal.feeAmount': { pl: 'Prowizja', en: 'Fee amount' },
   'journal.taxAmount': { pl: 'Podatek', en: 'Tax amount' },
@@ -89,12 +101,12 @@ export const transactionMessages = {
   'journal.notesPlaceholder': { pl: 'Opcjonalna notatka audytowa', en: 'Optional audit note' },
   'journal.settlementDate': { pl: 'Data rozliczenia', en: 'Settlement date' },
   'journal.settlementCustomHint': {
-    pl: 'Użyj innej daty tylko wtedy, gdy rozliczenie faktycznie nastąpiło później niż transakcja.',
-    en: 'Use a different date only when settlement actually happened later than the trade.',
+    pl: 'Wpisz datę rozliczenia z potwierdzenia transakcji. Saldo i wyniki zmieniają się w dniu transakcji.',
+    en: 'Enter the settlement date from your trade confirmation. Balances and returns change on the trade date.',
   },
   'journal.settlementDefaultHint': {
-    pl: 'Domyślnie data rozliczenia jest taka sama jak data transakcji.',
-    en: 'Settlement date defaults to the trade date.',
+    pl: 'Domyślnie taka sama jak data transakcji. Późniejsze rozliczenie nie przesuwa zmiany salda.',
+    en: 'Defaults to the trade date. Later settlement does not delay the balance change.',
   },
   'journal.useTradeDate': { pl: 'Użyj daty transakcji', en: 'Use trade date' },
   'journal.setAnotherDate': { pl: 'Ustaw inną datę', en: 'Set another date' },
@@ -147,8 +159,8 @@ export const transactionMessages = {
   'journal.edit': { pl: 'Edytuj', en: 'Edit' },
   'journal.delete': { pl: 'Usuń', en: 'Delete' },
   'journal.deleteDescription': {
-    pl: 'To usuwa wpis z dziennika i od razu zmienia wycenę, historię, alokację oraz zwroty.',
-    en: 'This removes the canonical event from the journal and immediately changes valuation, history, allocation and returns.',
+    pl: 'Usunięcie wpisu z dziennika wykluczy go ze wszystkich obliczeń portfela.',
+    en: 'Deleting this journal entry excludes it from all portfolio calculations.',
   },
   'journal.deleteTransaction': { pl: 'Usuń transakcję', en: 'Delete transaction' },
   'journal.deleting': { pl: 'Usuwanie...', en: 'Deleting...' },

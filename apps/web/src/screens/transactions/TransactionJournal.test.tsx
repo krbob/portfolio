@@ -1,15 +1,75 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account, Instrument, Transaction } from '../../api/write-model'
 import { I18nProvider } from '../../lib/i18n'
+import { PortfolioDayProvider } from '../../lib/portfolio-day'
 import { TransactionJournal } from './TransactionJournal'
 
-describe('TransactionJournal sell availability', () => {
+describe('TransactionJournal', () => {
   beforeEach(() => {
     document.body.replaceChildren()
     Object.defineProperty(window.navigator, 'language', { configurable: true, value: 'en-GB' })
     Object.defineProperty(window.navigator, 'languages', { configurable: true, value: ['en-GB'] })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('marks future trades until UTC midnight, even with later settlement, and refreshes portfolio views', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-04-29T23:59:59Z'))
+    const client = new QueryClient()
+    const views = [['portfolio-overview'], ['portfolio-returns', 'EQUITIES'], ['portfolio-daily-history']]
+    for (const key of [...views, ['transactions']]) client.setQueryData(key, {})
+    const payment = {
+      ...buy('tax', 'account-a', 'unused', '2027-04-30', '1'),
+      instrumentId: null, type: 'TAX', quantity: null, unitPrice: null, settlementDate: '2027-05-01',
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <PortfolioDayProvider>
+          <MemoryRouter>
+            <I18nProvider>
+              <TransactionJournal
+                accounts={[account('account-a', 'Primary')]}
+                instruments={[]}
+                transactions={[
+                  payment,
+                  { ...payment, id: 'deposit', type: 'DEPOSIT' },
+                  { ...payment, id: 'earlier', tradeDate: '2027-04-29' },
+                ]}
+                holdingsQuery={queryStub()}
+                createTransactionMutation={mutationStub()}
+                updateTransactionMutation={mutationStub()}
+                deleteTransactionMutation={mutationStub()}
+              />
+            </I18nProvider>
+          </MemoryRouter>
+        </PortfolioDayProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getAllByText('Scheduled')).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('status')).toHaveTextContent('00:00 UTC')
+    expect(dialog.getByText(/leave Tax amount at 0/)).toBeInTheDocument()
+    const tradeDate = dialog.getByLabelText('Trade date')
+    fireEvent.change(tradeDate, { target: { value: '2027-04-29' } })
+    expect(dialog.queryByText('Scheduled')).not.toBeInTheDocument()
+    fireEvent.change(tradeDate, { target: { value: '2027-04-30' } })
+    expect(dialog.getByText('Scheduled')).toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.queryAllByText('Scheduled')).toHaveLength(0)
+    expect(tradeDate).toHaveValue('2027-04-30')
+    for (const key of views) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(['transactions'])?.isInvalidated).toBe(false)
+    client.clear()
   })
 
   it('updates sellable instruments when account and trade date change', async () => {

@@ -246,7 +246,7 @@ class PortfolioReadModelService(
     private suspend fun buildLedgerSnapshot(): PortfolioLedgerSnapshot {
         val accounts = accountRepository.list()
         val instruments = instrumentRepository.list()
-        val transactions = transactionRepository.list()
+        val transactions = transactionRepository.listThrough(LocalDate.now(clock))
             .sortedWith(TransactionLedger.order)
         val fxLookups = transactionFxConversionService.loadLookups(transactions)
 

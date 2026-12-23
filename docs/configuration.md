@@ -305,8 +305,8 @@ API source-revision checks read only market-data payload keys and timestamps, pl
 metadata records; a covering SQLite index avoids reading historical series JSON. Legacy preference
 entries still migrate on first access, and cache compatibility and freshness rules remain unchanged.
 
-A saved preview requires matching account, instrument and transaction contents plus the market-data
-configuration. Edits, deletes and imports cannot reuse a snapshot of another ledger, including when
+A saved preview requires matching accounts, instruments, transactions through today (UTC) and
+market-data configuration. Edits, deletes and imports cannot reuse a snapshot of another effective ledger, including when
 imported timestamps are unchanged. A new date, changed source revision, or a calculation at least
 60 seconds old requires a refresh. A previous day's compatible snapshot retains its original date
 and timestamp while being refreshed. An empty/incompatible cache needs an initial live calculation.
@@ -354,6 +354,10 @@ The browser listens for `visibilitychange`, `pageshow` and window `focus` to cov
 screen apps and restored tabs. It groups overlapping signals within one second and rechecks only
 expired active queries. Backup status retains its separate 30-second polling interval, shortened
 to five seconds while a backup is running or post-change protection is pending.
+
+At midnight UTC, or on resuming after midnight, the browser updates scheduled labels and
+invalidates date-sensitive portfolio views across all scopes. Active views refresh immediately.
+An open transaction form keeps its draft. This works independently of scheduled backend refresh.
 
 On touch screens below 1024 CSS pixels wide, pulling down 80 pixels from the top of the main
 content and releasing requests active view data again, including fresh entries. The gesture

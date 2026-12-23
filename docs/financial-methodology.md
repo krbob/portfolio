@@ -10,6 +10,19 @@ by replaying them in `tradeDate`, `createdAt`, then `id` order. The journal is l
 edit, delete, batch import or state import must never make an instrument quantity negative at any
 point in that replay.
 
+For valuation and performance, replay includes trade dates through the calculation date, up to
+today in UTC. Scheduled entries contribute no cash, holdings, FX lookups or returns before then.
+If all trades in a scope are scheduled, its history and return periods are empty. The optional
+`settlementDate` records when the trade settles and has no effect on this cutoff.
+
+On a sale, cash increases by gross proceeds less fees and tax withheld, all in the transaction
+currency. For tax paid later, record a separate **Tax** transaction on the payment date. Enter
+the payment as a positive gross amount and leave the additional tax field at zero. If the payment
+comes from outside the portfolio and should count as a portfolio expense, record a matching
+**Deposit** on the same account, date and currency. The two entries leave cash unchanged and
+increase net contributions by the amount of the payment. The expense reduces the investment
+result in the payment period.
+
 For the whole portfolio, only `DEPOSIT` and `WITHDRAWAL` are external cash flows for return calculations. Buys,
 sells, fees, taxes, interest and redemptions change assets or cash inside the portfolio and are not
 new investor capital.

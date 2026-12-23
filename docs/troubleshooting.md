@@ -19,13 +19,19 @@ interface. Pulling down alone keeps the current page open.
 
 This is expected during background refresh. The displayed calculation time belongs to the saved
 overview, not to the current request. The first successful overview creates that snapshot in SQLite;
-an empty cache or a changed ledger still requires a live calculation before values can be shown.
+an empty cache or a change to the effective ledger still requires a live calculation before values can be shown.
 Once saved, the preview also works in a new tab and after restarting the API.
 
 If the refresh fails, the dashboard retains the last complete valuation with a failure notice and
 a retry action. Check `System -> Market data` for the affected datasets. A status-bar failure count
 can initially describe a previous request; diagnostics refresh once active valuation and analytics
 reads finish. Saved overview values must not be interpreted as newly received exchange quotes.
+
+## A transaction appears in the journal but the balance has not changed
+
+Check the trade date. **Scheduled** entries take effect at 00:00 UTC on that date, even if the
+settlement date is later. To postpone an entry, edit its trade date. For a tax paid separately
+from a sale, use the [separate payment workflow](financial-methodology.md#source-of-truth).
 
 ## Portfolio value dropped unexpectedly
 

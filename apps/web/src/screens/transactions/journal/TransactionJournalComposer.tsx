@@ -4,8 +4,10 @@ import { Modal } from '../../../components/ui/Modal'
 import { formatCurrency, formatDate, formatNumber } from '../../../lib/format'
 import { labelTransactionType } from '../../../lib/labels'
 import { formatMessage, t } from '../../../lib/messages'
+import { usePortfolioDay } from '../../../lib/portfolio-day'
 import {
   badge,
+  badgeVariants,
   btnGhost,
   btnPrimary,
   btnSecondary,
@@ -77,6 +79,12 @@ interface TransactionJournalComposerProps {
   onSettlementDateChange: (settlementDate: string) => void
 }
 
+function transactionHint(type: string, editing: boolean) {
+  if (type === 'TAX') return t('journal.taxPaymentHint')
+  if (type === 'SELL') return t('journal.saleTaxHint')
+  return editing ? t('journal.editSaveHint') : t('journal.createHint')
+}
+
 export function TransactionJournalComposer({
   open,
   editingTransactionId,
@@ -118,6 +126,8 @@ export function TransactionJournalComposer({
   onResetSettlementDateToTradeDate,
   onSettlementDateChange,
 }: TransactionJournalComposerProps) {
+  const portfolioDay = usePortfolioDay()
+  const scheduled = form.tradeDate > portfolioDay
   const redeemQuantityExceedsAvailable = form.type === 'REDEEM' && redeemPreview.unmatchedQuantity > 0
   const canSubmit =
     form.accountId !== '' &&
@@ -135,11 +145,17 @@ export function TransactionJournalComposer({
       size="2xl"
     >
       <div className="space-y-5">
-        <p className="text-sm text-zinc-400">
-          {editingTransactionId ? t('journal.editSaveHint') : t('journal.createHint')}
-        </p>
+        <div className="space-y-2 text-sm text-ui-text-secondary">
+          <p>{transactionHint(form.type, editingTransactionId != null)}</p>
+          {scheduled && (
+            <p role="status" className="flex flex-wrap items-baseline gap-2">
+              <span className={`${badge} ${badgeVariants.warning}`}>{t('journal.scheduled')}</span>
+              <span className="min-w-48 flex-1">{t('journal.scheduledHint')}</span>
+            </p>
+          )}
+        </div>
 
-        <form className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0" onSubmit={onSubmit}>
+        <form className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0" onSubmit={onSubmit}>
           <label>
             <span className={labelClass}>{t('journal.account')}</span>
             <select
@@ -369,20 +385,6 @@ export function TransactionJournalComposer({
             <label className={labelClass} htmlFor="transaction-gross-amount">
               {t('journal.grossAmount')}
             </label>
-            <div className="mb-1 flex items-center justify-between gap-2 text-xs text-zinc-400">
-              <span>
-                {requiresInstrument
-                  ? grossAmountMode === 'auto'
-                    ? t('journal.grossAmountAuto')
-                    : t('journal.grossAmountManual')
-                  : t('journal.grossAmountDirect')}
-              </span>
-              {requiresInstrument && (
-                <button type="button" className={btnGhost} onClick={onApplySuggestedGrossAmount}>
-                  {t('journal.recalculate')}
-                </button>
-              )}
-            </div>
             <input
               id="transaction-gross-amount"
               className={input}
@@ -392,6 +394,14 @@ export function TransactionJournalComposer({
               placeholder={decimalSeparator === ',' ? '246,90' : '246.90'}
               required
             />
+            {requiresInstrument && (
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs text-zinc-400">
+                <span>{grossAmountMode === 'auto' ? t('journal.grossAmountAuto') : t('journal.grossAmountManual')}</span>
+                <button type="button" className={btnGhost} onClick={onApplySuggestedGrossAmount}>
+                  {t('journal.recalculate')}
+                </button>
+              </div>
+            )}
           </div>
 
           <label>
@@ -444,7 +454,7 @@ export function TransactionJournalComposer({
             </div>
           )}
 
-          <label className="col-span-2">
+          <label className="col-span-full lg:col-span-2">
             <span className={labelClass}>{t('journal.notes')}</span>
             <input
               className={input}

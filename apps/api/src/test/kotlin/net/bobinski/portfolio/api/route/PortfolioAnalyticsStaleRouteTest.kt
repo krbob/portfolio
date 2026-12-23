@@ -56,11 +56,54 @@ import net.bobinski.portfolio.api.persistence.inmemory.InMemoryReadModelCacheRep
 import net.bobinski.portfolio.api.persistence.inmemory.InMemoryTransactionRepository
 import net.bobinski.portfolio.api.plugins.configureSerialization
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PortfolioAnalyticsStaleRouteTest {
+
+    @Test
+    fun `scheduled deposit and tax enter cached history and returns at midnight without another write`() = testApplication {
+        val fixture = AnalyticsRouteFixture()
+        application {
+            configureSerialization()
+            routing {
+                route("/v1/portfolio") {
+                    registerPortfolioAnalyticsReadModelRoutes(
+                        fixture.descriptorService, fixture.historyService, fixture.snapshots, fixture.returnsService
+                    )
+                }
+            }
+        }
+        fixture.seedPortfolio()
+        fixture.scheduleTaxAndFunding()
+        val overviewInputs = fixture.descriptorService.overviewDescriptor().parameters
+        suspend fun history() = fixture.json.decodeFromString(
+            PortfolioDailyHistoryResponse.serializer(),
+            client.get("/v1/portfolio/history/daily?preferCached=true").bodyAsText()
+        ).points.last()
+        suspend fun breakdown() = requireNotNull(fixture.json.decodeFromString(
+            PortfolioReturnsResponse.serializer(),
+            client.get("/v1/portfolio/returns?preferCached=true").bodyAsText()
+        ).periods.first { it.key == "MAX" }.breakdown)
+
+        val before = history()
+        assertEquals(UNTIL.toString(), before.date)
+        assertEquals(0, before.netContributionsPln.toBigDecimal().compareTo(BigDecimal("1000")))
+        assertEquals(0, breakdown().taxesPln.toBigDecimal().signum())
+        assertEquals(2, fixture.cacheRepository.list().size)
+
+        fixture.advanceToTradeDate()
+        assertNotEquals(overviewInputs, fixture.descriptorService.overviewDescriptor().parameters)
+        val after = history()
+        assertEquals(UNTIL.plusDays(1).toString(), after.date)
+        assertEquals(before.cashBalancePln, after.cashBalancePln)
+        assertEquals(0, after.netContributionsPln.toBigDecimal().compareTo(BigDecimal("1125")))
+        val result = breakdown()
+        assertEquals(0, result.netExternalFlowsPln.toBigDecimal().compareTo(BigDecimal("1125")))
+        assertEquals(0, result.taxesPln.toBigDecimal().compareTo(BigDecimal("-125")))
+    }
 
     @Test
     fun `book-only bootstrap history and returns are served without becoming last-good cache`() {
@@ -269,6 +312,19 @@ class PortfolioAnalyticsStaleRouteTest {
             )
             transactionRepository.save(depositTransaction())
             transactionRepository.save(buyTransaction())
+        }
+
+        suspend fun scheduleTaxAndFunding() {
+            val deposit = depositTransaction().copy(
+                id = UUID.randomUUID(), tradeDate = UNTIL.plusDays(1), settlementDate = UNTIL.plusDays(2),
+                grossAmount = BigDecimal("125.00")
+            )
+            transactionRepository.save(deposit)
+            transactionRepository.save(deposit.copy(id = UUID.randomUUID(), type = TransactionType.TAX))
+        }
+
+        fun advanceToTradeDate() {
+            clock.current = UNTIL.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)
         }
 
         suspend fun advanceMarketRevisionAndDegradeProvider() {

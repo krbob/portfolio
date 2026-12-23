@@ -46,10 +46,16 @@ Represents a canonical portfolio event.
 
 Transactions are the source of truth for holdings, contributions, daily history, and return calculations.
 
+A transaction with a future `tradeDate` appears as **Scheduled** in the journal. It remains editable
+and is included in JSON exports, backups and restores. The status follows the UTC calendar date.
+Reaching the trade date requires no extra write, approval or background job. The tracker never
+executes trades or transfers money.
+
 The canonical journal is long-only. Replaying transactions in `tradeDate`, `createdAt`, then `id` order must never
 produce a negative instrument quantity for any account and instrument pair. This invariant is checked against the
 resulting journal for individual writes, batch imports, and state imports, including backdated edits and deletion of
-earlier purchases.
+earlier purchases. This check covers scheduled entries too, so removing a purchase that funds a
+future sale can fail validation.
 
 ### Portfolio target schedule
 
