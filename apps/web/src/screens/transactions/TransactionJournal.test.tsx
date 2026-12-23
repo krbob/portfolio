@@ -16,6 +16,7 @@ describe('TransactionJournal', () => {
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -72,6 +73,48 @@ describe('TransactionJournal', () => {
     client.clear()
   })
 
+  it('preserves a scheduled EDO redemption while loading lots through the draft date', async () => {
+    const fetchPreview = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => {
+      const { tradeDate } = JSON.parse(String(init?.body))
+      return Response.json(tradeDate < '2099-03-10' ? [] : [
+        { instrumentId: 'bond', purchaseDate: '2099-03-10', quantity: '5' },
+      ])
+    })
+    const purchase = buy('purchase', 'primary', 'bond', '2099-03-10', '5')
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <I18nProvider>
+            <TransactionJournal
+              accounts={[account('primary', 'Primary')]}
+              instruments={[{ ...instrument('bond', 'EDO'), kind: 'BOND_EDO', assetClass: 'BONDS' }]}
+              transactions={[
+                purchase,
+                { ...buy('redemption', 'primary', 'bond', '2099-03-12', '5'), type: 'REDEEM' },
+              ]}
+              holdingsQuery={queryStub()}
+              createTransactionMutation={mutationStub()}
+              updateTransactionMutation={mutationStub()}
+              deleteTransactionMutation={mutationStub()}
+            />
+          </I18nProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+    const scope = within(await screen.findByRole('dialog'))
+    const select = scope.getByLabelText('Instrument')
+    expect(await scope.findByText('5 units')).toBeInTheDocument()
+    expect(select).toHaveValue('bond')
+    expect(scope.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+    expect(JSON.parse(String(fetchPreview.mock.calls[0][1]?.body))).toEqual({
+      accountId: 'primary', tradeDate: '2099-03-12', excludeTransactionId: 'redemption',
+    })
+    fireEvent.change(scope.getByLabelText('Trade date'), { target: { value: '2099-03-09' } })
+    await waitFor(() => expect(select).toHaveValue(''))
+    expect(scope.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+  })
+
   it('updates sellable instruments when account and trade date change', async () => {
     render(
       <MemoryRouter>
@@ -90,6 +133,7 @@ describe('TransactionJournal', () => {
           />
         </I18nProvider>
       </MemoryRouter>,
+      { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> },
     )
 
     fireEvent.click(screen.getByRole('button', { name: /new transaction/i }))

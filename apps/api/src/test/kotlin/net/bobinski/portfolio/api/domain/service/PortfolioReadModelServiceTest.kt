@@ -49,6 +49,33 @@ import java.util.concurrent.atomic.AtomicInteger
 class PortfolioReadModelServiceTest {
 
     @Test
+    fun `EDO draft uses FIFO through its date including scheduled purchases and excluding the edited redemption`() = runBlocking {
+        val fixture = portfolioFixture()
+        val edo = edoInstrument()
+        fixture.accountRepository.save(account())
+        fixture.instrumentRepository.save(edo)
+        val first = LocalDate.parse("2026-03-20")
+        val second = first.plusDays(2)
+        val payment = second.plusDays(1)
+        val journal = fixture.transactionRepository
+        journal.save(buyTransaction(instrumentId = edo.id, quantity = "5", grossAmount = "500", feeAmount = "0", tradeDate = first))
+        journal.save(buyTransaction(instrumentId = edo.id, quantity = "3", grossAmount = "300", feeAmount = "0", tradeDate = second))
+        val redemption = redeemTransaction(
+            instrumentId = edo.id, quantity = "6", grossAmount = "600", taxAmount = "0", tradeDate = payment
+        )
+        journal.save(redemption)
+        suspend fun lots(date: LocalDate, exclude: UUID? = null) =
+            fixture.service.edoRedemptionLots(ACCOUNT_ID, date, exclude).map { it.purchaseDate to it.quantity.toInt() }
+
+        assertTrue(fixture.service.holdings().isEmpty())
+        assertTrue(lots(first.minusDays(1)).isEmpty())
+        assertEquals(listOf(first to 5), lots(first))
+        assertEquals(listOf(first to 5, second to 3), lots(payment, redemption.id))
+        assertEquals(listOf(second to 2), lots(payment))
+        assertTrue(fixture.service.holdings().isEmpty())
+    }
+
+    @Test
     fun `scheduled transactions stay in the journal but do not change balances holdings or FX until trade date`() = runBlocking {
         val today = LocalDate.parse("2026-03-13")
         val tomorrow = today.plusDays(1)

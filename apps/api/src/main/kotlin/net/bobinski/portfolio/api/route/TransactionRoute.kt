@@ -13,6 +13,7 @@ import kotlinx.serialization.Serializable
 import net.bobinski.portfolio.api.domain.model.Transaction
 import net.bobinski.portfolio.api.domain.model.TransactionType
 import net.bobinski.portfolio.api.domain.service.CreateTransactionCommand
+import net.bobinski.portfolio.api.domain.service.PortfolioReadModelService
 import net.bobinski.portfolio.api.domain.service.TransactionImportPreview
 import net.bobinski.portfolio.api.domain.service.TransactionImportPreviewRow
 import net.bobinski.portfolio.api.domain.service.TransactionImportResult
@@ -45,6 +46,8 @@ fun Route.transactionRoute() {
             description = "Creates a single transaction in the canonical portfolio ledger.",
             tag = "Transactions"
         )
+
+        edoRedemptionPreviewRoute()
 
         post("/import") {
             val request = call.receive<ImportTransactionsRequest>()
@@ -102,6 +105,32 @@ fun Route.transactionRoute() {
         }
     }
 }
+
+private fun Route.edoRedemptionPreviewRoute() {
+    val readModel: PortfolioReadModelService by inject()
+    post("/edo-lots/preview") {
+        val request = call.receive<EdoRedemptionLotsRequest>()
+        val lots = readModel.edoRedemptionLots(
+            accountId = parseUuid(request.accountId, "accountId"),
+            tradeDate = parseDate(request.tradeDate, "tradeDate"),
+            excludeTransactionId = request.excludeTransactionId?.let { parseUuid(it, "excludeTransactionId") }
+        )
+        call.respond(lots.map { lot ->
+            EdoRedemptionLotResponse(lot.instrumentId.toString(), lot.purchaseDate.toString(), lot.quantity.toPlainString())
+        })
+    }.documented(
+        operationId = "previewEdoRedemptionLots",
+        summary = "Preview EDO lots available for redemption",
+        description = "Returns FIFO quantities through the draft trade date, including scheduled entries and excluding the edited transaction. Does not value lots or modify the journal.",
+        tag = "Transactions"
+    )
+}
+
+@Serializable
+data class EdoRedemptionLotsRequest(val accountId: String, val tradeDate: String, val excludeTransactionId: String? = null)
+
+@Serializable
+data class EdoRedemptionLotResponse(val instrumentId: String, val purchaseDate: String, val quantity: String)
 
 @Serializable
 data class CreateTransactionRequest(

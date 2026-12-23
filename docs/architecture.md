@@ -46,7 +46,9 @@ Analytics computations use a key made from the model identity and version, canon
 normalized parameters. Concurrent callers for the same key share one supervised computation. Daily history and returns
 reuse a successful snapshot for that revision through a small bounded LRU; current valuation only coalesces active work,
 and allocation reuses that valuation so market prices are never retained by this layer. A cancelled caller does not
-cancel shared work, and failed computations are removed before a later retry.
+cancel shared work, and failed computations are removed before a later retry. The revision
+includes writes to the entire journal so postponing a transaction invalidates memoized results
+even after the transaction leaves the effective date range.
 
 The API overview has a separate persistent preview in `read_model_cache`. A cache-preferred read
 returns the last complete valuation for the same canonical ledger with its calculation timestamp;

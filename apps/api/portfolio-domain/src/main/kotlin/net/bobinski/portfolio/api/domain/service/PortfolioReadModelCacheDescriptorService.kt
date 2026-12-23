@@ -95,15 +95,17 @@ class PortfolioReadModelCacheDescriptorService(
             emptyList()
         }
         val today = LocalDate.now(clock)
-        // A scheduled trade entering the ledger must invalidate previews even without a new write.
-        val transactions = transactionRepository.listThrough(today)
+        // A rescheduled row still carries the write revision that invalidates memoized analytics.
+        // Preview contents and the input window only cover entries effective on this UTC day.
+        val journal = transactionRepository.list()
+        val transactions = journal.filter { it.tradeDate <= today }
         val marketDataSnapshotUpdatedAt = marketDataSnapshotCanonicalUpdatedAt()
         val canonicalRevision = maxUpdatedAt(
             accounts = accounts,
             instruments = instruments,
             targets = targets,
             targetPhases = targetPhases,
-            transactions = transactions,
+            transactions = journal,
             preferenceUpdatedAt = preferenceUpdatedAt
         )
 

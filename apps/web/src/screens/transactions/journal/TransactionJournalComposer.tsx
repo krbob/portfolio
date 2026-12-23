@@ -41,10 +41,10 @@ interface TransactionJournalComposerProps {
   selectedRedeemLots: Array<{
     purchaseDate: string
     quantity: string
-    costBasisPln: string
-    currentValuePln: string | null
-    unrealizedGainPln: string | null
-    valuationIssue: string | null
+    costBasisPln?: string | null
+    currentValuePln?: string | null
+    unrealizedGainPln?: string | null
+    valuationIssue?: string | null
   }>
   redeemPreview: {
     requestedQuantity: number
@@ -320,13 +320,16 @@ export function TransactionJournalComposer({
                             <div>
                               <p className="text-sm font-medium text-zinc-100">{formatDate(lot.purchaseDate)}</p>
                               <p className="mt-1 text-sm text-zinc-400">
-                                {`${formatNumber(lot.quantity, { maximumFractionDigits: 0 })} ${t('journal.lotUnits')} · ${t('journal.lotCost')} ${formatCurrency(lot.costBasisPln, 'PLN')}`}
+                                {`${formatNumber(lot.quantity, { maximumFractionDigits: 0 })} ${t('journal.lotUnits')}`}
+                                {lot.costBasisPln != null && ` · ${t('journal.lotCost')} ${formatCurrency(lot.costBasisPln, 'PLN')}`}
                               </p>
-                              <p className="mt-1 text-sm text-zinc-400">
-                                {lot.currentValuePln != null
-                                  ? `${t('journal.lotCurrentValue')} ${formatCurrency(lot.currentValuePln, 'PLN')} · ${t('journal.lotPL')} ${formatCurrency(lot.unrealizedGainPln, 'PLN')}`
-                                  : lot.valuationIssue ?? t('journal.lotValuationUnavailable')}
-                              </p>
+                              {lot.costBasisPln != null && (
+                                <p className="mt-1 text-sm text-zinc-400">
+                                  {lot.currentValuePln != null
+                                    ? `${t('journal.lotCurrentValue')} ${formatCurrency(lot.currentValuePln, 'PLN')} · ${t('journal.lotPL')} ${formatCurrency(lot.unrealizedGainPln, 'PLN')}`
+                                    : lot.valuationIssue ?? t('journal.lotValuationUnavailable')}
+                                </p>
+                              )}
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
