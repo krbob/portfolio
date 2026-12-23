@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidatePortfolioViews } from '../lib/query-client'
 import {
   createAccount,
   createInstrument,
@@ -551,21 +552,14 @@ function useTransactionInvalidateQueryClient() {
 
 async function invalidateTransactionRelatedQueries(queryClient: ReturnType<typeof useQueryClient>) {
   await Promise.all([
+    invalidatePortfolioViews(queryClient),
     queryClient.invalidateQueries({ queryKey: ['transactions'] }),
     queryClient.invalidateQueries({ queryKey: ['accounts'] }),
     queryClient.invalidateQueries({ queryKey: ['instruments'] }),
     queryClient.invalidateQueries({ queryKey: ['portfolio-audit-events'] }),
-    queryClient.invalidateQueries({ queryKey: ['portfolio-accounts'] }),
-    queryClient.invalidateQueries({ queryKey: ['portfolio-allocation'] }),
-    queryClient.invalidateQueries({ queryKey: ['portfolio-allocation-contribution-plan'] }),
-    queryClient.invalidateQueries({ queryKey: ['portfolio-targets'] }),
     queryClient.invalidateQueries({ queryKey: ['portfolio-target-schedule'] }),
     queryClient.invalidateQueries({ queryKey: ['portfolio-withdrawal-settings'] }),
     queryClient.invalidateQueries({ queryKey: ['portfolio-alert-settings'] }),
-    queryClient.invalidateQueries({ queryKey: ['portfolio-overview'] }),
-    queryClient.invalidateQueries({ queryKey: ['portfolio-holdings'] }),
-    queryClient.invalidateQueries({ queryKey: ['portfolio-daily-history'] }),
-    queryClient.invalidateQueries({ queryKey: ['portfolio-returns'] }),
     queryClient.invalidateQueries({ queryKey: ['portfolio-backups'] }),
   ])
 }

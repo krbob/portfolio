@@ -47,6 +47,45 @@ import java.util.concurrent.atomic.AtomicInteger
 class PortfolioReturnsServiceTest {
 
     @Test
+    fun `postponing an older tax invalidates both memoized history and returns`() = runBlocking {
+        val fixture = returnsFixture(coalesceComputations = true)
+        fixture.accountRepository.save(account().copy(updatedAt = Instant.parse("2026-02-28T10:00:00Z")))
+        fixture.transactionRepository.save(depositTransaction())
+        val tax = taxTransaction("2026-02-27", "25")
+        fixture.transactionRepository.save(tax)
+
+        suspend fun taxes() = requireNotNull(fixture.service.returns().periods.last().breakdown).taxesPln
+        suspend fun cash() = fixture.historyService.dailyHistory().points.last().cashBalancePln
+        assertBigDecimalValue("-25", taxes())
+        assertBigDecimalValue("975", cash())
+
+        val tomorrow = LocalDate.parse("2026-03-02")
+        fixture.transactionRepository.save(tax.copy(
+            tradeDate = tomorrow, settlementDate = tomorrow, updatedAt = Instant.parse("2026-03-01T10:00:00Z")
+        ))
+        assertBigDecimalValue("0", taxes())
+        assertBigDecimalValue("1000", cash())
+    }
+
+    @Test
+    fun `a ledger of scheduled trades has no history or returns in any scope`() = runBlocking {
+        val fixture = returnsFixture(coalesceComputations = true)
+        fixture.accountRepository.save(account())
+        val etf = scopeInstrument("ETF", AssetClass.EQUITIES)
+        fixture.instrumentRepository.save(etf)
+        fixture.transactionRepository.save(trade(etf, "2026-03-03", "100"))
+
+        for (scope in PortfolioPerformanceScope.entries) {
+            val history = fixture.historyService.dailyHistory(scope = scope)
+            assertEquals(LocalDate.parse("2026-03-01"), history.from)
+            assertEquals(history.from, history.until)
+            assertTrue(history.points.isEmpty())
+            assertTrue(fixture.service.returns(scope).periods.isEmpty())
+        }
+        assertEquals(0, fixture.referenceProvider.goldInvocationCount)
+    }
+
+    @Test
     fun `asset class returns include linked costs and income and classify ETFs and EDO by asset class`() = runBlocking {
         val fixture = returnsFixture(coalesceComputations = true)
         fixture.accountRepository.save(account())

@@ -75,14 +75,14 @@ class PortfolioHistoryService(
         val allInstruments = instrumentRepository.list()
         val instruments = allInstruments.filter { scope.assetClass == null || it.assetClass == scope.assetClass }
         val scopeInstrumentIds = instruments.map { it.id }.toSet()
-        val transactions = scope.transactions(transactionRepository.list(), scopeInstrumentIds)
+        val until = LocalDate.now(clock)
+        val transactions = scope.transactions(transactionRepository.listThrough(until), scopeInstrumentIds)
             .sortedWith(TransactionLedger.order)
 
         if (transactions.isEmpty()) {
-            val today = LocalDate.now(clock)
             return PortfolioDailyHistory(
-                from = today,
-                until = today,
+                from = until,
+                until = until,
                 valuationState = ValuationState.MARK_TO_MARKET,
                 instrumentHistoryIssueCount = 0,
                 referenceSeriesIssueCount = 0,
@@ -98,7 +98,6 @@ class PortfolioHistoryService(
         val firstTransactionDate = transactions.minOf(Transaction::tradeDate)
         // A zero opening close lets inception charts include the first purchase's costs.
         val from = if (scope == PortfolioPerformanceScope.ALL) firstTransactionDate else firstTransactionDate.minusDays(1)
-        val until = LocalDate.now(clock)
         val historyLoads = loadInstrumentHistories(
             instruments = instruments,
             transactions = transactions,

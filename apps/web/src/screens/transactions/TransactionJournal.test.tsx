@@ -1,15 +1,156 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account, Instrument, Transaction } from '../../api/write-model'
 import { I18nProvider } from '../../lib/i18n'
+import { PortfolioDayProvider } from '../../lib/portfolio-day'
 import { TransactionJournal } from './TransactionJournal'
 
-describe('TransactionJournal sell availability', () => {
+describe('TransactionJournal', () => {
   beforeEach(() => {
     document.body.replaceChildren()
     Object.defineProperty(window.navigator, 'language', { configurable: true, value: 'en-GB' })
     Object.defineProperty(window.navigator, 'languages', { configurable: true, value: ['en-GB'] })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('marks future trades until UTC midnight, even with later settlement, and refreshes portfolio views', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-04-29T23:59:59Z'))
+    const client = new QueryClient()
+    const views = [['portfolio-overview'], ['portfolio-returns', 'EQUITIES'], ['portfolio-daily-history']]
+    for (const key of [...views, ['transactions']]) client.setQueryData(key, {})
+    const payment = {
+      ...buy('tax', 'account-a', 'unused', '2027-04-30', '1'),
+      instrumentId: null, type: 'TAX', quantity: null, unitPrice: null, settlementDate: '2027-05-01',
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <PortfolioDayProvider>
+          <MemoryRouter>
+            <I18nProvider>
+              <TransactionJournal
+                accounts={[account('account-a', 'Primary')]}
+                instruments={[]}
+                transactions={[
+                  payment,
+                  { ...payment, id: 'deposit', type: 'DEPOSIT' },
+                  { ...payment, id: 'earlier', tradeDate: '2027-04-29' },
+                ]}
+                holdingsQuery={queryStub()}
+                createTransactionMutation={mutationStub()}
+                updateTransactionMutation={mutationStub()}
+                deleteTransactionMutation={mutationStub()}
+              />
+            </I18nProvider>
+          </MemoryRouter>
+        </PortfolioDayProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getAllByText('Scheduled')).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('status')).toHaveTextContent('00:00 UTC')
+    expect(dialog.getByText(/leave Tax amount at 0/)).toBeInTheDocument()
+    const tradeDate = dialog.getByLabelText('Trade date')
+    fireEvent.change(tradeDate, { target: { value: '2027-04-29' } })
+    expect(dialog.queryByText('Scheduled')).not.toBeInTheDocument()
+    fireEvent.change(tradeDate, { target: { value: '2027-04-30' } })
+    expect(dialog.getByText('Scheduled')).toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.queryAllByText('Scheduled')).toHaveLength(0)
+    expect(tradeDate).toHaveValue('2027-04-30')
+    for (const key of views) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(['transactions'])?.isInvalidated).toBe(false)
+    client.clear()
+  })
+
+  it('preserves a scheduled EDO redemption while loading lots through the draft date', async () => {
+    const fetchPreview = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => {
+      const { tradeDate } = JSON.parse(String(init?.body))
+      return Response.json(tradeDate < '2099-03-10' ? [] : [
+        { instrumentId: 'bond', purchaseDate: '2099-03-10', quantity: '5' },
+      ])
+    })
+    const purchase = buy('purchase', 'primary', 'bond', '2099-03-10', '5')
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <I18nProvider>
+            <TransactionJournal
+              accounts={[account('primary', 'Primary')]}
+              instruments={[{ ...instrument('bond', 'EDO'), kind: 'BOND_EDO', assetClass: 'BONDS' }]}
+              transactions={[
+                purchase,
+                { ...buy('redemption', 'primary', 'bond', '2099-03-12', '5'), type: 'REDEEM' },
+              ]}
+              holdingsQuery={queryStub()}
+              createTransactionMutation={mutationStub()}
+              updateTransactionMutation={mutationStub()}
+              deleteTransactionMutation={mutationStub()}
+            />
+          </I18nProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+    const scope = within(await screen.findByRole('dialog'))
+    const select = scope.getByLabelText('Instrument')
+    expect(await scope.findByText('5 units')).toBeInTheDocument()
+    expect(select).toHaveValue('bond')
+    expect(scope.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+    expect(JSON.parse(String(fetchPreview.mock.calls[0][1]?.body))).toEqual({
+      accountId: 'primary', tradeDate: '2099-03-12', excludeTransactionId: 'redemption',
+    })
+    fireEvent.change(scope.getByLabelText('Trade date'), { target: { value: '2099-03-09' } })
+    await waitFor(() => expect(select).toHaveValue(''))
+    expect(scope.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+  })
+
+  it('keeps the selected EDO lot at midnight while holdings still reflect yesterday', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-01-02T23:59:59Z'))
+    const client = new QueryClient()
+    const draft = { accountId: 'primary', tradeDate: '2027-01-03', instrumentId: 'bond', type: 'REDEEM', quantity: '5' }
+    const lots = [{ instrumentId: 'bond', purchaseDate: draft.tradeDate, quantity: '5' }]
+    client.setQueryData(['transactions', 'edo-lots', {
+      accountId: draft.accountId, tradeDate: draft.tradeDate, excludeTransactionId: null,
+    }], lots)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(lots))
+    render(
+      <QueryClientProvider client={client}>
+        <PortfolioDayProvider>
+          <MemoryRouter initialEntries={[{ pathname: '/transactions', state: { transactionDraft: draft } }]}>
+            <I18nProvider>
+              <TransactionJournal
+                accounts={[account('primary', 'Primary')]}
+                instruments={[{ ...instrument('bond', 'EDO'), kind: 'BOND_EDO', assetClass: 'BONDS' }]}
+                transactions={[buy('purchase', 'primary', 'bond', draft.tradeDate, '5')]}
+                holdingsQuery={queryStub()}
+                createTransactionMutation={mutationStub()}
+                updateTransactionMutation={mutationStub()}
+                deleteTransactionMutation={mutationStub()}
+              />
+            </I18nProvider>
+          </MemoryRouter>
+        </PortfolioDayProvider>
+      </QueryClientProvider>,
+    )
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByLabelText('Instrument')).toHaveValue('bond')
+    act(() => vi.advanceTimersByTime(1000))
+    expect(dialog.queryByText('Scheduled')).not.toBeInTheDocument()
+    expect(dialog.getByLabelText('Instrument')).toHaveValue('bond')
+    expect(dialog.getByText('5 units')).toBeInTheDocument()
+    client.clear()
   })
 
   it('updates sellable instruments when account and trade date change', async () => {
@@ -30,6 +171,7 @@ describe('TransactionJournal sell availability', () => {
           />
         </I18nProvider>
       </MemoryRouter>,
+      { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> },
     )
 
     fireEvent.click(screen.getByRole('button', { name: /new transaction/i }))
@@ -121,6 +263,7 @@ function optionLabels(select: HTMLSelectElement): Array<string | null> {
 function queryStub() {
   return {
     data: [],
+    dataUpdatedAt: Date.now(),
     isLoading: false,
     error: null,
   } as never

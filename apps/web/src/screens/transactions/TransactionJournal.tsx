@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { UseMutationResult } from '@tanstack/react-query'
+import { useQuery, type UseMutationResult } from '@tanstack/react-query'
+import { previewEdoRedemptionLots } from '../../api/write-model'
 import type { Account, Instrument, Transaction } from '../../api/write-model'
 import type { CreateTransactionPayload, UpdateTransactionPayload } from '../../api/write-model'
 import { usePortfolioHoldings } from '../../hooks/use-read-model'
 import { useI18n } from '../../lib/i18n'
+import { usePortfolioDay } from '../../lib/portfolio-day'
 import type { TransactionComposerDraft, TransactionRouteState } from '../../lib/transaction-composer'
 import {
   buildRedeemPreview,
@@ -114,29 +116,34 @@ export function TransactionJournal({
     [instrumentOptions],
   )
 
-  const redeemableEdoHoldings = useMemo(() => {
+  const portfolioDay = usePortfolioDay()
+  // Current holdings already include the transaction being edited and omit scheduled purchases.
+  // Keep the draft preview across UTC midnight until today's holdings have arrived.
+  const datedRedemption = form.type === 'REDEEM' && (
+    editingTransactionId != null || form.tradeDate !== portfolioDay || holdingsQuery.dataUpdatedAt < Date.parse(portfolioDay)
+  )
+  const lotRequest = { accountId: form.accountId, tradeDate: form.tradeDate, excludeTransactionId: editingTransactionId }
+  const datedLots = useQuery({
+    queryKey: ['transactions', 'edo-lots', lotRequest],
+    queryFn: ({ signal }) => previewEdoRedemptionLots(lotRequest, signal),
+    enabled: composerOpen && datedRedemption && !!form.accountId && !!form.tradeDate,
+    placeholderData: undefined,
+    staleTime: 0,
+  })
+  const lotsQuery = datedRedemption ? datedLots : holdingsQuery
+  const redeemableLots = useMemo(() => {
+    if (form.type !== 'REDEEM' || !form.accountId || !form.tradeDate) return []
+    if (datedRedemption) return datedLots.data ?? []
     return (holdingsQuery.data ?? [])
-      .filter((holding) => {
-        if (holding.kind !== 'BOND_EDO' || (holding.edoLots ?? []).length === 0) {
-          return false
-        }
-        if (form.accountId === '') {
-          return true
-        }
-        return holding.accountId === form.accountId
-      })
-      .sort((left, right) => {
-        const instrumentComparison = left.instrumentName.localeCompare(right.instrumentName)
-        if (instrumentComparison !== 0) {
-          return instrumentComparison
-        }
-        return left.accountName.localeCompare(right.accountName)
-      })
-  }, [form.accountId, holdingsQuery.data])
+      .filter((holding) => holding.kind === 'BOND_EDO' && holding.accountId === form.accountId)
+      .flatMap((holding) => (holding.edoLots ?? []).map((lot) => ({
+        ...lot, instrumentId: holding.instrumentId,
+      })))
+  }, [datedLots.data, datedRedemption, form.accountId, form.tradeDate, form.type, holdingsQuery.data])
 
   const redeemableInstrumentIds = useMemo(
-    () => new Set(redeemableEdoHoldings.map((holding) => holding.instrumentId)),
-    [redeemableEdoHoldings],
+    () => new Set(redeemableLots.map((lot) => lot.instrumentId)),
+    [redeemableLots],
   )
 
   const sellAvailabilityByInstrumentId = useMemo(
@@ -170,36 +177,9 @@ export function TransactionJournal({
   const sellQuantityExceedsAvailable =
     form.type === 'SELL' && quantityExceedsAvailability(form.quantity, selectedSellAvailableQuantity)
 
-  const selectedRedeemHolding = useMemo(() => {
-    if (form.type !== 'REDEEM' || form.accountId === '' || form.instrumentId === '') {
-      return null
-    }
-
-    return (
-      (holdingsQuery.data ?? []).find(
-        (holding) =>
-          holding.accountId === form.accountId &&
-          holding.instrumentId === form.instrumentId &&
-          holding.kind === 'BOND_EDO',
-      ) ?? null
-    )
-  }, [form.accountId, form.instrumentId, form.type, holdingsQuery.data])
-
   const selectedRedeemLots = useMemo(
-    () => [...(selectedRedeemHolding?.edoLots ?? [])].sort(compareEdoLotsByPurchaseDate),
-    [selectedRedeemHolding],
-  )
-  const selectedRedeemLotsForComposer = useMemo(
-    () =>
-      selectedRedeemLots.map((lot) => ({
-        purchaseDate: lot.purchaseDate,
-        quantity: lot.quantity,
-        costBasisPln: lot.costBasisPln,
-        currentValuePln: lot.currentValuePln ?? null,
-        unrealizedGainPln: lot.unrealizedGainPln ?? null,
-        valuationIssue: lot.valuationIssue ?? null,
-      })),
-    [selectedRedeemLots],
+    () => redeemableLots.filter((lot) => lot.instrumentId === form.instrumentId).sort(compareEdoLotsByPurchaseDate),
+    [form.instrumentId, redeemableLots],
   )
   const redeemPreview = useMemo(
     () => buildRedeemPreview(selectedRedeemLots, form.quantity),
@@ -320,7 +300,7 @@ export function TransactionJournal({
     ? null
     : formatTransactionSubmitError(rawSubmitErrorMessage)
   const deleteErrorMessage = deleteTransactionMutation.error?.message ?? null
-  const holdingsErrorMessage = holdingsQuery.error?.message ?? null
+  const holdingsErrorMessage = lotsQuery.error?.message ?? null
 
   const openComposerWithDraft = useCallback((draft: TransactionComposerDraft | null) => {
     setPendingDeleteTransactionId(null)
@@ -370,6 +350,9 @@ export function TransactionJournal({
       return
     }
 
+    // Keep an edited instrument selected while its date-specific inventory is loading.
+    if (form.type === 'REDEEM' && (lotsQuery.isPending || lotsQuery.isError)) return
+
     if (selectableInstrumentOptions.some((instrument) => instrument.id === form.instrumentId)) {
       return
     }
@@ -378,7 +361,7 @@ export function TransactionJournal({
       ...current,
       instrumentId: '',
     }))
-  }, [form.instrumentId, requiresInstrument, selectableInstrumentOptions])
+  }, [form.instrumentId, form.type, lotsQuery.isPending, lotsQuery.isError, requiresInstrument, selectableInstrumentOptions])
 
   useEffect(() => {
     setCurrentPage(1)
@@ -405,10 +388,6 @@ export function TransactionJournal({
     if (accounts == null || instruments == null) {
       return
     }
-    if (pendingTransactionDraft.type === 'REDEEM' && holdingsQuery.data == null) {
-      return
-    }
-
     openComposerWithDraft(pendingTransactionDraft)
     navigate(
       {
@@ -420,7 +399,6 @@ export function TransactionJournal({
     )
   }, [
     accounts,
-    holdingsQuery.data,
     instruments,
     location.hash,
     location.pathname,
@@ -711,12 +689,12 @@ export function TransactionJournal({
           decimalSeparator={decimalSeparator}
           grossAmountMode={grossAmountMode}
           showSettlementDateField={showSettlementDateField}
-          selectedRedeemLots={selectedRedeemLotsForComposer}
+          selectedRedeemLots={selectedRedeemLots}
           redeemPreview={redeemPreview}
-          isHoldingsLoading={holdingsQuery.isLoading}
+          isHoldingsLoading={lotsQuery.isLoading}
           holdingsErrorMessage={holdingsErrorMessage}
-          redeemableEdoHoldingsCount={redeemableEdoHoldings.length}
-          hasSelectedRedeemHolding={selectedRedeemHolding != null}
+          redeemableEdoHoldingsCount={redeemableInstrumentIds.size}
+          hasSelectedRedeemHolding={selectedRedeemLots.length > 0}
           createPending={createTransactionMutation.isPending}
           updatePending={updateTransactionMutation.isPending}
           submitErrorMessage={submitErrorMessage}

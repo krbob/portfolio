@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { getActiveUiLanguage } from '../../lib/i18n'
 import { t } from '../../lib/messages'
+import { PortfolioDayProvider } from '../../lib/portfolio-day'
 import { IconMenu } from '../ui/icons'
 import { useDialogFocus } from '../ui/use-dialog-focus'
 import { QuickAddTransactionButton } from '../QuickAddTransactionButton'
@@ -204,7 +205,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 location.pathname !== '/transactions' && 'pb-28 sm:pb-28 lg:pb-24',
               )}
             >
-              {children}
+              <PortfolioDayProvider>{children}</PortfolioDayProvider>
             </div>
           </div>
         </main>

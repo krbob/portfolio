@@ -234,6 +234,14 @@ export function listTransactions() {
   return requestJson<Transaction[]>('/api/v1/transactions')
 }
 
+export function previewEdoRedemptionLots(payload: components['schemas']['EdoRedemptionLotsRequest'], signal: AbortSignal) {
+  return requestJson<components['schemas']['EdoRedemptionLotResponse'][]>('/api/v1/transactions/edo-lots/preview', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  })
+}
+
 export function createTransaction(payload: CreateTransactionPayload) {
   return requestJson<Transaction>('/api/v1/transactions', {
     method: 'POST',

@@ -1060,6 +1060,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/transactions/edo-lots/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview EDO lots available for redemption
+         * @description Returns FIFO quantities through the draft trade date, including scheduled entries and excluding the edited transaction. Does not value lots or modify the journal.
+         */
+        post: operations["previewEdoRedemptionLots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transactions/{id}": {
         parameters: {
             query?: never;
@@ -2314,6 +2334,18 @@ export interface components {
         ImportTransactionsRequest: {
             skipDuplicates?: boolean;
             rows: components["schemas"]["CreateTransactionRequest"][];
+        };
+        /** EdoRedemptionLotsRequest */
+        EdoRedemptionLotsRequest: {
+            accountId: string;
+            tradeDate: string;
+            excludeTransactionId?: string | null;
+        };
+        /** EdoRedemptionLotResponse */
+        EdoRedemptionLotResponse: {
+            instrumentId: string;
+            purchaseDate: string;
+            quantity: string;
         };
     };
     responses: never;
@@ -3709,6 +3741,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionResponse"];
+                };
+            };
+        };
+    };
+    previewEdoRedemptionLots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EdoRedemptionLotsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdoRedemptionLotResponse"][];
                 };
             };
         };

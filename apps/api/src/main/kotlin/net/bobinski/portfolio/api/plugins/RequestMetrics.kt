@@ -146,6 +146,7 @@ private val STATIC_ROUTES = setOf(
     "/v1/accounts",
     "/v1/instruments",
     "/v1/transactions",
+    "/v1/transactions/edo-lots/preview",
     "/v1/transactions/import",
     "/v1/transactions/import/preview",
     "/v1/transactions/import/profiles",

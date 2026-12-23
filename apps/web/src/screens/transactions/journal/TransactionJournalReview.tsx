@@ -4,8 +4,10 @@ import { EmptyState, SectionHeader } from '../../../components/ui'
 import { formatCurrency, formatDate, formatNumber } from '../../../lib/format'
 import { labelTransactionType } from '../../../lib/labels'
 import { formatMessage, t } from '../../../lib/messages'
+import { usePortfolioDay } from '../../../lib/portfolio-day'
 import {
   badge,
+  badgeVariants,
   btnDanger,
   btnGhost,
   btnSecondary,
@@ -64,6 +66,7 @@ export function TransactionJournalReview({
   onCancelDeleteTransaction,
   onConfirmDeleteTransaction,
 }: TransactionJournalReviewProps) {
+  const portfolioDay = usePortfolioDay()
   const hasActiveJournalFilters =
     journalFilters.search !== '' ||
     journalFilters.accountId !== 'ALL' ||
@@ -245,11 +248,14 @@ export function TransactionJournalReview({
         {pagedRows.map(({ transaction, accountName, instrumentName, instrumentSymbol }) => (
           <article className="space-y-2 rounded-lg border border-zinc-800/50 bg-zinc-900 p-4" key={transaction.id}>
             <div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className={`${badge} ${txBadgeVariants[transaction.type as keyof typeof txBadgeVariants] ?? ''}`}>
                     {labelTransactionType(transaction.type)}
                   </span>
+                  {transaction.tradeDate > portfolioDay && (
+                    <span className={`${badge} ${badgeVariants.warning}`}>{t('journal.scheduled')}</span>
+                  )}
                   <strong className="text-sm font-medium text-zinc-100">{instrumentName ?? accountName}</strong>
                 </div>
                 <strong className="text-sm font-medium tabular-nums text-zinc-100">

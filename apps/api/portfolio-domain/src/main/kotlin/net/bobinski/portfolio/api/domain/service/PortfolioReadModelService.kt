@@ -188,6 +188,36 @@ class PortfolioReadModelService(
             }
     }
 
+    /** End-of-trade-date inventory for the editor. Never request forecasts or future FX. */
+    suspend fun edoRedemptionLots(
+        accountId: UUID,
+        tradeDate: LocalDate,
+        excludeTransactionId: UUID?
+    ): List<EdoRedemptionLot> {
+        val account = accountRepository.get(accountId) ?: return emptyList()
+        val series = instrumentRepository.list().filter { it.kind == InstrumentKind.BOND_EDO }.associateBy { it.id }
+        val holdings = mutableMapOf<UUID, MutableHolding>()
+        transactionRepository.listThrough(tradeDate)
+            .filter { it.accountId == accountId && it.id != excludeTransactionId && it.instrumentId in series }
+            .sortedWith(TransactionLedger.order)
+            .forEach { transaction ->
+                val instrument = series.getValue(requireNotNull(transaction.instrumentId))
+                val holding = holdings.getOrPut(instrument.id) { MutableHolding(account, instrument) }
+                when (transaction.type) {
+                    TransactionType.BUY -> holding.addEdoLot(
+                        transaction.tradeDate, requireNotNull(transaction.quantity), BigDecimal.ZERO
+                    )
+                    TransactionType.REDEEM -> holding.reduceEdoLotsFifo(requireNotNull(transaction.quantity))
+                    else -> Unit
+                }
+            }
+        return holdings.flatMap { (instrumentId, holding) ->
+            holding.edoLots.groupBy { it.purchaseDate }.map { (date, lots) ->
+                EdoRedemptionLot(instrumentId, date, lots.sumOf { it.quantity })
+            }
+        }
+    }
+
     private suspend fun buildValuedSnapshot(): PortfolioValuationSnapshot {
         val coordinator = computationCoordinator ?: return computeValuedSnapshot()
         val descriptor = cacheDescriptorService?.valuationDescriptor()
@@ -246,7 +276,7 @@ class PortfolioReadModelService(
     private suspend fun buildLedgerSnapshot(): PortfolioLedgerSnapshot {
         val accounts = accountRepository.list()
         val instruments = instrumentRepository.list()
-        val transactions = transactionRepository.list()
+        val transactions = transactionRepository.listThrough(LocalDate.now(clock))
             .sortedWith(TransactionLedger.order)
         val fxLookups = transactionFxConversionService.loadLookups(transactions)
 
@@ -999,6 +1029,8 @@ data class HoldingSnapshot(
     val transactionCount: Int,
     val edoLots: List<EdoLotSnapshot> = emptyList()
 )
+
+data class EdoRedemptionLot(val instrumentId: UUID, val purchaseDate: LocalDate, val quantity: BigDecimal)
 
 data class EdoLotSnapshot(
     val purchaseDate: LocalDate,

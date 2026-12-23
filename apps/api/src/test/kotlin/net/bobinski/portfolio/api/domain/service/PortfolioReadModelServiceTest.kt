@@ -49,6 +49,71 @@ import java.util.concurrent.atomic.AtomicInteger
 class PortfolioReadModelServiceTest {
 
     @Test
+    fun `EDO draft uses FIFO through its date including scheduled purchases and excluding the edited redemption`() = runBlocking {
+        val fixture = portfolioFixture()
+        val edo = edoInstrument()
+        fixture.accountRepository.save(account())
+        fixture.instrumentRepository.save(edo)
+        val first = LocalDate.parse("2026-03-20")
+        val second = first.plusDays(2)
+        val payment = second.plusDays(1)
+        val journal = fixture.transactionRepository
+        journal.save(buyTransaction(instrumentId = edo.id, quantity = "5", grossAmount = "500", feeAmount = "0", tradeDate = first))
+        journal.save(buyTransaction(instrumentId = edo.id, quantity = "3", grossAmount = "300", feeAmount = "0", tradeDate = second))
+        val redemption = redeemTransaction(
+            instrumentId = edo.id, quantity = "6", grossAmount = "600", taxAmount = "0", tradeDate = payment
+        )
+        journal.save(redemption)
+        suspend fun lots(date: LocalDate, exclude: UUID? = null) =
+            fixture.service.edoRedemptionLots(ACCOUNT_ID, date, exclude).map { it.purchaseDate to it.quantity.toInt() }
+
+        assertTrue(fixture.service.holdings().isEmpty())
+        assertTrue(lots(first.minusDays(1)).isEmpty())
+        assertEquals(listOf(first to 5), lots(first))
+        assertEquals(listOf(first to 5, second to 3), lots(payment, redemption.id))
+        assertEquals(listOf(second to 2), lots(payment))
+        assertTrue(fixture.service.holdings().isEmpty())
+    }
+
+    @Test
+    fun `scheduled transactions stay in the journal but do not change balances holdings or FX until trade date`() = runBlocking {
+        val today = LocalDate.parse("2026-03-13")
+        val tomorrow = today.plusDays(1)
+        val fixture = portfolioFixture(coalesceComputations = true)
+        fixture.accountRepository.save(account())
+        val etf = etfInstrument("VWCE", "VWCE.DE")
+        fixture.instrumentRepository.save(etf)
+        val funding = depositTransaction(grossAmount = "125", tradeDate = tomorrow)
+        val tax = funding.copy(id = UUID.randomUUID(), type = TransactionType.TAX)
+        val purchase = buyTransaction(
+            instrumentId = etf.id, quantity = "1", grossAmount = "100", feeAmount = "2",
+            currency = "EUR", tradeDate = tomorrow
+        )
+        val journal = fixture.transactionRepository
+        journal.save(depositTransaction(tradeDate = today).copy(settlementDate = tomorrow))
+        journal.save(funding)
+        journal.save(tax)
+        journal.save(purchase)
+        fixture.fxRateProvider.beforeLoad = { error("Scheduled trades must not load FX") }
+
+        assertEquals(4, journal.list().size)
+        val overview = fixture.service.overview()
+        assertEquals(BigDecimal("2000.00"), overview.cashBalancePln)
+        assertEquals(BigDecimal("2000.00"), overview.totalCurrentValuePln)
+        assertEquals(BigDecimal("2000.00"), overview.netContributionsPln)
+        assertEquals(0, overview.missingFxTransactions)
+        assertTrue(fixture.service.holdings().isEmpty())
+        assertEquals(0, fixture.valuationProvider.invocationCount)
+        assertEquals(overview.netContributionsPln, fixture.service.accounts().single().netContributionsPln)
+
+        journal.save(funding.copy(tradeDate = today))
+        journal.save(tax.copy(tradeDate = today))
+        val account = fixture.service.accounts().single()
+        assertEquals(BigDecimal("2000.00"), account.cashBalancePln)
+        assertEquals(BigDecimal("2125.00"), account.netContributionsPln)
+    }
+
+    @Test
     fun `parallel overview and holdings share one prioritized snapshot including transaction fx`() = runBlocking {
         val fixture = portfolioFixture(coalesceComputations = true)
         fixture.accountRepository.save(account())
@@ -454,7 +519,7 @@ class PortfolioReadModelServiceTest {
                 quantity = "30",
                 grossAmount = "3000.00",
                 feeAmount = "0.00",
-                tradeDate = LocalDate.parse("2026-03-22")
+                tradeDate = LocalDate.parse("2026-03-12")
             )
         )
         fixture.edoLotValuationProvider.values[LocalDate.parse("2026-03-02")] = InstrumentValuationResult.Success(
@@ -463,7 +528,7 @@ class PortfolioReadModelServiceTest {
                 valuedAt = LocalDate.parse("2026-03-13")
             )
         )
-        fixture.edoLotValuationProvider.values[LocalDate.parse("2026-03-22")] = InstrumentValuationResult.Success(
+        fixture.edoLotValuationProvider.values[LocalDate.parse("2026-03-12")] = InstrumentValuationResult.Success(
             InstrumentValuation(
                 pricePerUnitPln = BigDecimal("100.40"),
                 valuedAt = LocalDate.parse("2026-03-13")
@@ -480,7 +545,7 @@ class PortfolioReadModelServiceTest {
         assertEquals(LocalDate.parse("2026-03-02"), holding.edoLots[0].purchaseDate)
         assertEquals(0, holding.edoLots[0].quantity.compareTo(BigDecimal("70")))
         assertEquals(BigDecimal("7147.00"), holding.edoLots[0].currentValuePln)
-        assertEquals(LocalDate.parse("2026-03-22"), holding.edoLots[1].purchaseDate)
+        assertEquals(LocalDate.parse("2026-03-12"), holding.edoLots[1].purchaseDate)
         assertEquals(0, holding.edoLots[1].quantity.compareTo(BigDecimal("30")))
         assertEquals(BigDecimal("3012.00"), holding.edoLots[1].currentValuePln)
     }
