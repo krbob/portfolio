@@ -115,6 +115,44 @@ describe('TransactionJournal', () => {
     expect(scope.getByRole('button', { name: 'Save changes' })).toBeDisabled()
   })
 
+  it('keeps the selected EDO lot at midnight while holdings still reflect yesterday', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-01-02T23:59:59Z'))
+    const client = new QueryClient()
+    const draft = { accountId: 'primary', tradeDate: '2027-01-03', instrumentId: 'bond', type: 'REDEEM', quantity: '5' }
+    const lots = [{ instrumentId: 'bond', purchaseDate: draft.tradeDate, quantity: '5' }]
+    client.setQueryData(['transactions', 'edo-lots', {
+      accountId: draft.accountId, tradeDate: draft.tradeDate, excludeTransactionId: null,
+    }], lots)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(lots))
+    render(
+      <QueryClientProvider client={client}>
+        <PortfolioDayProvider>
+          <MemoryRouter initialEntries={[{ pathname: '/transactions', state: { transactionDraft: draft } }]}>
+            <I18nProvider>
+              <TransactionJournal
+                accounts={[account('primary', 'Primary')]}
+                instruments={[{ ...instrument('bond', 'EDO'), kind: 'BOND_EDO', assetClass: 'BONDS' }]}
+                transactions={[buy('purchase', 'primary', 'bond', draft.tradeDate, '5')]}
+                holdingsQuery={queryStub()}
+                createTransactionMutation={mutationStub()}
+                updateTransactionMutation={mutationStub()}
+                deleteTransactionMutation={mutationStub()}
+              />
+            </I18nProvider>
+          </MemoryRouter>
+        </PortfolioDayProvider>
+      </QueryClientProvider>,
+    )
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByLabelText('Instrument')).toHaveValue('bond')
+    act(() => vi.advanceTimersByTime(1000))
+    expect(dialog.queryByText('Scheduled')).not.toBeInTheDocument()
+    expect(dialog.getByLabelText('Instrument')).toHaveValue('bond')
+    expect(dialog.getByText('5 units')).toBeInTheDocument()
+    client.clear()
+  })
+
   it('updates sellable instruments when account and trade date change', async () => {
     render(
       <MemoryRouter>
@@ -225,6 +263,7 @@ function optionLabels(select: HTMLSelectElement): Array<string | null> {
 function queryStub() {
   return {
     data: [],
+    dataUpdatedAt: Date.now(),
     isLoading: false,
     error: null,
   } as never

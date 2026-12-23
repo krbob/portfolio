@@ -118,7 +118,10 @@ export function TransactionJournal({
 
   const portfolioDay = usePortfolioDay()
   // Current holdings already include the transaction being edited and omit scheduled purchases.
-  const datedRedemption = form.type === 'REDEEM' && (editingTransactionId != null || form.tradeDate !== portfolioDay)
+  // Keep the draft preview across UTC midnight until today's holdings have arrived.
+  const datedRedemption = form.type === 'REDEEM' && (
+    editingTransactionId != null || form.tradeDate !== portfolioDay || holdingsQuery.dataUpdatedAt < Date.parse(portfolioDay)
+  )
   const lotRequest = { accountId: form.accountId, tradeDate: form.tradeDate, excludeTransactionId: editingTransactionId }
   const datedLots = useQuery({
     queryKey: ['transactions', 'edo-lots', lotRequest],
