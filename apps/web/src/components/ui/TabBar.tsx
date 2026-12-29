@@ -44,13 +44,16 @@ export function TabBar<T extends string>({
     const activeButton = container.querySelector<HTMLButtonElement>('[aria-selected="true"]')
     if (!activeButton) return
 
-    if (typeof activeButton.scrollIntoView === 'function') {
-      activeButton.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    // Keep the selected tab in view without scrolling the page down to the
+    // tab bar when a data refresh re-renders the screen.
+    const left = activeButton.offsetLeft
+    const width = activeButton.offsetWidth
+    if (left < container.scrollLeft) {
+      container.scrollLeft = left
+    } else if (left + width > container.scrollLeft + container.clientWidth) {
+      container.scrollLeft = left + width - container.clientWidth
     }
-    setIndicator({
-      left: activeButton.offsetLeft,
-      width: activeButton.offsetWidth,
-    })
+    setIndicator({ left, width })
     hasInitialized.current = true
   }, [value, tabs])
 

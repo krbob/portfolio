@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocalRefreshIndicator } from '../../hooks/use-background-refreshing'
 import { t } from '../../lib/messages'
 import { StatusDot } from './StatusDot'
 
@@ -9,18 +10,19 @@ interface InlineRefreshIndicatorProps {
 
 export function InlineRefreshIndicator({ active, delayMs = 400 }: InlineRefreshIndicatorProps) {
   const [visible, setVisible] = useState(false)
+  const refreshing = useLocalRefreshIndicator(active)
 
   useEffect(() => {
-    if (!active) {
+    if (!refreshing) {
       setVisible(false)
       return
     }
 
     const timeoutId = window.setTimeout(() => setVisible(true), delayMs)
     return () => window.clearTimeout(timeoutId)
-  }, [active, delayMs])
+  }, [refreshing, delayMs])
 
-  if (!visible) {
+  if (!refreshing || !visible) {
     return null
   }
 

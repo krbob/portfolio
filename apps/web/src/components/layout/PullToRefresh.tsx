@@ -1,16 +1,13 @@
-import { onlineManager, useQueryClient, type QueryFilters } from '@tanstack/react-query'
-import { useEffect, useState, type RefObject } from 'react'
+import { onlineManager, useQueryClient } from '@tanstack/react-query'
+import clsx from 'clsx'
+import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { PullRefreshContext } from '../../hooks/use-background-refreshing'
+import { refetchActiveView } from '../../hooks/use-read-model'
 import { useToast } from '../../hooks/use-toast'
 import { t } from '../../lib/messages'
 
 const THRESHOLD = 80
 const EXCLUDED = 'input, textarea, select, button, a, [contenteditable], [role="dialog"], [role="slider"], canvas, [data-no-pull]'
-
-// Recheck the UI build separately. A gesture should not restart session bootstrapping.
-const viewQueries: QueryFilters = {
-  type: 'active',
-  predicate: ({ queryKey }) => !['auth-session', 'app-meta', 'web-build'].includes(String(queryKey[0])),
-}
 
 function canPull(main: HTMLElement, target: EventTarget | null) {
   if (!(target instanceof Element) || target.closest(EXCLUDED)) return false
@@ -22,7 +19,7 @@ function canPull(main: HTMLElement, target: EventTarget | null) {
   return true
 }
 
-export function PullToRefresh({ mainRef }: { mainRef: RefObject<HTMLElement | null> }) {
+export function PullToRefresh({ mainRef, children }: { mainRef: RefObject<HTMLElement | null>; children: ReactNode }) {
   const client = useQueryClient()
   const { error } = useToast()
   const [distance, setDistance] = useState(0)
@@ -74,8 +71,8 @@ export function PullToRefresh({ mainRef }: { mainRef: RefObject<HTMLElement | nu
       setRefreshing(true)
       try {
         void client.refetchQueries({ type: 'active', queryKey: ['web-build'] }, { cancelRefetch: false })
-        await client.refetchQueries(viewQueries, { cancelRefetch: false })
-        if (client.getQueryCache().findAll(viewQueries).some(query => query.state.status === 'error')) {
+        const refreshed = await refetchActiveView(client)
+        if (!refreshed) {
           error(t('mobile.refreshFailed'))
         }
       } finally {
@@ -98,18 +95,17 @@ export function PullToRefresh({ mainRef }: { mainRef: RefObject<HTMLElement | nu
     }
   }, [client, error, mainRef])
 
-  if (!refreshing && !distance) return null
-  const progress = Math.min(distance / THRESHOLD, 1)
-  const offset = 60 * (1 - Math.exp(-distance / 62)) - 30
-  if (refreshing) {
-    return (
-      <span role="status" className="shrink-0">
-        <span aria-hidden="true" className="block size-5 rounded-full border-2 border-ui-action border-t-transparent motion-safe:animate-spin" />
-        <span className="sr-only">{t('common.refreshing')}</span>
-      </span>
-    )
-  }
+  return (
+    <PullRefreshContext value={refreshing}>
+      {(refreshing || distance > 0) && <PullIndicator distance={distance} refreshing={refreshing} />}
+      {children}
+    </PullRefreshContext>
+  )
+}
 
+function PullIndicator({ distance, refreshing }: { distance: number; refreshing: boolean }) {
+  const progress = refreshing ? 1 : Math.min(distance / THRESHOLD, 1)
+  const offset = 60 * (1 - Math.exp(-progress * THRESHOLD / 62)) - 30
   return (
     <div
       role="status"
@@ -118,13 +114,13 @@ export function PullToRefresh({ mainRef }: { mainRef: RefObject<HTMLElement | nu
     >
       <svg
         aria-hidden="true"
-        className="size-5 text-ui-action"
-        style={{ transform: `rotate(${progress * 270}deg)` }}
+        className={clsx('size-5 text-ui-action', refreshing && 'motion-safe:animate-spin')}
+        style={{ rotate: `${progress * 270}deg` }}
         viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
       >
         <path d="M20 12a8 8 0 1 1-3-6.25L19 8m0-5v5h-5" />
       </svg>
-      {progress === 1 ? t('mobile.release') : t('mobile.pull')}
+      {refreshing ? t('common.refreshing') : progress === 1 ? t('mobile.release') : t('mobile.pull')}
     </div>
   )
 }

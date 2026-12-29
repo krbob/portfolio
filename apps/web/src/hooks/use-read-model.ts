@@ -23,7 +23,28 @@ import { DEFAULT_QUERY_STALE_TIME_MS, LIVE_QUERY_STALE_TIME_MS } from '../lib/qu
 export const PORTFOLIO_OVERVIEW_QUERY_KEY = ['portfolio-overview'] as const
 export const MARKET_DATA_SNAPSHOTS_QUERY_KEY = ['portfolio-market-data-snapshots'] as const
 
-const marketDataReads = new WeakMap<QueryClient, { active: number; generation: number }>()
+const marketDataReads = new WeakMap<QueryClient, { active: number; generation: number; diagnostics?: Promise<void> }>()
+
+// Valuations and analytics already trigger a final diagnostics read. Join it
+// instead of fetching the previous status at the start of the gesture as well.
+export async function refetchActiveView(client: QueryClient) {
+  const previous = marketDataReads.get(client)?.diagnostics
+  const excluded = ['auth-session', 'app-meta', 'web-build']
+  await client.refetchQueries({
+    type: 'active',
+    predicate: ({ queryKey }) => queryKey[0] !== MARKET_DATA_SNAPSHOTS_QUERY_KEY[0] && !excluded.includes(String(queryKey[0])),
+  }, { cancelRefetch: false })
+
+  const diagnostics = marketDataReads.get(client)?.diagnostics
+  if (diagnostics !== previous) {
+    await diagnostics
+  } else {
+    // Screens without market-backed reads still show the status bar.
+    await client.refetchQueries({ type: 'active', queryKey: MARKET_DATA_SNAPSHOTS_QUERY_KEY }, { cancelRefetch: false })
+  }
+  return client.getQueryCache().findAll({ type: 'active' })
+    .every(query => excluded.includes(String(query.queryKey[0])) || query.state.status !== 'error')
+}
 
 export function usePortfolioOverview({ enabled = true }: { enabled?: boolean } = {}) {
   const queryClient = useQueryClient()
@@ -189,7 +210,7 @@ function beginMarketDataRead(queryClient: QueryClient) {
     const generation = batch.generation
     await queryClient.cancelQueries({ queryKey: MARKET_DATA_SNAPSHOTS_QUERY_KEY })
     if (batch.active > 0 || batch.generation !== generation) return
-    void queryClient.invalidateQueries({
+    batch.diagnostics = queryClient.invalidateQueries({
       queryKey: MARKET_DATA_SNAPSHOTS_QUERY_KEY,
       refetchType: 'active',
     })

@@ -362,6 +362,9 @@ An open transaction form keeps its draft. This works independently of scheduled 
 On touch screens below 1024 CSS pixels wide, pulling down 80 pixels from the top of the main
 content and releasing requests active view data again, including fresh entries. The gesture
 leaves the page mounted, shares in-flight reads and skips session and application metadata.
+One floating indicator stays visible until the screen and its market-data status finish
+refreshing. When valuation or analytics reads trigger a final status check, the gesture
+uses that check. Other screens request the status directly.
 Normal API snapshot and market-data freshness rules still apply. Mutations continue to
 invalidate their affected queries immediately.
 

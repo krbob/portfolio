@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { useState } from 'react'
 import { Modal } from '../../components/ui'
 import { IconWarning } from '../../components/ui/icons'
+import { useLocalRefreshIndicator } from '../../hooks/use-background-refreshing'
 import { formatDateTime } from '../../lib/format'
 import { t } from '../../lib/messages'
 import { btnSecondary } from '../../lib/styles'
@@ -22,7 +23,7 @@ export function DashboardDataStatus({ items, valuationDate, valuationDescription
 }) {
   const [open, setOpen] = useState(false)
   const failed = items.some((item) => item.failed)
-  const fetching = items.some((item) => item.isFetching)
+  const fetching = useLocalRefreshIndicator(items.some((item) => item.isFetching))
   const status = failed ? t('dashboard.dataRefreshFailed') : fetching ? t('common.refreshing') : valuationDate
 
   return <>

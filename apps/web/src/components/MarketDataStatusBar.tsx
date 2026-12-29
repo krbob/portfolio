@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
+import { useLocalRefreshIndicator } from '../hooks/use-background-refreshing'
 import { useMarketDataSnapshots, usePortfolioOverview } from '../hooks/use-read-model'
 import { formatDate, formatDateTime, formatNumber } from '../lib/format'
 import { formatMessage, t } from '../lib/messages'
@@ -10,6 +11,7 @@ import {
 
 export function MarketDataStatusBar() {
   const snapshotsQuery = useMarketDataSnapshots()
+  const isRefreshing = useLocalRefreshIndicator(snapshotsQuery.isFetching)
   // Follow the valuation already loaded by the page without starting valuation
   // requests on routes that only need market-data diagnostics.
   const overviewQuery = usePortfolioOverview({ enabled: false })
@@ -22,7 +24,7 @@ export function MarketDataStatusBar() {
   )
   if (!summary) return null
 
-  return <MarketDataStatusBarContent summary={summary} isRefreshing={snapshotsQuery.isFetching} />
+  return <MarketDataStatusBarContent summary={summary} isRefreshing={isRefreshing} />
 }
 
 export function MarketDataStatusBarContent({
