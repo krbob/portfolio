@@ -2,6 +2,7 @@ import { onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tans
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MARKET_DATA_SNAPSHOTS_QUERY_KEY } from '../../hooks/use-read-model'
 import { t } from '../../lib/messages'
 import { ToastProvider } from '../ui'
 import { PullToRefresh } from './PullToRefresh'
@@ -10,6 +11,7 @@ function mount() {
   vi.stubGlobal('innerWidth', 390)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   const fetchView = vi.fn(async () => 'current')
+  const fetchSnapshots = vi.fn(async () => [])
   const fetchOther = vi.fn(async () => 'other')
   client.setQueryDefaults(['inactive'], { queryFn: fetchOther })
   client.setQueryData(['inactive'], 'saved')
@@ -17,21 +19,21 @@ function mount() {
   function View() {
     const ref = useRef<HTMLElement>(null)
     const { data } = useQuery({ queryKey: ['transactions'], queryFn: fetchView, initialData: 'saved' })
+    useQuery({ queryKey: MARKET_DATA_SNAPSHOTS_QUERY_KEY, queryFn: fetchSnapshots, initialData: [] })
     useQuery({ queryKey: ['auth-session'], queryFn: fetchOther, initialData: 'session' })
     useQuery({ queryKey: ['disabled'], queryFn: fetchOther, enabled: false })
     return (
-      <>
+      <PullToRefresh mainRef={ref}>
         <main ref={ref}>
           <p>{data}</p>
           <input defaultValue="draft" />
           <div data-no-pull>chart</div>
         </main>
-        <PullToRefresh mainRef={ref} />
-      </>
+      </PullToRefresh>
     )
   }
   render(<QueryClientProvider client={client}><ToastProvider><View /></ToastProvider></QueryClientProvider>)
-  return { main: screen.getByRole('main'), fetchView, fetchOther }
+  return { main: screen.getByRole('main'), fetchView, fetchSnapshots, fetchOther }
 }
 
 function pull(target: HTMLElement, dy = 110, dx = 0) {
@@ -51,10 +53,12 @@ describe('mobile pull to refresh', () => {
     let finish!: (value: string) => void
     fetchView.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
     pull(main)
-    expect(screen.getByText(t('mobile.release'))).toBeVisible()
+    const indicator = screen.getByRole('status')
+    expect(indicator).toHaveTextContent(t('mobile.release'))
     expect(fetchView).not.toHaveBeenCalled()
     fireEvent.touchEnd(main)
-    expect(screen.getByText(t('common.refreshing'))).toBeVisible()
+    expect(screen.getByRole('status')).toBe(indicator)
+    expect(indicator).toHaveTextContent(t('common.refreshing'))
     expect(screen.getByText('saved')).toBeVisible()
     pull(main)
     fireEvent.touchEnd(main)
@@ -63,6 +67,20 @@ describe('mobile pull to refresh', () => {
     expect(screen.getByRole('textbox')).toHaveValue('draft')
     expect(fetchView).toHaveBeenCalledTimes(1)
     expect(fetchOther).not.toHaveBeenCalled()
+  })
+
+  it('also waits for market status on screens without valuations and reports a failed status read', async () => {
+    const { main, fetchSnapshots } = mount()
+    let fail!: (reason: Error) => void
+    fetchSnapshots.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+    pull(main)
+    fireEvent.touchEnd(main)
+    await waitFor(() => expect(fetchSnapshots).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('status')).toHaveTextContent(t('common.refreshing'))
+    fail(new Error('unavailable'))
+    expect(await screen.findByText(t('mobile.refreshFailed'))).toBeVisible()
+    expect(screen.queryByText(t('common.refreshing'))).toBeNull()
+    expect(screen.getByText('current')).toBeVisible()
   })
 
   it('leaves scrolling, horizontal swipes, inputs, charts and cancelled gestures alone', () => {

@@ -179,36 +179,37 @@ export function Layout({ children }: { children: ReactNode }) {
               <p className="truncate text-sm font-semibold text-ui-text">{currentTitle}</p>
             </div>
 
-            <PullToRefresh mainRef={mainRef} />
             <AppSwitcher compact />
           </div>
         </header>
 
-        <MarketDataStatusBar />
+        <PullToRefresh mainRef={mainRef}>
+          <MarketDataStatusBar />
 
-        <main
-          ref={mainRef}
-          className="flex-1 overflow-y-auto [scrollbar-gutter:stable]"
-          aria-hidden={isMobileNavVisible ? true : undefined}
-          inert={isMobileNavVisible ? true : undefined}
-        >
-          <div
-            style={{
-              paddingLeft: 'var(--safe-left)',
-              paddingRight: 'var(--safe-right)',
-              paddingBottom: 'var(--safe-bottom)',
-            }}
+          <main
+            ref={mainRef}
+            className="flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+            aria-hidden={isMobileNavVisible ? true : undefined}
+            inert={isMobileNavVisible ? true : undefined}
           >
             <div
-              className={clsx(
-                'mx-auto max-w-[100rem] p-4 sm:p-5 lg:p-8',
-                location.pathname !== '/transactions' && 'pb-28 sm:pb-28 lg:pb-24',
-              )}
+              style={{
+                paddingLeft: 'var(--safe-left)',
+                paddingRight: 'var(--safe-right)',
+                paddingBottom: 'var(--safe-bottom)',
+              }}
             >
-              <PortfolioDayProvider>{children}</PortfolioDayProvider>
+              <div
+                className={clsx(
+                  'mx-auto max-w-[100rem] p-4 sm:p-5 lg:p-8',
+                  location.pathname !== '/transactions' && 'pb-28 sm:pb-28 lg:pb-24',
+                )}
+              >
+                <PortfolioDayProvider>{children}</PortfolioDayProvider>
+              </div>
             </div>
-          </div>
-        </main>
+          </main>
+        </PullToRefresh>
         <AppUpdateNotice />
         <QuickAddTransactionButton />
       </div>
