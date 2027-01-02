@@ -30,20 +30,20 @@ class PortfolioReadModelCacheDescriptorService(
     companion object {
         private const val FINGERPRINT_MODULUS = 100_000_000
         private const val HISTORY_VERSION = 16
-        private const val RETURNS_VERSION = 15
+        private const val RETURNS_VERSION = 16
     }
 
     suspend fun valuationDescriptor(): ReadModelCacheDescriptor = descriptor(
         cacheKey = "portfolio.valuation-snapshot",
         modelName = "VALUATION_SNAPSHOT",
-        modelVersion = 2,
+        modelVersion = 3,
         includeTargets = false
     )
 
     suspend fun overviewDescriptor(): ReadModelCacheDescriptor = descriptor(
         cacheKey = "portfolio.overview",
         modelName = "OVERVIEW",
-        modelVersion = 2,
+        modelVersion = 3,
         includeTargets = false,
         fingerprintCanonicalInputs = true
     )
