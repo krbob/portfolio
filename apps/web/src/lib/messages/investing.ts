@@ -41,7 +41,7 @@ export const investingMessages = {
   'ui.optional': { pl: 'Opłaty, podatki, rozliczenie i uwagi', en: 'Fees, taxes, settlement and notes' },
   'ui.csv': { pl: 'Wybierz plik CSV', en: 'Choose CSV file' },
   'ui.benchmarks': { pl: 'Benchmarki', en: 'Benchmarks' },
-  'ui.gap': { pl: 'Różnica względem benchmarku · nominalny TWR w PLN', en: 'Difference vs benchmark · nominal TWR in PLN' },
+  'ui.gap': { pl: 'Różnica względem benchmarku · zawsze nominalny TWR w PLN', en: 'Difference vs benchmark · always nominal TWR in PLN' },
   'ui.rate': { pl: 'Stopa zwrotu', en: 'Return' },
   'ui.amount': { pl: 'Wartość', en: 'Value' },
 } as const
