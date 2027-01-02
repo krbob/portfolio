@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { Account, Instrument } from '../../../api/write-model'
 import { Modal } from '../../../components/ui/Modal'
 import { formatCurrency, formatDate, formatNumber } from '../../../lib/format'
@@ -130,6 +130,9 @@ export function TransactionJournalComposer({
   onSettlementDateChange,
 }: TransactionJournalComposerProps) {
   const portfolioDay = usePortfolioDay()
+  const [optionalOpen, setOptionalOpen] = useState(() =>
+    !!(Number(form.feeAmount) || Number(form.taxAmount) || form.notes || showSettlementDateField),
+  )
   const scheduled = form.tradeDate > portfolioDay
   const redeemQuantityExceedsAvailable = form.type === 'REDEEM' && redeemPreview.unmatchedQuantity > 0
   const canSubmit =
@@ -460,7 +463,7 @@ export function TransactionJournalComposer({
             </div>
           )}
 
-          <details className="col-span-full" open={!!(Number(form.feeAmount) || Number(form.taxAmount) || form.notes || showSettlementDateField)}>
+          <details className="col-span-full" open={optionalOpen} onToggle={event => setOptionalOpen(event.currentTarget.open)}>
             <summary className="py-3 text-sm text-ui-action">{t('ui.optional')}</summary>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label>
