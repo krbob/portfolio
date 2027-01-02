@@ -401,7 +401,7 @@ function BenchmarkCard({
   return (
     <div className={`rounded-lg border p-3 ${statusTone}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <p className="text-xs font-medium text-zinc-400">{translateBenchmarkLabel(benchmark.label)} · PLN</p>
+        <p className="text-xs font-medium text-zinc-400">{translateBenchmarkLabel(benchmark.label)}</p>
         {benchmark.pinned ? (
           <span className="shrink-0 whitespace-nowrap rounded-md bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-blue-300">
             {t('performanceSections.pinned')}
@@ -423,7 +423,7 @@ function BenchmarkCard({
         {returnsDisplayAvailable ? formatPercent(benchmark.excessTimeWeightedReturn, { signed: true, scale: 100, suffix: ' pp' }) : missingDataLabel(language)}
       </p>
       <p className="mt-0.5 text-xs text-zinc-400">
-        {t('performanceSections.benchTwr')} (PLN) {formatReturn(benchmark.nominalPln?.timeWeightedReturn, returnsDisplayAvailable, language)}
+        {t('ui.benchPln')} {formatReturn(benchmark.nominalPln?.timeWeightedReturn, returnsDisplayAvailable, language)}
       </p>
       {benchmark.status !== 'HEALTHY' ? (
         <p className="mt-1 text-xs text-zinc-400">
