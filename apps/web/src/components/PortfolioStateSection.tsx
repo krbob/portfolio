@@ -24,7 +24,8 @@ export function PortfolioStateSection() {
   const previewMutation = usePreviewPortfolioStateImport()
   const importMutation = useImportPortfolioState()
 
-  const revision = useRef(0)
+  const fileRevision = useRef(0)
+  const previewRevision = useRef(0)
   const [importMode, setImportMode] = useState<'MERGE' | 'REPLACE'>('MERGE')
   const [replaceConfirmation, setReplaceConfirmation] = useState('')
   const [selectedFileName, setSelectedFileName] = useState<string>('')
@@ -63,7 +64,7 @@ export function PortfolioStateSection() {
     setImportFeedback(null)
     setImportError(null)
 
-    const token = ++revision.current
+    const token = ++previewRevision.current
     setPreviewResult(null)
     setReplaceConfirmation('')
     if (selectedFileContent.trim() === '') {
@@ -78,7 +79,7 @@ export function PortfolioStateSection() {
         mode: importMode,
         snapshot,
       })
-      if (token !== revision.current) return
+      if (token !== previewRevision.current) return
       setPreviewResult(result)
       setImportFeedback(
         result.isValid
@@ -86,7 +87,7 @@ export function PortfolioStateSection() {
           : t('state.previewValidBlocked'),
       )
     } catch (error) {
-      if (token !== revision.current) return
+      if (token !== previewRevision.current) return
       setPreviewResult(null)
       setImportError(error instanceof Error ? error.message : t('state.previewFailed'))
     }
@@ -94,7 +95,8 @@ export function PortfolioStateSection() {
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    const token = ++revision.current
+    previewRevision.current++
+    const token = ++fileRevision.current
     setSelectedFileName(file?.name ?? '')
     setSelectedFileContent('')
     setPreviewResult(null)
@@ -104,9 +106,9 @@ export function PortfolioStateSection() {
     if (!file) return
     try {
       const content = await file.text()
-      if (token === revision.current) setSelectedFileContent(content)
+      if (token === fileRevision.current) setSelectedFileContent(content)
     } catch {
-      if (token === revision.current) setImportError(t('state.previewFailed'))
+      if (token === fileRevision.current) setImportError(t('state.previewFailed'))
     }
   }
 
@@ -240,7 +242,7 @@ export function PortfolioStateSection() {
                 className={input}
                 value={importMode} disabled={importMutation.isPending} aria-label={t('state.importMode')}
                 onChange={(event) => {
-                  revision.current++
+                  previewRevision.current++
                   setImportMode(event.target.value as 'MERGE' | 'REPLACE')
                   setReplaceConfirmation('')
                   setPreviewResult(null)
