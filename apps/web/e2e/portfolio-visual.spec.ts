@@ -322,3 +322,21 @@ test('an unfinished account survives a cancelled dismissal', async ({ page }) =>
   await page.keyboard.press('Escape')
   await expect(form).toBeHidden()
 })
+
+test('the active strategy tab stays in view after rotation and Split View', async ({ page }) => {
+  await fixture(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/strategy/instruments')
+  const instruments = page.getByRole('tab', { name: /Instrumenty|Instruments/, exact: true })
+  await expect(instruments).toHaveAttribute('aria-selected', 'true')
+  await expect(instruments).toBeInViewport({ ratio: 0.99 })
+  for (const [width, height] of [[844, 390], [390, 844], [834, 1194], [508, 1194]]) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(() => instruments.evaluate(tab => {
+      const strip = tab.closest('[role=tablist]')!.getBoundingClientRect()
+      const box = tab.getBoundingClientRect()
+      return Math.max(strip.left - box.left, box.right - strip.right)
+    }), { message: 'Clipped tab at ' + width, timeout: 2500 }).toBeLessThanOrEqual(1)
+    await expect(instruments).toHaveAttribute('aria-selected', 'true')
+  }
+})

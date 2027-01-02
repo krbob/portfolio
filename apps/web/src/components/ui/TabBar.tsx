@@ -44,17 +44,25 @@ export function TabBar<T extends string>({
     const activeButton = container.querySelector<HTMLButtonElement>('[aria-selected="true"]')
     if (!activeButton) return
 
-    // Keep the selected tab in view without scrolling the page down to the
-    // tab bar when a data refresh re-renders the screen.
-    const left = activeButton.offsetLeft
-    const width = activeButton.offsetWidth
-    if (left < container.scrollLeft) {
-      container.scrollLeft = left
-    } else if (left + width > container.scrollLeft + container.clientWidth) {
-      container.scrollLeft = left + width - container.clientWidth
+    // Scroll only the strip. A rotation or Split View resize can reset scrollLeft
+    // without changing the route, and scrollIntoView would also move the page.
+    const revealSelection = () => {
+      const left = activeButton.offsetLeft
+      const width = activeButton.offsetWidth
+      if (left < container.scrollLeft) {
+        container.scrollLeft = left
+      } else if (left + width > container.scrollLeft + container.clientWidth) {
+        container.scrollLeft = left + width - container.clientWidth
+      }
+      setIndicator(current => current.left === left && current.width === width ? current : { left, width })
+      hasInitialized.current = true
     }
-    setIndicator({ left, width })
-    hasInitialized.current = true
+
+    revealSelection()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(revealSelection)
+    observer.observe(container)
+    return () => observer.disconnect()
   }, [value, tabs])
 
   return (
