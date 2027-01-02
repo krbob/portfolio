@@ -10,7 +10,7 @@ import {
   formatHoldingQuantity,
 } from '../../lib/portfolio-presentation'
 import { badge, btnGhost } from '../../lib/styles'
-import { isMarketValuedStatus } from '../../lib/valuation'
+import { holdingGain, holdingValue, isMarketValuedStatus } from '../../lib/valuation'
 import type { InstrumentRow } from './InstrumentsScreenModel'
 import { labelInstrumentStatus, statusVariant } from './InstrumentsScreenModel'
 
@@ -78,7 +78,7 @@ export function InstrumentDetailsCard({
           label={t('instrumentDetails.currentValue')}
           value={formatCurrencyPln(row.totalCurrentValuePln)}
           detail={describeHoldingGainRate(row.holdingCount, row.valuedHoldingCount, row.gainPct, language)}
-          tone={row.valuedHoldingCount === 0 ? 'default' : row.totalUnrealizedGainPln >= 0 ? 'success' : 'warning'}
+          tone={row.totalUnrealizedGainPln == null || row.valuedHoldingCount === 0 ? 'default' : row.totalUnrealizedGainPln >= 0 ? 'success' : 'warning'}
         />
         <InstrumentDetailMetric
           label={t('instrumentDetails.currentMarketPrice')}
@@ -132,10 +132,10 @@ export function InstrumentDetailsCard({
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="tabular-nums text-zinc-100">{formatCurrencyPln(holding.currentValuePln ?? holding.bookValuePln)}</p>
+                  <p className="tabular-nums text-zinc-100">{formatCurrencyPln(holdingValue(holding))}</p>
                   <p className="text-xs text-zinc-400">
                     {isMarketValuedStatus(holding.valuationStatus)
-                      ? formatHoldingGainPreview(holding.unrealizedGainPln, language)
+                      ? formatHoldingGainPreview(holdingGain(holding), language)
                       : t('instrumentDetails.bookBasis')}
                   </p>
                 </div>
@@ -166,10 +166,10 @@ export function InstrumentDetailsCard({
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="tabular-nums text-zinc-100">{formatCurrencyPln(lot.currentValuePln ?? lot.costBasisPln)}</p>
+                  <p className="tabular-nums text-zinc-100">{formatCurrencyPln(lot.currentValuePln ?? (lot.costBasisComplete === false ? null : lot.costBasisPln))}</p>
                   <p className="text-xs text-zinc-400">
                     {isMarketValuedStatus(lot.valuationStatus)
-                      ? formatHoldingGainPreview(lot.unrealizedGainPln, language)
+                      ? formatHoldingGainPreview(lot.costBasisComplete === false ? null : lot.unrealizedGainPln, language)
                       : t('instrumentDetails.bookBasis')}
                   </p>
                 </div>

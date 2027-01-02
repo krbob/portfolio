@@ -2,6 +2,7 @@ import type { PortfolioHolding } from '../../api/read-model'
 import { Card } from '../../components/ui'
 import { formatCurrencyPln } from '../../lib/format'
 import { t } from '../../lib/messages'
+import { holdingGain } from '../../lib/valuation'
 
 interface Props {
   holdings: PortfolioHolding[]
@@ -15,7 +16,7 @@ interface RankedHolding {
 
 function parseHoldingsWithGain(holdings: PortfolioHolding[]): RankedHolding[] {
   return holdings
-    .filter((h) => h.unrealizedGainPln != null)
+    .filter((h) => holdingGain(h) != null)
     .map((h) => ({
       id: JSON.stringify([h.accountId, h.instrumentId]),
       instrumentName: h.instrumentName + ' · ' + h.accountName,
@@ -45,7 +46,7 @@ export function PerformanceContributors({ holdings }: Props) {
           {t('performance.contributorsTitle')}
         </h2>
         <Card>
-          <p className="text-sm text-zinc-400">{t('performance.noContributors')}</p>
+          <p className="text-sm text-zinc-400">{t(holdings.some(h => h.costBasisComplete === false) ? 'ui.noGainData' : 'performance.noContributors')}</p>
         </Card>
       </div>
     )

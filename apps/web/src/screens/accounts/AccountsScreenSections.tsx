@@ -5,6 +5,7 @@ import { labelAccountType, labelAssetClass } from '../../lib/labels'
 import type { UiLanguage } from '../../lib/i18n'
 import {
   describeHoldingGainValue,
+  formatBalance,
   formatHoldingGainPreview,
   formatHoldingQuantity,
   labelPortfolioValuationState,
@@ -13,7 +14,7 @@ import {
 } from '../../lib/portfolio-presentation'
 import { formatMessage, t } from '../../lib/messages'
 import { badge } from '../../lib/styles'
-import { isMarketValuedStatus } from '../../lib/valuation'
+import { cashComplete, investedValue, hasReliableGain, holdingGain, holdingValue, isMarketValuedStatus } from '../../lib/valuation'
 
 export function AccountDetailsCard({
   account,
@@ -24,9 +25,11 @@ export function AccountDetailsCard({
   holdings: PortfolioHolding[]
   language: UiLanguage
 }) {
-  const cashSharePct = parsePortfolioNumber(account.totalCurrentValuePln) > 0
+  const hasTotal = cashComplete(account) && parsePortfolioNumber(account.totalCurrentValuePln) > 0
+  const gainAvailable = hasReliableGain(account)
+  const cashSharePct = hasTotal
     ? (parsePortfolioNumber(account.cashBalancePln) / parsePortfolioNumber(account.totalCurrentValuePln)) * 100
-    : 0
+    : null
 
   return (
     <Card>
@@ -48,19 +51,19 @@ export function AccountDetailsCard({
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <AccountDetailMetric
           label={t('accountDetails.cash')}
-          value={formatCurrencyPln(account.cashBalancePln)}
+          value={formatBalance(account, 'cash')}
           detail={formatPercent(cashSharePct)}
         />
         <AccountDetailMetric
           label={t('accountDetails.invested')}
-          value={formatCurrencyPln(account.investedCurrentValuePln)}
+          value={formatCurrencyPln(investedValue(account))}
           detail={formatMessage(t('accountDetails.holdingsCount'), { count: account.activeHoldingCount })}
-          tone={account.valuedHoldingCount === 0 ? 'default' : parsePortfolioNumber(account.totalUnrealizedGainPln) >= 0 ? 'success' : 'warning'}
+          tone={!gainAvailable || account.valuedHoldingCount === 0 ? 'default' : parsePortfolioNumber(account.totalUnrealizedGainPln) >= 0 ? 'success' : 'warning'}
         />
         <AccountDetailMetric
           label={t('accountDetails.netContributions')}
-          value={formatCurrencyPln(account.netContributionsPln)}
-          detail={describeHoldingGainValue(account.activeHoldingCount, account.valuedHoldingCount, account.totalUnrealizedGainPln, language)}
+          value={formatBalance(account, 'contributions')}
+          detail={describeHoldingGainValue(account.activeHoldingCount, account.valuedHoldingCount, gainAvailable ? account.totalUnrealizedGainPln : null, language)}
         />
       </div>
 
@@ -74,9 +77,9 @@ export function AccountDetailsCard({
         ) : (
           <div className="mt-3 space-y-2">
             {holdings.slice(0, 5).map((holding) => {
-              const weightPct = parsePortfolioNumber(account.totalCurrentValuePln) > 0
-                ? (parsePortfolioNumber(holding.currentValuePln ?? holding.bookValuePln) / parsePortfolioNumber(account.totalCurrentValuePln)) * 100
-                : 0
+              const weightPct = hasTotal && holdingValue(holding) != null
+                ? (parsePortfolioNumber(holdingValue(holding)) / parsePortfolioNumber(account.totalCurrentValuePln)) * 100
+                : null
               return (
                 <div
                   key={`${holding.accountId}-${holding.instrumentId}`}
@@ -89,10 +92,10 @@ export function AccountDetailsCard({
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="tabular-nums text-zinc-100">{formatCurrencyPln(holding.currentValuePln ?? holding.bookValuePln)}</p>
+                    <p className="tabular-nums text-zinc-100">{formatCurrencyPln(holdingValue(holding))}</p>
                     <p className="text-xs text-zinc-400">
                       {isMarketValuedStatus(holding.valuationStatus)
-                        ? `${formatPercent(weightPct)} · ${formatHoldingGainPreview(holding.unrealizedGainPln, language)}`
+                        ? `${formatPercent(weightPct)} · ${formatHoldingGainPreview(holdingGain(holding), language)}`
                         : `${formatPercent(weightPct)} · ${t('accountDetails.bookBasis')}`}
                     </p>
                   </div>

@@ -9,33 +9,15 @@ import kotlinx.coroutines.sync.withLock
 import net.bobinski.portfolio.api.domain.model.AuditEventCategory
 import net.bobinski.portfolio.api.domain.model.AuditEventOutcome
 import net.bobinski.portfolio.api.domain.service.AuditLogService
-import net.bobinski.portfolio.api.domain.service.BenchmarkComparison
-import net.bobinski.portfolio.api.domain.service.DrawdownEpisode
-import net.bobinski.portfolio.api.domain.service.DrawdownObservation
-import net.bobinski.portfolio.api.domain.service.PortfolioDrawdowns
 import net.bobinski.portfolio.api.domain.service.PortfolioHistoryService
 import net.bobinski.portfolio.api.domain.service.PortfolioReadModelCacheDescriptorService
-import net.bobinski.portfolio.api.domain.service.ReturnBreakdown
-import net.bobinski.portfolio.api.domain.service.PortfolioReturnPeriod
 import net.bobinski.portfolio.api.domain.service.PortfolioReturns
 import net.bobinski.portfolio.api.domain.service.PortfolioReturnsService
 import net.bobinski.portfolio.api.domain.service.ReadModelCacheService
-import net.bobinski.portfolio.api.domain.service.ReturnMetric
-import net.bobinski.portfolio.api.domain.service.RollingReturnObservation
-import net.bobinski.portfolio.api.domain.service.RollingReturnWindow
 import net.bobinski.portfolio.api.notification.PortfolioAlertService
 import net.bobinski.portfolio.api.readmodel.config.ReadModelRefreshConfig
-import net.bobinski.portfolio.api.route.BenchmarkComparisonResponse
-import net.bobinski.portfolio.api.route.DrawdownEpisodeResponse
-import net.bobinski.portfolio.api.route.DrawdownObservationResponse
 import net.bobinski.portfolio.api.route.PortfolioDailyHistoryResponse
-import net.bobinski.portfolio.api.route.PortfolioDrawdownsResponse
-import net.bobinski.portfolio.api.route.PortfolioReturnPeriodResponse
 import net.bobinski.portfolio.api.route.PortfolioReturnsResponse
-import net.bobinski.portfolio.api.route.ReturnBreakdownResponse
-import net.bobinski.portfolio.api.route.ReturnMetricResponse
-import net.bobinski.portfolio.api.route.RollingReturnObservationResponse
-import net.bobinski.portfolio.api.route.RollingReturnWindowResponse
 import net.bobinski.portfolio.api.route.isPreferredForCache
 import net.bobinski.portfolio.api.route.toResponse
 import org.slf4j.LoggerFactory
@@ -215,7 +197,7 @@ class ReadModelRefreshService(
             descriptor = returnsDescriptor,
             serializer = PortfolioReturnsResponse.serializer()
         ) {
-            returns.toRefreshResponse()
+            returns.toResponse()
         }
         return AnalyticsRefresh(returns = returns, snapshotsPersisted = true)
     }
@@ -257,112 +239,3 @@ enum class ReadModelRefreshTrigger {
     SCHEDULED,
     STARTUP
 }
-
-private fun PortfolioReturns.toRefreshResponse(): PortfolioReturnsResponse = PortfolioReturnsResponse(
-    scope = scope.name,
-    asOf = asOf.toString(),
-    periods = periods.map(PortfolioReturnPeriod::toRefreshResponse),
-    rollingReturns = rollingReturns.map(RollingReturnWindow::toRefreshResponse),
-    drawdowns = drawdowns.toRefreshResponse()
-)
-
-private fun PortfolioReturnPeriod.toRefreshResponse(): PortfolioReturnPeriodResponse = PortfolioReturnPeriodResponse(
-    key = key.name,
-    label = label,
-    requestedFrom = requestedFrom.toString(),
-    from = from.toString(),
-    until = until.toString(),
-    clippedToInception = clippedToInception,
-    dayCount = dayCount,
-    nominalPln = nominalPln?.toRefreshResponse(),
-    nominalUsd = nominalUsd?.toRefreshResponse(),
-    realPln = realPln?.toRefreshResponse(),
-    realUsd = realUsd?.toRefreshResponse(),
-    usdInflationFrom = usdInflation?.from?.toString(),
-    usdInflationUntil = usdInflation?.until?.toString(),
-    usdInflationMultiplier = usdInflation?.multiplier?.toPlainString(),
-    usdInflationFromCache = usdInflationFromCache,
-    usdInflationMissingMonth = usdInflationMissingMonth?.toString(),
-    inflationFrom = inflation?.from?.toString(),
-    inflationUntil = inflation?.until?.toString(),
-    inflationMultiplier = inflation?.multiplier?.toPlainString(),
-    breakdown = breakdown?.toRefreshResponse(),
-    benchmarks = benchmarks.map(BenchmarkComparison::toRefreshResponse).toTypedArray()
-)
-
-private fun ReturnBreakdown.toRefreshResponse(): ReturnBreakdownResponse = ReturnBreakdownResponse(
-    openingValuePln = openingValuePln.toPlainString(),
-    closingValuePln = closingValuePln.toPlainString(),
-    netChangePln = netChangePln.toPlainString(),
-    netExternalFlowsPln = netExternalFlowsPln.toPlainString(),
-    interestAndCouponsPln = interestAndCouponsPln.toPlainString(),
-    feesPln = feesPln.toPlainString(),
-    taxesPln = taxesPln.toPlainString(),
-    marketAndFxPln = marketAndFxPln.toPlainString(),
-    netInvestmentResultPln = netInvestmentResultPln.toPlainString(),
-    skippedFxTransactionCount = skippedFxTransactionCount
-)
-
-private fun ReturnMetric.toRefreshResponse(): ReturnMetricResponse = ReturnMetricResponse(
-    moneyWeightedReturn = moneyWeightedReturn.toPlainString(),
-    annualizedMoneyWeightedReturn = annualizedMoneyWeightedReturn?.toPlainString(),
-    timeWeightedReturn = timeWeightedReturn?.toPlainString(),
-    annualizedTimeWeightedReturn = annualizedTimeWeightedReturn?.toPlainString()
-)
-
-private fun RollingReturnWindow.toRefreshResponse(): RollingReturnWindowResponse = RollingReturnWindowResponse(
-    key = key.name,
-    label = label,
-    years = years,
-    observationCount = observationCount,
-    latest = latest?.toRefreshResponse(),
-    best = best?.toRefreshResponse(),
-    worst = worst?.toRefreshResponse(),
-    observations = observations.map(RollingReturnObservation::toRefreshResponse)
-)
-
-private fun RollingReturnObservation.toRefreshResponse(): RollingReturnObservationResponse =
-    RollingReturnObservationResponse(
-        from = from.toString(),
-        until = until.toString(),
-        dayCount = dayCount,
-        totalReturn = totalReturn.toPlainString(),
-        annualizedReturn = annualizedReturn?.toPlainString()
-    )
-
-private fun PortfolioDrawdowns.toRefreshResponse(): PortfolioDrawdownsResponse = PortfolioDrawdownsResponse(
-    current = current?.toRefreshResponse(),
-    max = max?.toRefreshResponse(),
-    observations = observations.map(DrawdownObservation::toRefreshResponse),
-    episodes = episodes.map(DrawdownEpisode::toRefreshResponse)
-)
-
-private fun DrawdownObservation.toRefreshResponse(): DrawdownObservationResponse = DrawdownObservationResponse(
-    date = date.toString(),
-    peakDate = peakDate.toString(),
-    peakIndex = peakIndex.toPlainString(),
-    index = index.toPlainString(),
-    drawdown = drawdown.toPlainString()
-)
-
-private fun DrawdownEpisode.toRefreshResponse(): DrawdownEpisodeResponse = DrawdownEpisodeResponse(
-    peakDate = peakDate.toString(),
-    startDate = startDate.toString(),
-    troughDate = troughDate.toString(),
-    recoveredDate = recoveredDate?.toString(),
-    depth = depth.toPlainString(),
-    durationDays = durationDays,
-    recoveryDays = recoveryDays,
-    status = status.name
-)
-
-private fun BenchmarkComparison.toRefreshResponse(): BenchmarkComparisonResponse = BenchmarkComparisonResponse(
-    key = key,
-    label = label,
-    pinned = pinned,
-    status = status.name,
-    issue = issue,
-    nominalPln = nominalPln?.toRefreshResponse(),
-    excessTimeWeightedReturn = excessTimeWeightedReturn?.toPlainString(),
-    excessAnnualizedTimeWeightedReturn = excessAnnualizedTimeWeightedReturn?.toPlainString()
-)

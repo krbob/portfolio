@@ -4,7 +4,7 @@ import { labelAssetClass, labelInstrumentKind, labelValuationSource } from '../.
 import { t } from '../../lib/messages'
 import { parsePortfolioNumber } from '../../lib/portfolio-presentation'
 import { badgeVariants } from '../../lib/styles'
-import { isMarketValuedStatus } from '../../lib/valuation'
+import { holdingGain, holdingValue, isMarketValuedStatus } from '../../lib/valuation'
 
 export type SortField =
   | 'instrumentName'
@@ -30,9 +30,9 @@ export interface InstrumentRow {
   holdingCount: number
   valuedHoldingCount: number
   quantity: number
-  totalBookValuePln: number
-  totalCurrentValuePln: number
-  totalUnrealizedGainPln: number
+  totalBookValuePln: number | null
+  totalCurrentValuePln: number | null
+  totalUnrealizedGainPln: number | null
   gainPct: number | null
   transactionCount: number
   status: 'VALUED' | 'STALE' | 'DEGRADED' | 'CATALOG_ONLY'
@@ -79,16 +79,14 @@ export function buildInstrumentRows(
     const valuedHoldingCount = instrumentHoldings.filter((holding) => isMarketValuedStatus(holding.valuationStatus)).length
     const staleHoldingCount = instrumentHoldings.filter((holding) => holding.valuationStatus === 'STALE').length
     const quantity = instrumentHoldings.reduce((sum, holding) => sum + parsePortfolioNumber(holding.quantity), 0)
-    const totalBookValuePln = instrumentHoldings.reduce((sum, holding) => sum + parsePortfolioNumber(holding.bookValuePln), 0)
-    const totalCurrentValuePln = instrumentHoldings.reduce(
-      (sum, holding) => sum + parsePortfolioNumber(holding.currentValuePln ?? holding.bookValuePln),
-      0,
-    )
-    const totalUnrealizedGainPln = instrumentHoldings.reduce(
-      (sum, holding) => sum + parsePortfolioNumber(holding.unrealizedGainPln),
-      0,
-    )
-    const gainPct = totalBookValuePln > 0 ? ((totalCurrentValuePln - totalBookValuePln) / totalBookValuePln) * 100 : null
+    const totalBookValuePln = instrumentHoldings.some(h => h.costBasisComplete === false)
+      ? null : instrumentHoldings.reduce((sum, h) => sum + parsePortfolioNumber(h.bookValuePln), 0)
+    const totalCurrentValuePln = instrumentHoldings.some(h => holdingValue(h) == null)
+      ? null : instrumentHoldings.reduce((sum, h) => sum + parsePortfolioNumber(holdingValue(h)), 0)
+    const totalUnrealizedGainPln = instrumentHoldings.some(h => holdingGain(h) == null)
+      ? null : instrumentHoldings.reduce((sum, h) => sum + parsePortfolioNumber(holdingGain(h)), 0)
+    const gainPct = totalBookValuePln != null && totalBookValuePln > 0 && totalUnrealizedGainPln != null
+      ? (totalUnrealizedGainPln / totalBookValuePln) * 100 : null
     const transactionCount = instrumentHoldings.reduce((sum, holding) => sum + holding.transactionCount, 0)
     const status = instrumentHoldings.length === 0
       ? 'CATALOG_ONLY'
@@ -127,8 +125,14 @@ export function compareRows(a: InstrumentRow, b: InstrumentRow, sort: SortState)
     case 'quantity':
       return factor * (a.quantity - b.quantity)
     case 'totalCurrentValuePln':
+      if (a.totalCurrentValuePln == null || b.totalCurrentValuePln == null) {
+        return Number(a.totalCurrentValuePln == null) - Number(b.totalCurrentValuePln == null)
+      }
       return factor * (a.totalCurrentValuePln - b.totalCurrentValuePln)
     case 'totalUnrealizedGainPln':
+      if (a.totalUnrealizedGainPln == null || b.totalUnrealizedGainPln == null) {
+        return Number(a.totalUnrealizedGainPln == null) - Number(b.totalUnrealizedGainPln == null)
+      }
       return factor * (a.totalUnrealizedGainPln - b.totalUnrealizedGainPln)
     case 'status':
       return factor * instrumentStatusLabel(a.status).localeCompare(instrumentStatusLabel(b.status))

@@ -38,6 +38,7 @@ interface TransactionJournalComposerProps {
     purchaseDate: string
     quantity: string
     costBasisPln?: string | null
+    costBasisComplete?: boolean | null
     currentValuePln?: string | null
     unrealizedGainPln?: string | null
     valuationIssue?: string | null
@@ -350,12 +351,13 @@ export function TransactionJournalComposer({
                               <p className="text-sm font-medium text-zinc-100">{formatDate(lot.purchaseDate)}</p>
                               <p className="mt-1 text-sm text-zinc-400">
                                 {`${displayUnits(lot.quantity)} ${t('journal.lotUnits')}`}
-                                {lot.costBasisPln != null && ` · ${t('journal.lotCost')} ${formatCurrency(lot.costBasisPln, 'PLN')}`}
+                                {lot.costBasisPln != null && lot.costBasisComplete !== false && ` · ${t('journal.lotCost')} ${formatCurrency(lot.costBasisPln, 'PLN')}`}
                               </p>
+                              {lot.costBasisComplete === false && <p className="text-sm text-ui-highlight">{t('ui.costIncomplete')}</p>}
                               {lot.costBasisPln != null && (
                                 <p className="mt-1 text-sm text-zinc-400">
                                   {lot.currentValuePln != null
-                                    ? `${t('journal.lotCurrentValue')} ${formatCurrency(lot.currentValuePln, 'PLN')} · ${t('journal.lotPL')} ${formatCurrency(lot.unrealizedGainPln, 'PLN')}`
+                                    ? `${t('journal.lotCurrentValue')} ${formatCurrency(lot.currentValuePln, 'PLN')} · ${t('journal.lotPL')} ${formatCurrency(lot.costBasisComplete === false ? null : lot.unrealizedGainPln, 'PLN')}`
                                     : lot.valuationIssue ?? t('journal.lotValuationUnavailable')}
                                 </p>
                               )}

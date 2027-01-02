@@ -20,7 +20,7 @@ import { usePersistentState } from '../lib/persistence'
 import { buildStockAnalystAnalysisUrl } from '../lib/stock-analyst'
 import { appLinkPreferencesForLocale } from '../lib/app-links'
 import type { TransactionRouteState } from '../lib/transaction-composer'
-import { isMarketValuedStatus } from '../lib/valuation'
+import { holdingGain, holdingValue, isMarketValuedStatus } from '../lib/valuation'
 import {
   btnGhost, btnPrimary, card, cardFlush, td, tdRight, tr,
   filterInput, label as labelClass, badge, badgeVariants,
@@ -138,6 +138,7 @@ export function HoldingsContent() {
 
   const selectedHolding =
     filteredHoldings.find((h) => holdingKey(h) === selectedHoldingKey) ?? null
+  const selectedGain = selectedHolding ? holdingGain(selectedHolding) : null
   const selectedHoldingInstrument = selectedHolding ? instrumentsById.get(selectedHolding.instrumentId) ?? null : null
   const stockAnalystAnalysisUrl = buildStockAnalystAnalysisUrl(
     appMetaQuery.data?.stockAnalystUiUrl,
@@ -145,14 +146,12 @@ export function HoldingsContent() {
     appLinkPreferencesForLocale(localeTag),
   )
 
-  const totalValue = filteredHoldings.reduce(
-    (sum, h) => sum + asNumber(h.currentValuePln ?? h.bookValuePln ?? '0'),
-    0,
-  )
+  const totalValue = filteredHoldings.some(h => holdingValue(h) == null)
+    ? null : filteredHoldings.reduce((sum, h) => sum + asNumber(holdingValue(h)), 0)
   const valuedCount = filteredHoldings.filter((h) => isMarketValuedStatus(normalizedValuationStatus(h.valuationStatus))).length
   const staleCount = filteredHoldings.filter((h) => normalizedValuationStatus(h.valuationStatus) === 'STALE').length
   const degradedCount = filteredHoldings.length - valuedCount
-  const fxIssueCount = filteredHoldings.filter((h) => normalizedValuationStatus(h.valuationStatus) === 'MISSING_FX').length
+  const fxIssueCount = filteredHoldings.filter((h) => h.costBasisComplete === false || normalizedValuationStatus(h.valuationStatus) === 'MISSING_FX').length
   const marketIssueCount = filteredHoldings.filter((h) => {
     const status = normalizedValuationStatus(h.valuationStatus)
     return status === 'UNAVAILABLE' || status === 'MISSING_MARKET_DATA'
@@ -281,7 +280,7 @@ export function HoldingsContent() {
                   const key = holdingKey(holding)
                   const status = normalizedValuationStatus(holding.valuationStatus)
                   const isSelected = key === selectedHoldingKey
-                  const gainPln = holding.unrealizedGainPln
+                  const gainPln = holdingGain(holding)
                   const gainPct = holdingGainPercent(holding)
                   const statusPresentation = holdingStatusPresentation(status)
 
@@ -314,8 +313,8 @@ export function HoldingsContent() {
                       </td>
                       <td className={tdRight}>{formatNumber(holding.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })} {t('holdings.units')}</td>
                       <td className={`${tdRight} font-medium text-zinc-100`}>
-                        {holding.currentValuePln == null && <span className="block text-xs text-ui-highlight">{t('ui.book')}</span>}
-                        {formatCurrencyPln(holding.currentValuePln ?? holding.bookValuePln)}
+                        {holding.currentValuePln == null && holding.costBasisComplete !== false && <span className="block text-xs text-ui-highlight">{t('ui.book')}</span>}
+                        {formatCurrencyPln(holdingValue(holding))}
                       </td>
                       <td className={`${tdRight} font-medium ${gainColor(gainPln)}`}>
                         <div>{gainPln == null ? missingDataLabel(language) : formatSignedCurrencyPln(gainPln)}</div>
@@ -369,14 +368,14 @@ export function HoldingsContent() {
           <div className="grid grid-cols-2 gap-4 ">
             <DetailStat label={t('holdings.quantity')} value={formatNumber(selectedHolding.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })} />
             <DetailStat label={t('holdings.currentValue')} value={formatCurrencyPln(selectedHolding.currentValuePln)} />
-            <DetailStat label={t('holdings.bookValue')} value={formatCurrencyPln(selectedHolding.bookValuePln)} />
+            <DetailStat label={t('holdings.bookValue')} value={formatCurrencyPln(selectedHolding.costBasisComplete === false ? null : selectedHolding.bookValuePln)} />
             <DetailStat
               label={t('holdings.unrealizedPL')}
-              value={selectedHolding.unrealizedGainPln == null
+              value={selectedGain == null
                 ? missingDataLabel(language)
-                : formatSignedCurrencyPln(selectedHolding.unrealizedGainPln)}
+                : formatSignedCurrencyPln(selectedGain)}
               detail={formatHoldingGainPercent(selectedHolding)}
-              className={gainColor(selectedHolding.unrealizedGainPln)}
+              className={gainColor(selectedGain)}
             />
           </div>
           {selectedHolding.currency !== 'PLN' && selectedHolding.currentPriceNative != null && (
@@ -391,7 +390,7 @@ export function HoldingsContent() {
               />
               <DetailStat
                 label={t('holdings.avgCostPlnPerUnit')}
-                value={formatCurrencyPln(selectedHolding.averageCostPerUnitPln)}
+                value={formatCurrencyPln(selectedHolding.costBasisComplete === false ? null : selectedHolding.averageCostPerUnitPln)}
               />
             </div>
           )}
@@ -401,7 +400,9 @@ export function HoldingsContent() {
               ? ` · ${t('holdings.valuedAtDetail')} ${formatDate(selectedHolding.valuedAt)}`
               : ''}
           </div>
-          {selectedHolding.valuationIssue && (
+          {selectedHolding.costBasisComplete === false ? (
+            <p className="mt-2 text-sm text-ui-highlight">{t('ui.costIncomplete')}</p>
+          ) : selectedHolding.valuationIssue && (
             <p className={`mt-2 text-sm ${issueToneClass(normalizedValuationStatus(selectedHolding.valuationStatus))}`}>{selectedHolding.valuationIssue}</p>
           )}
           {selectedHolding.kind === 'BOND_EDO' && (selectedHolding.edoLots?.length ?? 0) > 0 ? (
@@ -634,8 +635,8 @@ function compareHoldings(a: PortfolioHolding, b: PortfolioHolding, sort: Holding
     case 'assetClass': return f * labelAssetClass(a.assetClass).localeCompare(labelAssetClass(b.assetClass))
     case 'valuationStatus': return f * valuationStatusFilterLabel(a.valuationStatus).localeCompare(valuationStatusFilterLabel(b.valuationStatus))
     case 'quantity': return f * (asNumber(a.quantity) - asNumber(b.quantity))
-    case 'unrealizedGainPln': return f * (asNumber(a.unrealizedGainPln) - asNumber(b.unrealizedGainPln))
-    case 'currentValuePln': return f * (asNumber(a.currentValuePln ?? a.bookValuePln) - asNumber(b.currentValuePln ?? b.bookValuePln))
+    case 'unrealizedGainPln': return f * (asNumber(holdingGain(a)) - asNumber(holdingGain(b)))
+    case 'currentValuePln': return f * (asNumber(holdingValue(a)) - asNumber(holdingValue(b)))
     default: return 0
   }
 }
@@ -645,7 +646,7 @@ function asNumber(v: string | null | undefined) {
 }
 
 function holdingGainPercent(holding: PortfolioHolding) {
-  const gain = holding.unrealizedGainPln
+  const gain = holdingGain(holding)
   const costBasis = asNumber(holding.costBasisPln)
 
   if (gain == null || costBasis <= 0) {

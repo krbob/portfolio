@@ -12,7 +12,7 @@ import { resolveBenchmarkOrder } from '../lib/benchmarks'
 import { formatCurrencyPln } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { t } from '../lib/messages'
-import { isMarketValuationState } from '../lib/valuation'
+import { cashComplete, investedValue, hasReliableReturns, periodAvailable } from '../lib/valuation'
 import {
   BenchmarkGaps,
   ChartsTab,
@@ -52,12 +52,18 @@ export function PerformanceScreen() {
 
   const allPoints = useMemo(() => historyQuery.data?.points ?? [], [historyQuery.data?.points])
   const allPeriods = useMemo(() => returnsQuery.data?.periods ?? [], [returnsQuery.data?.periods])
-  const filteredPoints = useMemo(() => filterByPeriod(allPoints, period), [allPoints, period])
+  const selected = findReturnPeriod(allPeriods, periodToReturnKey(period))
+  const filteredPoints = useMemo(() => filterByPeriod(allPoints, period, selected), [allPoints, period, selected])
   const latest = filteredPoints.at(-1) ?? allPoints.at(-1)
   const valueState = scope === 'ALL' && overviewQuery.data
     ? overviewQuery.data.valuationState
     : historyQuery.data?.valuationState
-  const returnsDisplayAvailable = isMarketValuationState(historyQuery.data?.valuationState)
+  const inputsComplete = hasReliableReturns(historyQuery.data, returnsQuery.data)
+  const returnsDisplayAvailable = periodAvailable(inputsComplete, selected)
+  const overview = scope === 'ALL' ? overviewQuery.data : undefined
+  const incompleteCash = overview && !cashComplete(overview)
+  const lastValue = incompleteCash ? investedValue(overview)
+    : overview?.totalCurrentValuePln ?? (historyQuery.data?.missingFxTransactions ? null : latest?.totalCurrentValuePln)
   const benchmarkOrder = useMemo(() => resolveBenchmarkOrder(benchmarkSettingsQuery.data), [benchmarkSettingsQuery.data])
   const pinnedBenchmarkKeys = useMemo(
     () => benchmarkSettingsQuery.data?.pinnedKeys ?? [],
@@ -73,7 +79,6 @@ export function PerformanceScreen() {
 
   const series = seriesForUnit(unit)
 
-  const selected = findReturnPeriod(allPeriods, periodToReturnKey(period))
   const hasHistory = allPoints.length > 0
   const hasReturns = allPeriods.length > 0
 
@@ -204,15 +209,15 @@ export function PerformanceScreen() {
       </div>}
       <section role="tabpanel" className="analysis-panel" id={'performance-workspace-panel-' + tab} aria-labelledby={'performance-workspace-tab-' + tab}>
         {(tab !== 'returns' || hasHistory) && <ChartsTab historyQuery={historyQuery} scope={scope} points={filteredPoints}
-          tab={tab} unit={unit} series={series} benchmarkOrder={benchmarkOrder}
+          tab={tab} returnsDisplayAvailable={returnsDisplayAvailable} unit={unit} series={series} benchmarkOrder={benchmarkOrder}
           pinnedBenchmarkKeys={pinnedBenchmarkKeys} customBenchmarkLabels={customBenchmarkLabels} />}
         {tab === 'benchmarks' && <BenchmarkGaps selectedBenchmarkPeriod={selected} returnsDisplayAvailable={returnsDisplayAvailable} />}
-        {tab === 'returns' && <ReturnsTab returnsQuery={returnsQuery} scope={scope} returnsDisplayAvailable={returnsDisplayAvailable} period={period} />}
+        {tab === 'returns' && <ReturnsTab returnsQuery={returnsQuery} scope={scope} returnsDisplayAvailable={inputsComplete} period={period} />}
       </section>
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
-          label={t(valueState === 'BOOK_ONLY' ? 'ui.book' : valueState === 'PARTIALLY_VALUED' ? 'ui.partial' : 'performance.latestValue')}
-          value={scope === 'ALL' && overviewQuery.data ? formatCurrencyPln(overviewQuery.data.totalCurrentValuePln) : latest ? formatCurrencyPln(latest.totalCurrentValuePln) : missingDataLabel(language)}
+          label={t(incompleteCash ? 'ui.investedOnly' : valueState === 'BOOK_ONLY' ? 'ui.book' : valueState === 'PARTIALLY_VALUED' ? 'ui.partial' : 'performance.latestValue')}
+          value={lastValue != null ? formatCurrencyPln(lastValue) : missingDataLabel(language)}
           subtitle={!overviewQuery.data && !latest ? t('performance.noDataSubtitle') : undefined}
         />
         <StatCard label="PLN MWRR"

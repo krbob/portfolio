@@ -96,7 +96,8 @@ class PortfolioReadModelService(
                     portfolioWeightPct = portfolioWeightPct,
                     activeHoldingCount = accountHoldings.size,
                     valuedHoldingCount = accountHoldings.count { it.valuationStatus.isMarketValued() },
-                    valuationIssueCount = accountHoldings.count { it.valuationIssue != null }
+                    valuationIssueCount = accountHoldings.count { it.valuationIssue != null },
+                    costBasisComplete = accountHoldings.all { it.costBasisComplete }
                 )
             }
     }
@@ -163,7 +164,8 @@ class PortfolioReadModelService(
             totalPreviousCloseValuePln = previous,
             previousCloseComplete = complete,
             dailyChangePln = change,
-            dailyChangePct = changePct
+            dailyChangePct = changePct,
+            costBasisComplete = snapshot.holdings.all { it.costBasisComplete }
         )
     }
 
@@ -197,7 +199,8 @@ class PortfolioReadModelService(
                     valuationStatus = holding.valuationStatus,
                     valuationIssue = holding.valuationIssue,
                     transactionCount = holding.transactionCount,
-                    edoLots = holding.edoLots
+                    edoLots = holding.edoLots,
+                    costBasisComplete = holding.costBasisComplete
                 )
             }
     }
@@ -253,11 +256,12 @@ class PortfolioReadModelService(
             ledgerSnapshot.holdings.map(MutableHolding::instrument).filter { it.kind != InstrumentKind.BOND_EDO }
         )
         val holdings = ledgerSnapshot.holdings.map { holding ->
-            if (holding.instrument.kind == InstrumentKind.BOND_EDO) {
+            val valued = if (holding.instrument.kind == InstrumentKind.BOND_EDO) {
                 valueEdoHolding(holding)
             } else {
                 holding.toValuedHolding(valuations[holding.instrument.id])
             }
+            if (holding.costBasisComplete) valued else valued.copy(costBasisComplete = false, unrealizedGainPln = null)
         }
 
         PortfolioValuationSnapshot(
@@ -323,10 +327,10 @@ class PortfolioReadModelService(
                     .getOrDefault(accountId, BigDecimal.ZERO)
                     .add(deltaPln, MONEY_CONTEXT)
             }
-            cashBalances.adjust(currency, deltaAmount, deltaPln ?: BigDecimal.ZERO)
+            cashBalances.adjust(currency, deltaAmount, deltaPln)
             cashBalancesByAccount
                 .getOrPut(accountId) { linkedMapOf() }
-                .adjust(currency, deltaAmount, deltaPln ?: BigDecimal.ZERO)
+                .adjust(currency, deltaAmount, deltaPln)
         }
 
         fun adjustNetContributions(accountId: UUID, currency: String, deltaAmount: BigDecimal, deltaPln: BigDecimal?) {
@@ -336,10 +340,10 @@ class PortfolioReadModelService(
                     .getOrDefault(accountId, BigDecimal.ZERO)
                     .add(deltaPln, MONEY_CONTEXT)
             }
-            netContributionBalances.adjust(currency, deltaAmount, deltaPln ?: BigDecimal.ZERO)
+            netContributionBalances.adjust(currency, deltaAmount, deltaPln)
             netContributionBalancesByAccount
                 .getOrPut(accountId) { linkedMapOf() }
-                .adjust(currency, deltaAmount, deltaPln ?: BigDecimal.ZERO)
+                .adjust(currency, deltaAmount, deltaPln)
         }
 
         transactions.forEach { transaction ->
@@ -367,12 +371,14 @@ class PortfolioReadModelService(
                         holding.addEdoLot(
                             purchaseDate = transaction.tradeDate,
                             quantity = buyQuantity,
-                            costBasisPln = buyCostBasis ?: BigDecimal.ZERO
+                            costBasisPln = buyCostBasis
                         )
                     } else {
                         holding.quantity = holding.quantity.add(buyQuantity, MONEY_CONTEXT)
                         if (buyCostBasis != null) {
                             holding.costBasisPln = holding.costBasisPln.add(buyCostBasis, MONEY_CONTEXT)
+                        } else {
+                            holding.costBasisComplete = false
                         }
                     }
                     if (converted == null) {
@@ -417,6 +423,8 @@ class PortfolioReadModelService(
                         }
                         holding.quantity = quantityBefore.subtract(sellQuantity, MONEY_CONTEXT).max(BigDecimal.ZERO)
                         holding.costBasisPln = costBasisBefore.subtract(reducedCostBasis, MONEY_CONTEXT).max(BigDecimal.ZERO)
+                        // Average cost remains uncertain through partial sales, but not after closing the position.
+                        if (holding.quantity.signum() == 0) holding.costBasisComplete = true
                     }
                     if (converted == null) {
                         holding.missingFxTransactionCount += 1
@@ -582,7 +590,8 @@ class PortfolioReadModelService(
                 AggregatedEdoLot(
                     purchaseDate = lots.first().purchaseDate,
                     quantity = lots.fold(BigDecimal.ZERO) { total, lot -> total.add(lot.quantity, MONEY_CONTEXT) },
-                    costBasisPln = lots.fold(BigDecimal.ZERO) { total, lot -> total.add(lot.costBasisPln, MONEY_CONTEXT) }
+                    costBasisPln = lots.fold(BigDecimal.ZERO) { total, lot -> total.add(lot.costBasisPln, MONEY_CONTEXT) },
+                    costBasisComplete = lots.all { it.costBasisComplete }
                 )
             }
             .values
@@ -616,6 +625,7 @@ class PortfolioReadModelService(
                         purchaseDate = aggregatedLot.purchaseDate,
                         quantity = aggregatedLot.quantity.quantity(),
                         costBasisPln = aggregatedLot.costBasisPln.money(),
+                        costBasisComplete = aggregatedLot.costBasisComplete,
                         currentPriceNative = null,
                         currentPricePln = null,
                         currentValuePln = null,
@@ -695,10 +705,13 @@ class PortfolioReadModelService(
                     purchaseDate = lot.purchaseDate,
                     quantity = lot.quantity.quantity(),
                     costBasisPln = lot.costBasisPln.money(),
+                    costBasisComplete = lot.costBasisComplete,
                     currentPriceNative = valuation.pricePerUnitNative?.nativePrice(),
                     currentPricePln = valuation.pricePerUnitPln.money(),
                     currentValuePln = lotCurrentValue,
-                    unrealizedGainPln = lotCurrentValue.subtract(lot.costBasisPln, MONEY_CONTEXT).money(),
+                    unrealizedGainPln = if (lot.costBasisComplete) {
+                        lotCurrentValue.subtract(lot.costBasisPln, MONEY_CONTEXT).money()
+                    } else null,
                     valuedAt = valuation.valuedAt,
                     valuationStatus = lotStatus,
                     valuationIssue = holdingValuationFreshnessSupport.issueFor(result, holding.instrument.symbol),
@@ -767,7 +780,7 @@ class PortfolioReadModelService(
     private fun MutableHolding.addEdoLot(
         purchaseDate: LocalDate,
         quantity: BigDecimal,
-        costBasisPln: BigDecimal
+        costBasisPln: BigDecimal?
     ) {
         if (quantity.signum() <= 0) {
             return
@@ -775,7 +788,8 @@ class PortfolioReadModelService(
         edoLots += EdoHoldingLot(
             purchaseDate = purchaseDate,
             quantity = quantity,
-            costBasisPln = costBasisPln
+            costBasisPln = costBasisPln ?: BigDecimal.ZERO,
+            costBasisComplete = costBasisPln != null
         )
         syncFromEdoLots()
     }
@@ -811,6 +825,7 @@ class PortfolioReadModelService(
     }
 
     private fun MutableHolding.syncFromEdoLots() {
+        costBasisComplete = edoLots.all { it.costBasisComplete }
         quantity = edoLots.fold(BigDecimal.ZERO) { total, lot -> total.add(lot.quantity, MONEY_CONTEXT) }
         costBasisPln = edoLots.fold(BigDecimal.ZERO) { total, lot -> total.add(lot.costBasisPln, MONEY_CONTEXT) }
     }
@@ -834,16 +849,21 @@ class PortfolioReadModelService(
     private fun MutableMap<String, CurrencyBreakdownAccumulator>.adjust(
         currency: String,
         deltaAmount: BigDecimal,
-        deltaBookValuePln: BigDecimal
+        deltaBookValuePln: BigDecimal?
     ) {
-        if (deltaAmount.signum() == 0 && deltaBookValuePln.signum() == 0) {
+        if (deltaAmount.signum() == 0 && deltaBookValuePln?.signum() == 0) {
             return
         }
         val normalizedCurrency = currency.uppercase()
         val accumulator = getOrPut(normalizedCurrency) { CurrencyBreakdownAccumulator() }
         accumulator.amount = accumulator.amount.add(deltaAmount, MONEY_CONTEXT)
-        accumulator.bookValuePln = accumulator.bookValuePln.add(deltaBookValuePln, MONEY_CONTEXT)
-        if (accumulator.amount.signum() == 0 && accumulator.bookValuePln.signum() == 0) {
+        if (deltaBookValuePln == null) {
+            accumulator.conversionComplete = false
+        } else {
+            accumulator.bookValuePln = accumulator.bookValuePln.add(deltaBookValuePln, MONEY_CONTEXT)
+        }
+        // Even offsetting foreign amounts can have different PLN rates on their transaction dates.
+        if (accumulator.conversionComplete && accumulator.amount.signum() == 0 && accumulator.bookValuePln.signum() == 0) {
             remove(normalizedCurrency)
         }
     }
@@ -854,7 +874,8 @@ class PortfolioReadModelService(
                 CurrencyAmountSnapshot(
                     currency = currency,
                     amount = accumulator.amount.quantity(),
-                    bookValuePln = accumulator.bookValuePln.money()
+                    bookValuePln = accumulator.bookValuePln.money(),
+                    conversionComplete = accumulator.conversionComplete
                 )
             }
             .sortedWith(
@@ -903,6 +924,7 @@ class PortfolioReadModelService(
         val instrument: Instrument,
         var quantity: BigDecimal = BigDecimal.ZERO,
         var costBasisPln: BigDecimal = BigDecimal.ZERO,
+        var costBasisComplete: Boolean = true,
         val edoLots: MutableList<EdoHoldingLot> = mutableListOf(),
         var missingFxTransactionCount: Int = 0,
         var transactionCount: Int = 0
@@ -911,13 +933,15 @@ class PortfolioReadModelService(
     private data class EdoHoldingLot(
         val purchaseDate: LocalDate,
         var quantity: BigDecimal,
-        var costBasisPln: BigDecimal
+        var costBasisPln: BigDecimal,
+        val costBasisComplete: Boolean
     )
 
     private data class AggregatedEdoLot(
         val purchaseDate: LocalDate,
         val quantity: BigDecimal,
-        val costBasisPln: BigDecimal
+        val costBasisPln: BigDecimal,
+        val costBasisComplete: Boolean
     )
 
     private data class ValuedHolding(
@@ -934,6 +958,7 @@ class PortfolioReadModelService(
         val valuationIssue: String?,
         val transactionCount: Int,
         val edoLots: List<EdoLotSnapshot> = emptyList(),
+        val costBasisComplete: Boolean = true,
         val previousCloseValuePln: BigDecimal? = null
     ) {
         fun effectiveCurrentValuePln(): BigDecimal = currentValuePln ?: costBasisPln
@@ -976,7 +1001,8 @@ class PortfolioReadModelService(
 
     private data class CurrencyBreakdownAccumulator(
         var amount: BigDecimal = BigDecimal.ZERO,
-        var bookValuePln: BigDecimal = BigDecimal.ZERO
+        var bookValuePln: BigDecimal = BigDecimal.ZERO,
+        var conversionComplete: Boolean = true
     )
 
     private companion object {
@@ -987,7 +1013,8 @@ class PortfolioReadModelService(
 data class CurrencyAmountSnapshot(
     val currency: String,
     val amount: BigDecimal,
-    val bookValuePln: BigDecimal
+    val bookValuePln: BigDecimal,
+    val conversionComplete: Boolean = true
 )
 
 data class PortfolioOverview(
@@ -1019,8 +1046,12 @@ data class PortfolioOverview(
     val totalPreviousCloseValuePln: BigDecimal? = null,
     val previousCloseComplete: Boolean? = null,
     val dailyChangePln: BigDecimal? = null,
-    val dailyChangePct: BigDecimal? = null
-)
+    val dailyChangePct: BigDecimal? = null,
+    val costBasisComplete: Boolean = true
+) {
+    val cashBalanceComplete: Boolean get() = cashBalances.all { it.conversionComplete }
+    val netContributionsComplete: Boolean get() = netContributionBalances.all { it.conversionComplete }
+}
 
 data class HoldingSnapshot(
     val accountId: UUID,
@@ -1042,7 +1073,8 @@ data class HoldingSnapshot(
     val valuationStatus: HoldingValuationStatus,
     val valuationIssue: String?,
     val transactionCount: Int,
-    val edoLots: List<EdoLotSnapshot> = emptyList()
+    val edoLots: List<EdoLotSnapshot> = emptyList(),
+    val costBasisComplete: Boolean = true
 )
 
 data class EdoRedemptionLot(val instrumentId: UUID, val purchaseDate: LocalDate, val quantity: BigDecimal)
@@ -1058,7 +1090,8 @@ data class EdoLotSnapshot(
     val valuedAt: LocalDate?,
     val valuationStatus: HoldingValuationStatus,
     val valuationIssue: String?,
-    val currentRatePercent: BigDecimal? = null
+    val currentRatePercent: BigDecimal? = null,
+    val costBasisComplete: Boolean = true
 )
 
 data class PortfolioAccountSummary(
@@ -1080,8 +1113,12 @@ data class PortfolioAccountSummary(
     val portfolioWeightPct: BigDecimal,
     val activeHoldingCount: Int,
     val valuedHoldingCount: Int,
-    val valuationIssueCount: Int
-)
+    val valuationIssueCount: Int,
+    val costBasisComplete: Boolean = true
+) {
+    val cashBalanceComplete: Boolean get() = cashBalances.all { it.conversionComplete }
+    val netContributionsComplete: Boolean get() = netContributionBalances.all { it.conversionComplete }
+}
 
 enum class ValuationState {
     BOOK_ONLY,
