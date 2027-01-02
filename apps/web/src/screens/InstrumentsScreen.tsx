@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { InvestorTable, SelectionDetails } from '../components/ui/InvestorTable'
+import { CatalogActions, CatalogFallback } from '../components/CatalogActions'
+import { useEffect, useMemo, useState } from 'react'
 import { InstrumentsSection } from '../components/InstrumentsSection'
 import { PageHeader } from '../components/layout'
-import { AnimatePresence, Badge, Card, EmptyState, ErrorState, FadeIn, LoadingState, RefreshIndicator, SectionHeader, SortableHeader } from '../components/ui'
+import { Badge, Card, EmptyState, ErrorState, FadeIn, LoadingState, RefreshIndicator, SectionHeader, SortableHeader } from '../components/ui'
 import { useAppMeta } from '../hooks/use-app-meta'
 import { useBackgroundRefreshing } from '../hooks/use-background-refreshing'
 import { usePortfolioHoldings } from '../hooks/use-read-model'
@@ -9,11 +11,10 @@ import { useInstruments } from '../hooks/use-write-model'
 import { formatCurrencyPln } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { labelAssetClass, labelInstrumentKind, labelValuationSource } from '../lib/labels'
-import { formatMessage, t } from '../lib/messages'
+import { t } from '../lib/messages'
 import { usePersistentState } from '../lib/persistence'
 import {
   describeHoldingGainRate,
-  describePortfolioGain,
   formatHoldingQuantity,
   formatPortfolioGainDisplay,
   parsePortfolioNumber,
@@ -21,7 +22,7 @@ import {
 import { buildStockAnalystAnalysisUrl } from '../lib/stock-analyst'
 import { appLinkPreferencesForLocale } from '../lib/app-links'
 import { badge, td, tdRight, tr } from '../lib/styles'
-import { InstrumentDetailsCard, InstrumentSummaryTile } from './instruments/InstrumentsScreenSections'
+import { InstrumentDetailsCard } from './instruments/InstrumentsScreenSections'
 import { buildInstrumentRows, compareRows, defaultSort, isSortState, labelInstrumentStatus, statusVariant } from './instruments/InstrumentsScreenModel'
 import type { SortState } from './instruments/InstrumentsScreenModel'
 
@@ -74,17 +75,11 @@ export function InstrumentsManagement() {
   const catalog = useMemo(() => instrumentsQuery.data ?? [], [instrumentsQuery.data])
   const holdings = useMemo(() => holdingsQuery.data ?? [], [holdingsQuery.data])
   const rows = useMemo(() => buildInstrumentRows(catalog, holdings), [catalog, holdings])
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [sortState, setSortState] = usePersistentState<SortState>(INSTRUMENTS_PREFERENCE_KEYS.sortState, defaultSort, { validate: isSortState })
   const [selectedInstrumentId, setSelectedInstrumentId] = useState<string | null>(null)
   const sortedRows = useMemo(() => [...rows].sort((left, right) => compareRows(left, right, sortState)), [rows, sortState])
 
-  const activeRows = rows.filter((row) => row.holdingCount > 0)
-  const degradedCount = rows.filter((row) => row.status === 'DEGRADED' && row.holdingCount > 0).length
-  const staleCount = rows.filter((row) => row.status === 'STALE').length
-  const totalValuePln = rows.reduce((sum, row) => sum + row.totalCurrentValuePln, 0)
-  const totalGainPln = rows.reduce((sum, row) => sum + row.totalUnrealizedGainPln, 0)
-  const totalHoldingCount = rows.reduce((sum, row) => sum + row.holdingCount, 0)
-  const totalValuedHoldingCount = rows.reduce((sum, row) => sum + row.valuedHoldingCount, 0)
   const selectedRow = sortedRows.find((row) => row.instrument.id === selectedInstrumentId) ?? sortedRows[0] ?? null
   const selectedHoldings = useMemo(
     () => holdings
@@ -92,7 +87,7 @@ export function InstrumentsManagement() {
       .sort((left, right) => parsePortfolioNumber(right.currentValuePln ?? right.bookValuePln) - parsePortfolioNumber(left.currentValuePln ?? left.bookValuePln)),
     [holdings, selectedRow?.instrument.id],
   )
-  const detailRef = useRef<HTMLDivElement>(null)
+
 
   const stockAnalystAnalysisUrl = buildStockAnalystAnalysisUrl(
     appMetaQuery.data?.stockAnalystUiUrl,
@@ -111,13 +106,15 @@ export function InstrumentsManagement() {
     }
   }, [sortedRows, selectedInstrumentId])
 
-  const userSelectedRef = useRef(false)
-  useEffect(() => {
-    if (selectedInstrumentId && detailRef.current?.scrollIntoView && userSelectedRef.current) {
-      detailRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }
-    userSelectedRef.current = false
-  }, [selectedInstrumentId])
+  const actions = <CatalogActions selected={selectedRow?.instrument.id} add={t('instruments.addInstrument')} edit={t('instruments.editInstrument')}
+    render={(id, close) => <InstrumentsSection instrument={catalog.find(item => item.id === id)} onClose={close} />} />
+  if (holdingsQuery.isError && instrumentsQuery.data) {
+    return <CatalogFallback retry={() => void holdingsQuery.refetch()}>
+      {actions}
+      {catalog.map(item => <button key={item.id} className="block p-3" aria-pressed={item.id === selectedRow?.instrument.id}
+        onClick={() => setSelectedInstrumentId(item.id)}>{item.name} · {item.symbol} · {item.id}</button>)}
+    </CatalogFallback>
+  }
 
   if (instrumentsQuery.isLoading || holdingsQuery.isLoading) {
     return (
@@ -145,45 +142,12 @@ export function InstrumentsManagement() {
     <>
       <RefreshIndicator active={isRefreshing} />
       <FadeIn>
-      {rows.length > 0 && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <InstrumentSummaryTile
-            label={t('instrumentsScreen.catalog')}
-            value={String(rows.length)}
-            detail={formatMessage(t('instrumentsScreen.activeInPortfolio'), { count: activeRows.length })}
-          />
-          <InstrumentSummaryTile
-            label={t('instrumentsScreen.totalValue')}
-            value={formatCurrencyPln(totalValuePln)}
-            detail={formatMessage(t('instrumentsScreen.aggregateDetail'), { count: activeRows.length })}
-          />
-          <InstrumentSummaryTile
-            label={t('instrumentsScreen.unrealizedPL')}
-            value={formatPortfolioGainDisplay(totalGainPln, totalValuedHoldingCount, language)}
-            detail={describePortfolioGain(totalHoldingCount, totalValuedHoldingCount, language)}
-            tone={totalValuedHoldingCount === 0 ? 'default' : totalGainPln >= 0 ? 'success' : 'warning'}
-          />
-          <InstrumentSummaryTile
-            label={t('instrumentsScreen.degradedInstruments')}
-            value={String(degradedCount)}
-            detail={degradedCount === 0
-              ? staleCount === 0
-                ? t('instrumentsScreen.freshValuation')
-                : formatMessage(t('instrumentsScreen.staleValuation'), { count: staleCount })
-              : `${t('instrumentsScreen.degradedDetail')}${staleCount > 0 ? ` · ${formatMessage(t('instrumentsScreen.staleSuffix'), { count: staleCount })}` : ''}`}
-            tone={degradedCount === 0 && staleCount === 0 ? 'success' : 'warning'}
-          />
-        </div>
-      )}
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr),26rem]">
-        <div className="grid gap-6">
+      {actions}
+      <div className="catalog-grid">
           <Card flush>
             <div className="border-b border-zinc-800 px-5 py-4">
               <SectionHeader
-                eyebrow={t('instrumentsScreen.readModel')}
                 title={t('instrumentsScreen.instrumentOverview')}
-                description={t('instrumentsScreen.overviewDescription')}
               />
             </div>
 
@@ -195,7 +159,7 @@ export function InstrumentsManagement() {
                 />
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <InvestorTable>
                 <table className="min-w-full">
                   <thead className="bg-zinc-950/30">
                     <tr>
@@ -216,11 +180,11 @@ export function InstrumentsManagement() {
                           className={`${tr} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400 ${isSelected ? 'bg-blue-500/10 ring-1 ring-inset ring-blue-500/30' : ''}`}
                           key={row.instrument.id}
                           aria-selected={isSelected}
-                          onClick={() => { userSelectedRef.current = true; setSelectedInstrumentId(row.instrument.id) }}
+                          onClick={() => { setDetailsOpen(true); setSelectedInstrumentId(row.instrument.id) }}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault()
-                              userSelectedRef.current = true
+                              setDetailsOpen(true)
                               setSelectedInstrumentId(row.instrument.id)
                             }
                           }}
@@ -229,6 +193,7 @@ export function InstrumentsManagement() {
                           <td className={td}>
                             <div>
                               <p className="font-medium text-zinc-100">{row.instrument.name}</p>
+                              {catalog.some(item => item.name === row.instrument.name && item.id !== row.instrument.id) && <small>{row.instrument.id}</small>}
                               <p className="text-xs text-zinc-400">
                                 {row.instrument.symbol ? `${row.instrument.symbol} · ` : ''}
                                 {row.instrument.currency}
@@ -297,13 +262,13 @@ export function InstrumentsManagement() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </InvestorTable>
             )}
           </Card>
 
-          <AnimatePresence token={selectedRow?.instrument.id}>
+          <SelectionDetails open={detailsOpen} onClose={() => setDetailsOpen(false)} token={selectedRow?.instrument.id}>
             {selectedRow && (
-              <div ref={detailRef}>
+              <div>
                 <InstrumentDetailsCard
                   row={selectedRow}
                   holdings={selectedHoldings}
@@ -312,10 +277,7 @@ export function InstrumentsManagement() {
                 />
               </div>
             )}
-          </AnimatePresence>
-        </div>
-
-        <InstrumentsSection />
+          </SelectionDetails>
       </div>
       </FadeIn>
     </>

@@ -179,20 +179,20 @@ describe('App', () => {
     expect(await screen.findByText(/account overview/i)).toBeInTheDocument()
     expect((await screen.findAllByText(/primary/i)).length).toBeGreaterThan(0)
     expect((await screen.findAllByText(/reserve/i)).length).toBeGreaterThan(0)
-    expect(await screen.findByText(/cash on accounts/i)).toBeInTheDocument()
     expect(await screen.findByText(/81.45% of portfolio/i)).toBeInTheDocument()
     expect((await screen.findAllByText(/\+.*195/i)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/top positions/i)).toBeInTheDocument()
     expect((await screen.findAllByText(/top positions/i)).length).toBeGreaterThan(0)
-    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: /^institution$/i })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: /^type$/i })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: /^base currency$/i })).toHaveAttribute('maxlength', '3')
     const reserveRow = (await screen.findByText(/^reserve$/i)).closest('tr')
     expect(reserveRow).toHaveAttribute('tabindex', '0')
     fireEvent.keyDown(reserveRow!, { key: 'Enter' })
 
     expect(await screen.findByText(/has no active positions yet/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^\+ add account$/i }))
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^institution$/i })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /^type$/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^base currency$/i })).toHaveAttribute('maxlength', '3')
   })
 
   it('renders instrument summaries on the dedicated instruments screen', async () => {
@@ -399,8 +399,6 @@ describe('App', () => {
     expect((await screen.findAllByText(/edo0336/i)).length).toBeGreaterThan(0)
     expect((await screen.findAllByText(/sgov/i)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/catalog only/i)).toBeInTheDocument()
-    expect(await screen.findByText(/2 active in portfolio/i)).toBeInTheDocument()
-    expect((await screen.findAllByText(/\+.*273.40/i)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/edo lots/i)).toBeInTheDocument()
 
     const vwraRow = (await screen.findAllByText(/^vwra$/i))[0]!.closest('tr')
@@ -527,7 +525,6 @@ describe('App', () => {
     )
 
     expect(await screen.findByRole('heading', { name: /portfolio strategy|strategia portfela/i })).toBeInTheDocument()
-    expect(await screen.findByText(/no market valuation for active holdings/i)).toBeInTheDocument()
     expect((await screen.findAllByText(/^n\/a$/i)).length).toBeGreaterThan(0)
     expect((await screen.findAllByText(/book basis/i)).length).toBeGreaterThan(0)
   })

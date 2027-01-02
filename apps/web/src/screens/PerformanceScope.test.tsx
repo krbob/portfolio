@@ -15,7 +15,7 @@ const historyPoint = {
   portfolioPerformanceIndexUsd: '120', benchmarkIndices: {}, benchmarkIndicesUsd: {}, activeHoldingCount: 1, valuedHoldingCount: 1,
 }
 const period = {
-  key: 'MAX', label: 'MAX', requestedFrom: '2025-03-01', from: '2025-03-01', until: '2026-03-01',
+  key: 'ONE_YEAR', label: '1Y', requestedFrom: '2025-03-01', from: '2025-03-01', until: '2026-03-01',
   clippedToInception: false, dayCount: 365, benchmarks: [],
   nominalPln: { moneyWeightedReturn: '0.2', timeWeightedReturn: '0.18' },
   nominalUsd: { moneyWeightedReturn: '0.15', timeWeightedReturn: '0.14' },
@@ -62,6 +62,7 @@ it('uses one scope for charts and returns, keeps controls on empty scopes and re
   render(<MemoryRouter><QueryClientProvider client={client}><I18nProvider><PerformanceScreen /></I18nProvider></QueryClientProvider></MemoryRouter>)
 
   const scopeControl = await screen.findByRole('group', { name: 'Zakres wyników' })
+  fireEvent.click(screen.getByRole('tab', { name: 'Zwroty' }))
   fireEvent.click(within(screen.getByRole('group', { name: 'Waluta wyniku i benchmarków' })).getByRole('button', { name: 'USD' }))
   fireEvent.click(within(scopeControl).getByRole('button', { name: 'Akcje' }))
   await screen.findByRole('heading', { name: 'Akcje · USD' })
@@ -70,17 +71,17 @@ it('uses one scope for charts and returns, keeps controls on empty scopes and re
   expect(requests.some((url) => url.includes('/history/daily?') && url.includes('scope=EQUITIES'))).toBe(true)
   expect(requests.some((url) => url.includes('/returns?') && url.includes('scope=EQUITIES'))).toBe(true)
   fireEvent.click(screen.getByRole('tab', { name: 'Zwroty' }))
-  const table = await screen.findByRole('table')
+  const table = await screen.findByRole('table', { name: '' })
   expect(within(table).getByText('+20,00%')).toBeInTheDocument()
   expect(within(table).getByText('+18,00%')).toBeInTheDocument()
   expect(within(scopeControl).getByRole('button', { name: 'Akcje' })).toHaveAttribute('aria-pressed', 'true')
 
   fireEvent.click(within(scopeControl).getByRole('button', { name: 'Obligacje' }))
   await screen.findByText('Brak transakcji dla tej części portfela. Wybierz inny zakres, aby zobaczyć wyniki.')
-  expect(screen.queryByText('+20,00%')).not.toBeInTheDocument()
+  expect(screen.queryAllByText('+20,00%')[0] ?? null).not.toBeInTheDocument()
   fireEvent.click(within(scopeControl).getByRole('button', { name: 'Cały portfel' }))
-  await waitFor(() => expect(within(screen.getByRole('table')).getByText('+5,00%')).toBeInTheDocument())
-  expect(screen.queryByText('+20,00%')).not.toBeInTheDocument()
+  await waitFor(() => expect(within(screen.getByRole('table', { name: '' })).getByText('+5,00%')).toBeInTheDocument())
+  expect(screen.queryAllByText('+20,00%')[0] ?? null).not.toBeInTheDocument()
   client.clear()
 })
 
@@ -138,7 +139,7 @@ it.each(['history/daily', 'returns'])('withholds previous-scope data when %s fin
 
   const secondEndpoint = firstEndpoint === 'returns' ? 'history/daily' : 'returns'
   await act(async () => pending.get(secondEndpoint)!())
-  await waitFor(() => expect(within(screen.getByRole('table')).getByText('+20,00%')).toBeInTheDocument())
+  await waitFor(() => expect(within(screen.getByRole('table', { name: '' })).getByText('+20,00%')).toBeInTheDocument())
   expect(latestValue()).toContain('120')
   client.clear()
 })

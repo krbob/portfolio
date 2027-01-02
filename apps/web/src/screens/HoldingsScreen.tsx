@@ -1,8 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { InvestorTable, SelectionDetails } from '../components/ui/InvestorTable'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { PerformanceContributors } from './performance/PerformanceContributors'
 import { useNavigate } from 'react-router-dom'
 import type { PortfolioHolding } from '../api/read-model'
 import { PageHeader } from '../components/layout'
-import { AnimatePresence, FadeIn, FilterBar, EmptyState, ErrorState, LoadingState, RefreshIndicator, StatePanel, SortableHeader } from '../components/ui'
+import { FadeIn, FilterBar, EmptyState, ErrorState, LoadingState, RefreshIndicator, StatePanel, SortableHeader } from '../components/ui'
 import type { SortState, SortDirection } from '../components/ui'
 import { useAppMeta } from '../hooks/use-app-meta'
 import { useBackgroundRefreshing } from '../hooks/use-background-refreshing'
@@ -70,8 +72,6 @@ export function HoldingsContent() {
   const [statusFilter, setStatusFilter] = usePersistentState(HOLDINGS_PREFERENCE_KEYS.statusFilter, 'ALL', { validate: isStringValue })
   const [searchQuery, setSearchQuery] = usePersistentState(HOLDINGS_PREFERENCE_KEYS.searchQuery, '', { validate: isStringValue })
   const [selectedHoldingKey, setSelectedHoldingKey] = useState<string | null>(null)
-  const holdingDetailRef = useRef<HTMLDivElement>(null)
-  const hasScrolledRef = useRef(false)
   const [sortState, setSortState] = usePersistentState<HoldingsSortState>(HOLDINGS_PREFERENCE_KEYS.sortState, defaultSort, { validate: isSortState })
   const deferredSearch = useDeferredValue(searchQuery.trim().toLowerCase())
 
@@ -114,13 +114,6 @@ export function HoldingsContent() {
       setStatusFilter('ALL')
     }
   }, [filterOptions.statuses, holdingsQuery.isLoading, setStatusFilter, statusFilter])
-
-  useEffect(() => {
-    if (selectedHoldingKey && holdingDetailRef.current?.scrollIntoView && hasScrolledRef.current) {
-      holdingDetailRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }
-    hasScrolledRef.current = true
-  }, [selectedHoldingKey])
 
   const activeFilterCount =
     (accountFilter !== 'ALL' ? 1 : 0) +
@@ -191,7 +184,7 @@ export function HoldingsContent() {
     )
   }
 
-  if (holdings.length === 0) {
+  if (holdings.length === 0 && !activeFilterCount) {
     return (
       <EmptyState
         title={t('holdings.emptyTitle')}
@@ -205,43 +198,13 @@ export function HoldingsContent() {
     <>
       <RefreshIndicator active={isRefreshing} />
       <FadeIn>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <HoldingSummaryTile
-          label={t('holdings.visibleHoldings')}
-          value={String(filteredHoldings.length)}
-          detail={formatCurrencyPln(totalValue)}
-        />
-        <HoldingSummaryTile
-          label={t('holdings.marketValued')}
-          value={String(valuedCount)}
-          detail={filteredHoldings.length > 0 ? `${formatPercentOf(valuedCount, filteredHoldings.length)} ${t('holdings.ofView')}` : undefined}
-          tone={valuedCount === filteredHoldings.length ? 'success' : 'default'}
-        />
-        <HoldingSummaryTile
-          label={t('holdings.bookBasisPartial')}
-          value={String(degradedCount)}
-          detail={degradedCount > 0
-            ? t('holdings.fullMarketUnavailable')
-            : t('holdings.fullMarketValuation')}
-          tone={degradedCount > 0 ? 'warning' : 'default'}
-        />
-        <HoldingSummaryTile
-          label={t('holdings.dataIssues')}
-          value={String(marketIssueCount + fxIssueCount + staleCount)}
-          detail={formatMessage(t('holdings.dataIssuesDetail'), { market: marketIssueCount, fx: fxIssueCount, stale: staleCount })}
-          tone={marketIssueCount + fxIssueCount + staleCount > 0 ? 'warning' : 'default'}
-        />
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 text-sm text-ui-text-secondary">
+        <span>{t('holdings.visibleHoldings')} · {filteredHoldings.length} / {holdings.length}</span>
+        {filteredHoldings.length > 0 && <strong className="text-zinc-100">
+          {degradedCount > 0 && (valuedCount > 0 ? t('ui.partial') : t('ui.book'))} {formatCurrencyPln(totalValue)}
+        </strong>}
       </div>
-
-      {/* Filters */}
-      {(holdings.length > 0 || activeFilterCount > 0) && (
-        <FilterBar
-          activeCount={activeFilterCount}
-          onClear={clearFilters}
-          summary={activeFilterCount > 0
-            ? formatMessage(t('holdings.filterSummary'), { visible: filteredHoldings.length, total: holdings.length })
-            : undefined}
-        >
+      <FilterBar activeCount={activeFilterCount} onClear={clearFilters}>
           <FilterSelect
             label={t('holdings.filterAccount')}
             value={accountFilter}
@@ -269,15 +232,14 @@ export function HoldingsContent() {
           <div>
             <span className={labelClass}>{t('holdings.filterSearch')}</span>
             <input
-              type="search"
+              type="search" aria-label={t('holdings.filterSearch')}
               className={filterInput}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('holdings.filterSearchPlaceholder')}
             />
           </div>
-        </FilterBar>
-      )}
+      </FilterBar>
 
       {filteredHoldings.length > 0 && (degradedCount > 0 || staleCount > 0) ? (
         <HoldingsValuationBanner
@@ -289,7 +251,7 @@ export function HoldingsContent() {
         />
       ) : null}
 
-      {/* Table */}
+      <div className={selectedHolding ? 'catalog-grid' : 'holdings-list'}>
       {filteredHoldings.length === 0 ? (
         <StatePanel
           eyebrow={t('holdings.filteredEyebrow')}
@@ -300,7 +262,7 @@ export function HoldingsContent() {
         />
       ) : (
         <div className={cardFlush}>
-          <div className="overflow-x-auto">
+          <InvestorTable>
             <table className="w-full">
               <thead className="sticky top-0 bg-zinc-900">
                 <tr className="border-b border-zinc-800">
@@ -339,7 +301,7 @@ export function HoldingsContent() {
                       tabIndex={0}
                     >
                       <td className={td}>
-                        <span className="block max-w-[16rem] truncate font-medium text-zinc-100" title={holding.instrumentName}>{holding.instrumentName}</span>
+                        <span className="block font-medium text-zinc-100" title={holding.instrumentName}>{holding.instrumentName}</span>
                         <div className="text-xs text-zinc-400">
                           {labelInstrumentKind(holding.kind)} · {holding.currency}
                         </div>
@@ -349,7 +311,7 @@ export function HoldingsContent() {
                         <span className={`inline-block h-1.5 w-1.5 rounded-full mr-1.5 ${assetClassDot(holding.assetClass)}`} />
                         <span className="text-zinc-400">{labelAssetClass(holding.assetClass)}</span>
                       </td>
-                      <td className={tdRight}>{formatNumber(holding.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })}</td>
+                      <td className={tdRight}>{formatNumber(holding.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })} {t('holdings.units')}</td>
                       <td className={`${tdRight} font-medium text-zinc-100`}>
                         {holding.currentValuePln == null && <span className="block text-xs text-ui-highlight">{t('ui.book')}</span>}
                         {formatCurrencyPln(holding.currentValuePln ?? holding.bookValuePln)}
@@ -371,25 +333,15 @@ export function HoldingsContent() {
                   )
                 })}
               </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-zinc-700 bg-zinc-900">
-                  <td className={`${td} font-medium text-zinc-300`} colSpan={4}>
-                    {t('holdings.total')} ({filteredHoldings.length})
-                  </td>
-                  <td className={`${tdRight} font-bold text-zinc-100`}>{formatCurrencyPln(totalValue)}</td>
-                  <td className={tdRight} />
-                  <td className={td} />
-                </tr>
-              </tfoot>
             </table>
-          </div>
+          </InvestorTable>
         </div>
       )}
 
       {/* Selected holding detail */}
-      <AnimatePresence token={selectedHoldingKey}>
+      <SelectionDetails token={selectedHolding && selectedHoldingKey} open={!!selectedHolding} onClose={() => setSelectedHoldingKey(null)}>
       {selectedHolding && (
-        <div ref={holdingDetailRef} className={`${card} mt-4`}>
+        <div className={`${card} mt-4`}>
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold text-zinc-100">{selectedHolding.instrumentName}</h3>
@@ -413,7 +365,7 @@ export function HoldingsContent() {
               </span>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 ">
             <DetailStat label={t('holdings.quantity')} value={formatNumber(selectedHolding.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })} />
             <DetailStat label={t('holdings.currentValue')} value={formatCurrencyPln(selectedHolding.currentValuePln)} />
             <DetailStat label={t('holdings.bookValue')} value={formatCurrencyPln(selectedHolding.bookValuePln)} />
@@ -427,7 +379,7 @@ export function HoldingsContent() {
             />
           </div>
           {selectedHolding.currency !== 'PLN' && selectedHolding.currentPriceNative != null && (
-            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-4 ">
               <DetailStat
                 label={formatMessage(t('holdings.priceInCurrency'), { currency: selectedHolding.currency })}
                 value={formatCurrency(selectedHolding.currentPriceNative, selectedHolding.currency)}
@@ -474,7 +426,7 @@ export function HoldingsContent() {
                 </div>
               ))}
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-4">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex flex-col gap-3">
                   <div>
                     <p className="text-sm font-medium text-zinc-200">
                       {t('holdings.redeemEdo')}
@@ -508,7 +460,9 @@ export function HoldingsContent() {
           ) : null}
         </div>
       )}
-      </AnimatePresence>
+      </SelectionDetails>
+      </div>
+      {filteredHoldings.length > 0 && <PerformanceContributors holdings={filteredHoldings} />}
       </FadeIn>
     </>
   )
@@ -547,32 +501,6 @@ function DetailStat({
       <p className="text-xs font-medium text-zinc-400">{label}</p>
       <p className={`mt-0.5 text-sm font-medium tabular-nums ${className ?? 'text-zinc-100'}`}>{value}</p>
       {detail ? <p className="mt-0.5 text-xs text-zinc-400">{detail}</p> : null}
-    </div>
-  )
-}
-
-function HoldingSummaryTile({
-  label,
-  value,
-  detail,
-  tone = 'default',
-}: {
-  label: string
-  value: string
-  detail?: string
-  tone?: 'default' | 'success' | 'warning'
-}) {
-  const toneClass = tone === 'success'
-    ? 'text-emerald-400'
-    : tone === 'warning'
-      ? 'text-amber-400'
-      : 'text-zinc-100'
-
-  return (
-    <div className={card}>
-      <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-400">{label}</p>
-      <p className={`mt-2 text-3xl font-semibold tabular-nums ${toneClass}`}>{value}</p>
-      {detail ? <p className="mt-1 text-sm text-zinc-400">{detail}</p> : null}
     </div>
   )
 }
@@ -652,7 +580,7 @@ function FilterSelect({
   return (
     <div>
       <span className={labelClass}>{label}</span>
-      <select className={filterInput} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={label} className={filterInput} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="ALL">{allLabel}</option>
         {options.map((opt) => {
           const v = typeof opt === 'string' ? opt : opt.value
@@ -762,13 +690,6 @@ function gainColor(v: string | null | undefined) {
   if (n > 0) return 'text-emerald-400'
   if (n < 0) return 'text-red-400'
   return 'text-zinc-400'
-}
-
-function formatPercentOf(part: number, total: number) {
-  if (total <= 0) {
-    return '0%'
-  }
-  return `${Math.round((part / total) * 100)}%`
 }
 
 function normalizedValuationStatus(value: string | null | undefined) {

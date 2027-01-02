@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { formatMessage, t } from '../../lib/messages'
+import { useState, type ReactNode } from 'react'
+import { t } from '../../lib/messages'
 import { th, td } from '../../lib/styles'
 
 export interface ChartDataRow {
@@ -15,7 +15,11 @@ export interface ChartDataTableProps {
 }
 
 export function ChartDataTable({ caption, columns, rows, maxRows = 48 }: ChartDataTableProps) {
-  const sampledRows = sampleEvenly(rows, maxRows)
+  const [page, setPage] = useState(0)
+  const size = Math.max(1, maxRows)
+  const pages = Math.ceil(rows.length / size)
+  const index = Math.min(page, Math.max(0, pages - 1))
+  const visible = rows.slice(index * size, (index + 1) * size)
 
   return (
     <details className="mt-3 rounded-lg border border-zinc-800 bg-zinc-950/30 text-sm">
@@ -23,12 +27,12 @@ export function ChartDataTable({ caption, columns, rows, maxRows = 48 }: ChartDa
         {t('chart.showData')}
       </summary>
       <div className="border-t border-zinc-800 p-3">
-        {sampledRows.length < rows.length ? (
-          <p className="mb-2 text-xs text-zinc-400">
-            {formatMessage(t('chart.sampledRows'), { shown: sampledRows.length, total: rows.length })}
-          </p>
-        ) : null}
-        <div className="max-h-80 overflow-auto">
+        {pages > 1 && <div className="mb-2 flex items-center justify-between gap-2">
+          <button type="button" className="text-ui-action" disabled={!index} onClick={() => setPage(index - 1)}>{t('ui.previous')}</button>
+          <span role="status">{index + 1} / {pages}</span>
+          <button type="button" className="text-ui-action" disabled={index >= pages - 1} onClick={() => setPage(index + 1)}>{t('ui.next')}</button>
+        </div>}
+        <div key={index} className="max-h-80 overflow-auto">
           <table className="min-w-full">
             <caption className="sr-only">{caption}</caption>
             <thead className="sticky top-0 bg-zinc-950">
@@ -39,7 +43,7 @@ export function ChartDataTable({ caption, columns, rows, maxRows = 48 }: ChartDa
               </tr>
             </thead>
             <tbody>
-              {sampledRows.map((row) => (
+              {visible.map((row) => (
                 <tr key={row.key} className="border-b border-zinc-800/50 last:border-0">
                   {row.cells.map((cell, index) => (
                     <td key={`${row.key}:${columns[index] ?? index}`} className={`${td} whitespace-nowrap text-zinc-300`}>
@@ -54,13 +58,4 @@ export function ChartDataTable({ caption, columns, rows, maxRows = 48 }: ChartDa
       </div>
     </details>
   )
-}
-
-export function sampleEvenly<T>(rows: T[], maxRows: number): T[] {
-  if (maxRows < 2 || rows.length <= maxRows) return rows
-
-  return Array.from({ length: maxRows }, (_, index) => {
-    const sourceIndex = Math.round((index * (rows.length - 1)) / (maxRows - 1))
-    return rows[sourceIndex]
-  })
 }

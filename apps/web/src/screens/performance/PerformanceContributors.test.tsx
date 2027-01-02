@@ -20,7 +20,7 @@ function makeHolding(overrides: Partial<PortfolioHolding> & { instrumentName: st
   return {
     accountId: 'acc-1',
     accountName: 'Primary',
-    instrumentId: 'ins-1',
+    instrumentId: overrides.instrumentName,
     kind: 'ETF',
     assetClass: 'EQUITIES',
     currency: 'USD',
@@ -96,8 +96,8 @@ describe('PerformanceContributors', () => {
 
     renderComponent(holdings)
 
-    expect(screen.getAllByText('WithGain').length).toBeGreaterThan(0)
-    expect(screen.queryByText('NoGain')).not.toBeInTheDocument()
+    expect(screen.getAllByText(/WithGain/)).toHaveLength(1)
+    expect(screen.queryByText(/NoGain/)).not.toBeInTheDocument()
     expect(screen.queryByText('AlsoNoGain')).not.toBeInTheDocument()
   })
 

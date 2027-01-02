@@ -249,7 +249,7 @@ export const portfolioMessages = {
   'dashboardSections.dataQuality': { pl: 'Jakość danych', en: 'Data quality' },
   'dashboardSections.openDataQuality': { pl: 'Otwórz szczegóły jakości danych', en: 'Open data quality details' },
   'dashboardSections.unrealizedPL': { pl: 'Niezrealizowany zysk/strata', en: 'Unrealized P/L' },
-  'dashboardSections.ytdTwrr': { pl: 'YTD TWRR', en: 'YTD TWRR' },
+  'dashboardSections.ytdTwrr': { pl: 'YTD TWR', en: 'YTD TWR' },
   'dashboardSections.ytdTwrrSubtitle': { pl: 'Wynik bez wpływu wpłat', en: 'Return excluding cash flows' },
   'dashboardSections.noReturnData': { pl: 'Brak wyliczonego zwrotu', en: 'No calculated return yet' },
   'dashboardSections.netContributions': { pl: 'Wpłaty netto', en: 'Net Contributions' },

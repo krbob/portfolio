@@ -104,7 +104,7 @@ function renderSection(instruments: InstrumentStub[] = []) {
 
   return render(
     <I18nProvider>
-      <InstrumentsSection />
+      <InstrumentsSection instrument={instruments[0]} onClose={vi.fn()} />
     </I18nProvider>,
   )
 }
@@ -156,7 +156,6 @@ describe('InstrumentsSection', () => {
   it('preserves saved terms until catalog replacement is explicitly selected', async () => {
     const user = userEvent.setup()
     renderSection([instrumentStub({ name: 'EDO1135', kind: 'BOND_EDO', assetClass: 'BONDS', symbol: null, currency: 'PLN', valuationSource: 'EDO_CALCULATOR', edoTerms: { seriesMonth: '2025-11', firstPeriodRateBps: 650, marginBps: 250 } })])
-    await user.click(screen.getByText('EDO1135'))
     expect(useEdoSeriesCatalog).toHaveBeenLastCalledWith(false)
     await user.click(screen.getByRole('button', { name: 'Zapisz zmiany' }))
     expect(updateMutate).toHaveBeenLastCalledWith(expect.objectContaining({ edoTerms: { seriesMonth: '2025-11', firstPeriodRateBps: 650, marginBps: 250 } }), expect.any(Object))
@@ -168,7 +167,6 @@ describe('InstrumentsSection', () => {
   it('requires an explicit selection when an edited emission is missing from the catalog', async () => {
     const user = userEvent.setup()
     renderSection([instrumentStub({ name: 'EDO0120', kind: 'BOND_EDO', assetClass: 'BONDS', symbol: null, currency: 'PLN', valuationSource: 'EDO_CALCULATOR', edoTerms: { seriesMonth: '2010-01', firstPeriodRateBps: 650, marginBps: 250 } })])
-    await user.click(screen.getByText('EDO0120'))
     await user.click(screen.getByRole('button', { name: 'Wybierz emisję z katalogu' }))
     expect(screen.getByLabelText('Seria obligacji EDO')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Zapisz zmiany' })).toBeDisabled()
@@ -235,7 +233,6 @@ describe('InstrumentsSection', () => {
     const user = userEvent.setup()
     renderSection([instrumentStub({ valuationSource: 'MANUAL' })])
 
-    await user.click(screen.getByText('VWCE'))
 
     const sourceSelect = screen.getByRole('combobox', { name: 'Źródło wyceny' })
     expect(sourceSelect).toHaveValue('MANUAL')
@@ -262,7 +259,6 @@ describe('InstrumentsSection', () => {
     const user = userEvent.setup()
     renderSection([instrumentStub({ symbol: null })])
 
-    await user.click(screen.getByText('VWCE'))
 
     expect(screen.getByRole('textbox', { name: 'Symbol' })).not.toBeRequired()
     await user.click(screen.getByRole('button', { name: 'Zapisz zmiany' }))
@@ -289,7 +285,6 @@ describe('InstrumentsSection', () => {
       }),
     ])
 
-    await user.click(screen.getByText('Stary benchmark złota'))
 
     const kindSelect = screen.getByRole('combobox', { name: 'Rodzaj' })
     expect(kindSelect).toBeDisabled()

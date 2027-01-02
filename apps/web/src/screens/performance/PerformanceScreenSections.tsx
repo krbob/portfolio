@@ -21,22 +21,15 @@ import { card, td, tdRight, th, thRight, tr } from '../../lib/styles'
 
 export type Period = 'YTD' | '1Y' | '3Y' | '5Y' | 'MAX'
 export type Unit = 'PLN' | 'USD' | 'AU'
-export type Tab = 'charts' | 'returns'
+export type Tab = 'value' | 'returns' | 'benchmarks' | 'allocation'
 
 export const PERIODS: Period[] = ['YTD', '1Y', '3Y', '5Y', 'MAX']
-export const TABS = [
-  { value: 'charts' as const, label: 'Charts' },
-  { value: 'returns' as const, label: 'Returns' },
-]
-
 export function ChartsTab({
   scope = 'ALL',
   historyQuery,
   points,
-  period,
-  onPeriodChange,
+  tab,
   unit,
-  onUnitChange,
   series,
   benchmarkOrder,
   pinnedBenchmarkKeys,
@@ -45,16 +38,14 @@ export function ChartsTab({
   scope?: PortfolioPerformanceScope
   historyQuery: ReturnType<typeof usePortfolioDailyHistory>
   points: PortfolioDailyHistoryPoint[]
-  period: Period
-  onPeriodChange: (period: Period) => void
+  tab: Tab
   unit: Unit
-  onUnitChange: (u: Unit) => void
   series: ReturnType<typeof seriesForUnit>
   benchmarkOrder: string[]
   pinnedBenchmarkKeys: string[]
   customBenchmarkLabels?: Record<string, string>
 }) {
-  const [performanceCurrency, setPerformanceCurrency] = useState<'PLN' | 'USD'>('PLN')
+  const performanceCurrency = unit === 'USD' ? 'USD' : 'PLN'
   if (historyQuery.isLoading && points.length === 0) {
     return (
       <div className="space-y-4">
@@ -88,33 +79,13 @@ export function ChartsTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-medium text-zinc-400">{t('performanceSections.range')}</span>
-          <SegmentedControl
-            options={PERIODS.map((value) => ({ value, label: value }))}
-            value={period}
-            onChange={(value) => onPeriodChange(value as Period)}
-            ariaLabel={t('performanceSections.chartPeriodLabel')}
-          />
-        </div>
-        <InlineRefreshIndicator active={isRefreshing} />
-      </div>
-
-      <div className={card}>
+      <InlineRefreshIndicator active={isRefreshing} />
+      {tab === 'returns' && <div className={card}>
         <PortfolioPerformanceChart
           points={points}
           height={340}
           currency={performanceCurrency}
           label={scope === 'ALL' ? undefined : t(scope === 'EQUITIES' ? 'performance.scopeEquities' : 'performance.scopeBonds')}
-          headerControl={(
-            <SegmentedControl
-              options={[{ value: 'PLN', label: 'PLN' }, { value: 'USD', label: 'USD' }]}
-              value={performanceCurrency}
-              onChange={setPerformanceCurrency}
-              ariaLabel={t('performanceSections.performanceCurrency')}
-            />
-          )}
         />
         {performanceCurrency === 'PLN' && !points.some((point) => point.portfolioPerformanceIndex != null) ? (
           <p className="text-sm text-zinc-400">{t('performance.noDataSubtitle')}</p>
@@ -122,9 +93,9 @@ export function ChartsTab({
         {performanceCurrency === 'USD' && !points.some((point) => point.portfolioPerformanceIndexUsd != null) ? (
           <p className="text-sm text-zinc-400">{t('performanceSections.usdUnavailable')}</p>
         ) : null}
-      </div>
+      </div>}
 
-      <div className={card}>
+      {tab === 'value' && <div className={card}>
         <PortfolioValueChart
           points={points}
           valueKey={series.valueKey}
@@ -134,25 +105,10 @@ export function ChartsTab({
           title={scope === 'ALL' ? formatMessage(t('performanceSections.chartTitle'), { unit }) : `${t(scope === 'EQUITIES' ? 'performance.scopeEquities' : 'performance.scopeBonds')} (${unit})`}
           contributionsLabel={scope === 'ALL' ? undefined : t('performance.scopeNetFlows')}
           subtitle={scope === 'ALL' ? undefined : formatMessage(t('performance.scopeValueSubtitle'), { unit })}
-          headerControl={(
-            <div className="flex shrink-0 items-center justify-between gap-3">
-              <span className="text-sm font-medium text-zinc-400">{t('performanceSections.unit')}</span>
-              <SegmentedControl
-                options={[
-                  { value: 'PLN', label: 'PLN' },
-                  { value: 'USD', label: 'USD' },
-                  { value: 'AU', label: t('performanceSections.gold') },
-                ]}
-                value={unit}
-                onChange={(value) => onUnitChange(value as Unit)}
-                ariaLabel={t('performanceSections.chartUnitLabel')}
-              />
-            </div>
-          )}
         />
-      </div>
+      </div>}
 
-      <div className={card}>
+      {tab === 'benchmarks' && <div className={card}>
         <BenchmarkChart
           points={points}
           currency={performanceCurrency}
@@ -160,9 +116,9 @@ export function ChartsTab({
           pinnedBenchmarkKeys={pinnedBenchmarkKeys}
           customBenchmarkLabels={customBenchmarkLabels}
         />
-      </div>
+      </div>}
 
-      {scope === 'ALL' ? <div className={card}>
+      {tab === 'allocation' && scope === 'ALL' ? <div className={card}>
         <AllocationTimeChart points={points} />
       </div> : null}
     </div>
@@ -174,13 +130,12 @@ export function ReturnsTab({
   returnsQuery,
   returnsDisplayAvailable,
   period,
-  onPeriodChange,
 }: {
   scope?: PortfolioPerformanceScope
   returnsQuery: ReturnType<typeof usePortfolioReturns>
   returnsDisplayAvailable: boolean
   period: Period
-  onPeriodChange: (period: Period) => void
+  onPeriodChange?: (period: Period) => void
 }) {
   const data = returnsQuery.data
   const [returnsMode, setReturnsMode] = useState<'nominal' | 'real'>('nominal')
@@ -227,16 +182,6 @@ export function ReturnsTab({
           description={t('performanceSections.returnsUnavailableDescription')}
         />
       ) : null}
-
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-zinc-400">{t('performanceSections.period')}</span>
-        <SegmentedControl
-          options={PERIODS.map((value) => ({ value, label: value }))}
-          value={period}
-          onChange={(value) => onPeriodChange(value as Period)}
-          ariaLabel={t('performanceSections.returnsPeriodLabel')}
-        />
-      </div>
 
       {selectedPeriod ? (
         <ReturnsBreakdownCard
@@ -341,7 +286,17 @@ export function ReturnsTab({
       </div>
       </div>
 
-      {selectedBenchmarkPeriod ? (
+      <BenchmarkGaps selectedBenchmarkPeriod={selectedBenchmarkPeriod} returnsDisplayAvailable={returnsDisplayAvailable} />
+    </div>
+  )
+}
+
+export function BenchmarkGaps({ selectedBenchmarkPeriod, returnsDisplayAvailable }: {
+  selectedBenchmarkPeriod?: PortfolioReturnPeriod | null
+  returnsDisplayAvailable: boolean
+}) {
+  if (!selectedBenchmarkPeriod?.benchmarks.length) return null
+  return (
         <div key={selectedBenchmarkPeriod.key} className={`${card} animate-fade-in`}>
           <div className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
             <div>
@@ -349,7 +304,7 @@ export function ReturnsTab({
                 {t('performanceSections.benchmarks')}
               </h3>
               <p className="mt-1 text-sm text-zinc-400">
-                {formatMessage(t('performanceSections.benchmarkExcessDetail'), { label: selectedBenchmarkPeriod.label })}
+                {t('ui.gap')} · {selectedBenchmarkPeriod.label}
               </p>
             </div>
           </div>
@@ -363,8 +318,6 @@ export function ReturnsTab({
             ))}
           </div>
         </div>
-      ) : null}
-    </div>
   )
 }
 
@@ -390,10 +343,10 @@ export function findReturnPeriod(
 
 function findSelectedReturnPeriod(periods: PortfolioReturnPeriod[], period: Period) {
   const selectedKey = periodToReturnKey(period)
-  return periods.find((candidate) => candidate.key === selectedKey) ?? periods.find((candidate) => candidate.key === 'MAX') ?? periods[0] ?? null
+  return periods.find((candidate) => candidate.key === selectedKey) ?? null
 }
 
-function periodToReturnKey(period: Period): PortfolioReturnPeriod['key'] {
+export function periodToReturnKey(period: Period): PortfolioReturnPeriod['key'] {
   switch (period) {
     case 'YTD':
       return 'YTD'
@@ -467,10 +420,10 @@ function BenchmarkCard({
         ) : null}
       </div>
       <p className={`mt-1 text-lg font-bold tabular-nums ${returnColor(benchmark.excessTimeWeightedReturn, returnsDisplayAvailable)}`}>
-        {formatReturn(benchmark.excessTimeWeightedReturn, returnsDisplayAvailable, language)}
+        {returnsDisplayAvailable ? formatPercent(benchmark.excessTimeWeightedReturn, { signed: true, scale: 100, suffix: ' pp' }) : missingDataLabel(language)}
       </p>
       <p className="mt-0.5 text-xs text-zinc-400">
-        {t('performanceSections.benchTwr')} {formatReturn(benchmark.nominalPln?.timeWeightedReturn, returnsDisplayAvailable, language)}
+        {t('ui.benchPln')} {formatReturn(benchmark.nominalPln?.timeWeightedReturn, returnsDisplayAvailable, language)}
       </p>
       {benchmark.status !== 'HEALTHY' ? (
         <p className="mt-1 text-xs text-zinc-400">

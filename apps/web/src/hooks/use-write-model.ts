@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { invalidatePortfolioViews } from '../lib/query-client'
 import {
   createAccount,
+  updateAccount,
   createInstrument,
   createTransaction,
   createTransactionImportProfile,
@@ -83,16 +84,19 @@ export function useAccounts() {
   })
 }
 
-export function useCreateAccount() {
+export function useCreateAccount(accountId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: CreateAccountPayload) => createAccount(payload),
+    mutationFn: (payload: CreateAccountPayload) => accountId
+      ? updateAccount(accountId, { name: payload.name, institution: payload.institution })
+      : createAccount(payload),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['accounts'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio-audit-events'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio-accounts'] }),
+        queryClient.invalidateQueries({ queryKey: ['portfolio-holdings'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio-backups'] }),
       ])
     },
@@ -472,8 +476,8 @@ export function useRunReadModelRefresh() {
         queryClient.invalidateQueries({ queryKey: ['portfolio-returns'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio-audit-events'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio-accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['portfolio-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio-holdings'] }),
+        queryClient.invalidateQueries({ queryKey: ['portfolio-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio-allocation'] }),
       ])
     },

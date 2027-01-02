@@ -25,6 +25,8 @@ export function formatAuditEventMessage(event: AuditEventLike, language: UiLangu
   }
 
   switch (event.action) {
+    case 'ACCOUNT_UPDATED':
+      return 'Zaktualizowano konto ' + (extractMessagePart(event.message, /^Updated account (.+)\.$/) ?? event.entityId) + '.'
     case 'ACCOUNT_CREATED': {
       const accountName = extractMessagePart(event.message, /^Created account (.+)\.$/)
       return accountName ? `Dodano konto ${accountName}.` : 'Dodano nowe konto.'

@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { ChartDataTable, sampleEvenly } from './ChartDataTable'
+import { ChartDataTable } from './ChartDataTable'
 
 describe('ChartDataTable', () => {
   it('provides a keyboard-operable, captioned data alternative', async () => {
@@ -25,12 +25,16 @@ describe('ChartDataTable', () => {
     expect(within(table).getByRole('cell', { name: '105' })).toBeInTheDocument()
   })
 
-  it('samples long histories evenly while preserving both endpoints', () => {
-    const rows = Array.from({ length: 100 }, (_, index) => index)
-    const sampled = sampleEvenly(rows, 10)
-
-    expect(sampled).toHaveLength(10)
-    expect(sampled[0]).toBe(0)
-    expect(sampled.at(-1)).toBe(99)
+  it('pages through every date without sampling', async () => {
+    const user = userEvent.setup()
+    const rows = Array.from({ length: 5 }, (_, i) => ({ key: String(i), cells: ['date-' + i] }))
+    render(<ChartDataTable caption="Dates" columns={['Date']} rows={rows} maxRows={2} />)
+    await user.click(screen.getAllByText(/show chart data|pokaż dane wykresu/i).at(-1)!)
+    for (const date of ['date-2', 'date-4']) {
+      await user.click(screen.getByText(/Next|Następna/i))
+      expect(screen.getByText(date)).toBeVisible()
+    }
+    await user.click(screen.getByText(/Previous|Poprzednia/i))
+    expect(screen.getByText('date-3')).toBeVisible()
   })
 })

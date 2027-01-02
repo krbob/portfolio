@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Card, SectionHeader } from './ui'
-import { useAccounts, useCreateAccount } from '../hooks/use-write-model'
+import type { Account } from '../api/write-model'
+import { useCreateAccount } from '../hooks/use-write-model'
 import { t } from '../lib/messages'
 import { labelAccountType } from '../lib/labels'
-import { label as labelClass, input, btnPrimary, badge, badgeVariants } from '../lib/styles'
+import { label as labelClass, input, btnPrimary } from '../lib/styles'
 
 const initialForm = {
   name: '',
@@ -12,27 +12,18 @@ const initialForm = {
   baseCurrency: 'PLN',
 }
 
-export function AccountsSection() {
-  const accountsQuery = useAccounts()
-  const createAccountMutation = useCreateAccount()
-  const [form, setForm] = useState(initialForm)
-  const sortedAccounts = accountsQuery.data ?? []
+export function AccountsSection({ account, onClose }: { account?: Account; onClose: () => void }) {
+  const createAccountMutation = useCreateAccount(account?.id)
+  const [form, setForm] = useState(account ?? initialForm)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     createAccountMutation.mutate(form, {
-      onSuccess: () => setForm(initialForm),
+      onSuccess: onClose,
     })
   }
 
   return (
-    <Card>
-      <SectionHeader
-        eyebrow={t('accounts.eyebrow')}
-        title={t('accounts.title')}
-        description={t('accounts.description')}
-      />
-
       <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={handleSubmit}>
         <label>
           <span className={labelClass}>{t('accounts.name')}</span>
@@ -62,7 +53,7 @@ export function AccountsSection() {
           <span className={labelClass}>{t('accounts.type')}</span>
           <select
             className={input}
-            value={form.type}
+            disabled={!!account} value={form.type}
             onChange={(event) => setForm((current) => ({ ...current, type: event.target.value }))}
           >
             <option value="BROKERAGE">{labelAccountType('BROKERAGE')}</option>
@@ -75,7 +66,7 @@ export function AccountsSection() {
           <span className={labelClass}>{t('accounts.baseCurrency')}</span>
           <input
             className={input}
-            value={form.baseCurrency}
+            disabled={!!account} value={form.baseCurrency}
             onChange={(event) =>
               setForm((current) => ({ ...current, baseCurrency: event.target.value.toUpperCase() }))
             }
@@ -86,28 +77,10 @@ export function AccountsSection() {
 
         <div className="col-span-full flex items-center gap-3 mt-2">
           <button className={btnPrimary} type="submit" disabled={createAccountMutation.isPending}>
-            {createAccountMutation.isPending ? t('common.saving') : t('accounts.addAccount')}
+            {createAccountMutation.isPending ? t('common.saving') : t(account ? 'common.save' : 'accounts.addAccount')}
           </button>
           {createAccountMutation.error && <p className="text-sm text-red-400">{createAccountMutation.error.message}</p>}
         </div>
       </form>
-
-      <div className="space-y-3 mt-4">
-        {accountsQuery.isLoading && <p className="text-sm text-zinc-400">{t('accounts.loading')}</p>}
-        {accountsQuery.isError && <p className="text-sm text-red-400">{accountsQuery.error.message}</p>}
-        {sortedAccounts.length === 0 && !accountsQuery.isLoading && <p className="text-sm text-zinc-400">{t('accounts.empty')}</p>}
-        {sortedAccounts.map((account) => (
-          <article className="rounded-lg border border-zinc-800/50 p-4 flex items-center justify-between" key={account.id}>
-            <div>
-              <strong className="text-sm text-zinc-100">{account.name}</strong>
-              <p className="text-sm text-zinc-400">
-                {account.institution} · {labelAccountType(account.type)}
-              </p>
-            </div>
-            <span className={`${badge} ${badgeVariants.default}`}>{account.baseCurrency}</span>
-          </article>
-        ))}
-      </div>
-    </Card>
   )
 }

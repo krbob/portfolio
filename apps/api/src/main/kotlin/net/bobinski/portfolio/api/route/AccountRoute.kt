@@ -6,6 +6,8 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
+import java.util.UUID
 import io.ktor.server.routing.route
 import kotlinx.serialization.Serializable
 import net.bobinski.portfolio.api.domain.model.Account
@@ -24,6 +26,17 @@ fun Route.accountRoute() {
             operationId = "listAccounts",
             summary = "List accounts",
             description = "Returns all configured portfolio accounts ordered by creation date.",
+            tag = "Accounts"
+        )
+
+        put("/{id}") {
+            val id = UUID.fromString(requireNotNull(call.parameters["id"]))
+            val request = call.receive<UpdateAccountRequest>()
+            call.respond(accountService.update(id, request.name, request.institution).toResponse())
+        }.documented(
+            operationId = "updateAccount",
+            summary = "Edit an account",
+            description = "Updates the name and institution, preserving the ledger identity, type and currency.",
             tag = "Accounts"
         )
 
@@ -55,6 +68,9 @@ data class CreateAccountRequest(
     val type: String,
     val baseCurrency: String
 )
+
+@Serializable
+data class UpdateAccountRequest(val name: String, val institution: String)
 
 @Serializable
 data class AccountResponse(

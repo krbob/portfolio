@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Card, SectionHeader } from './ui'
-import { useCreateInstrument, useUpdateInstrument, useInstruments } from '../hooks/use-write-model'
+import type { Instrument } from '../api/write-model'
+import { useCreateInstrument, useUpdateInstrument } from '../hooks/use-write-model'
 import { useEdoSeriesCatalog } from '../hooks/use-edo-series-catalog'
 import { buildEdoSeriesName, edoYearOptions } from '../lib/edo-series'
 import { getActiveUiLanguage } from '../lib/i18n'
 import { t } from '../lib/messages'
 import { labelAssetClass, labelInstrumentKind, labelValuationSource } from '../lib/labels'
-import { label as labelClass, input, btnPrimary, btnSecondary, badge, badgeVariants } from '../lib/styles'
+import { label as labelClass, input, btnPrimary, btnSecondary } from '../lib/styles'
 
 const currentSeriesMonth = new Date().toISOString().slice(0, 7)
 
@@ -45,20 +45,25 @@ function supportedValuationSource(kind: string) {
   return kind === 'BOND_EDO' ? 'EDO_CALCULATOR' : 'STOCK_ANALYST'
 }
 
-export function InstrumentsSection() {
+export function InstrumentsSection({ instrument, onClose }: { instrument?: Instrument; onClose: () => void }) {
   const language = getActiveUiLanguage()
-  const instrumentsQuery = useInstruments()
   const createInstrumentMutation = useCreateInstrument()
   const updateInstrumentMutation = useUpdateInstrument()
-  const [form, setForm] = useState(initialForm)
-  const [editingInstrumentId, setEditingInstrumentId] = useState<string | null>(null)
-  const [edoMode, setEdoMode] = useState<'catalog' | 'manual'>('catalog')
-  const [selectedEdoCode, setSelectedEdoCode] = useState('')
-
-  const isEditing = editingInstrumentId !== null
-  const editingInstrument = instrumentsQuery.data?.find(
-    (instrument) => instrument.id === editingInstrumentId,
-  )
+  const [form, setForm] = useState(instrument ? {
+      name: instrument.name,
+      kind: instrument.kind,
+      assetClass: instrument.assetClass,
+      symbol: instrument.symbol ?? '',
+      currency: instrument.currency,
+      valuationSource: instrument.valuationSource,
+      seriesMonth: instrument.edoTerms?.seriesMonth ?? currentSeriesMonth,
+      firstPeriodRateBps: String(instrument.edoTerms?.firstPeriodRateBps ?? ''),
+      marginBps: String(instrument.edoTerms?.marginBps ?? ''),
+    } : initialForm)
+  const [edoMode, setEdoMode] = useState<'catalog' | 'manual'>(instrument ? 'manual' : 'catalog')
+  const [selectedEdoCode, setSelectedEdoCode] = useState(instrument?.edoTerms ? buildEdoSeriesName(instrument.edoTerms.seriesMonth) : '')
+  const isEditing = !!instrument
+  const editingInstrument = instrument
   const isEdo = form.kind === 'BOND_EDO'
   const usesCatalog = isEdo && edoMode === 'catalog'
   const catalogQuery = useEdoSeriesCatalog(usesCatalog)
@@ -122,30 +127,6 @@ export function InstrumentsSection() {
     })
   }
 
-  function handleEditClick(instrument: NonNullable<typeof instrumentsQuery.data>[number]) {
-    setEditingInstrumentId(instrument.id)
-    setEdoMode('manual')
-    setSelectedEdoCode(instrument.edoTerms ? buildEdoSeriesName(instrument.edoTerms.seriesMonth) : '')
-    setForm({
-      name: instrument.name,
-      kind: instrument.kind,
-      assetClass: instrument.assetClass,
-      symbol: instrument.symbol ?? '',
-      currency: instrument.currency,
-      valuationSource: instrument.valuationSource,
-      seriesMonth: instrument.edoTerms?.seriesMonth ?? currentSeriesMonth,
-      firstPeriodRateBps: String(instrument.edoTerms?.firstPeriodRateBps ?? ''),
-      marginBps: String(instrument.edoTerms?.marginBps ?? ''),
-    })
-  }
-
-  function handleCancelEdit() {
-    setEditingInstrumentId(null)
-    setForm(initialForm)
-    setEdoMode('catalog')
-    setSelectedEdoCode('')
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (catalogSelectionMissing) return
@@ -160,7 +141,7 @@ export function InstrumentsSection() {
     if (isEditing) {
       updateInstrumentMutation.mutate(
         {
-          id: editingInstrumentId,
+          id: instrument.id,
           name: effectiveForm.name,
           symbol: form.symbol || null,
           currency: form.currency,
@@ -168,7 +149,7 @@ export function InstrumentsSection() {
           edoTerms,
         },
         {
-          onSuccess: handleCancelEdit,
+          onSuccess: onClose,
         },
       )
     } else {
@@ -183,26 +164,13 @@ export function InstrumentsSection() {
           edoTerms,
         },
         {
-          onSuccess: handleCancelEdit,
+          onSuccess: onClose,
         },
       )
     }
   }
 
   return (
-    <Card>
-      <SectionHeader
-        eyebrow={t('instruments.eyebrow')}
-        title={t('instruments.title')}
-        description={t('instruments.description')}
-      />
-
-      {isEditing && (
-        <p className="text-sm font-medium text-blue-400 mb-2">
-          {t('instruments.editInstrument')}
-        </p>
-      )}
-
       <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={handleSubmit}>
         <div>
           <span className={labelClass}>{t('instruments.name')}</span>
@@ -459,7 +427,7 @@ export function InstrumentsSection() {
                 : t('instruments.addInstrument')}
           </button>
           {isEditing && (
-            <button className={btnSecondary} type="button" onClick={handleCancelEdit}>
+            <button className={btnSecondary} type="button" onClick={onClose}>
               {t('common.cancel')}
             </button>
           )}
@@ -468,28 +436,5 @@ export function InstrumentsSection() {
           )}
         </div>
       </form>
-
-      <div className="space-y-3 mt-4">
-        {instrumentsQuery.isLoading && <p className="text-sm text-zinc-400">{t('instruments.loading')}</p>}
-        {instrumentsQuery.isError && <p className="text-sm text-red-400">{instrumentsQuery.error.message}</p>}
-        {instrumentsQuery.data?.length === 0 && <p className="text-sm text-zinc-400">{t('instruments.empty')}</p>}
-        {instrumentsQuery.data?.map((instrument) => (
-          <article
-            className="rounded-lg border border-zinc-800/50 p-4 flex items-center justify-between cursor-pointer hover:border-zinc-700 transition-colors"
-            key={instrument.id}
-            onClick={() => handleEditClick(instrument)}
-          >
-            <div>
-              <strong className="text-sm text-zinc-100">{instrument.name}</strong>
-              <p className="text-sm text-zinc-400">
-                {labelInstrumentKind(instrument.kind)} · {labelAssetClass(instrument.assetClass)}
-                {instrument.symbol ? ` · ${instrument.symbol}` : ''}
-              </p>
-            </div>
-            <span className={`${badge} ${badgeVariants.default}`}>{instrument.currency}</span>
-          </article>
-        ))}
-      </div>
-    </Card>
   )
 }

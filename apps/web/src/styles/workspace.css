@@ -166,3 +166,56 @@ select, input, textarea { max-width: 100%; }
   .recent a:nth-of-type(n+4) { display:none; }
   .recent a strong { grid-row: 1 / span 3; grid-column: 2; }
 }
+
+.analysis-tools, .filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.analysis-tools + [role=tablist] button { padding-inline: clamp(6px, 2cqi, 16px); }
+.analysis-panel > * + * { margin-top: 16px; }
+.filter-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(168px,100%), 1fr)); }
+.filter-fields > *, .filter-fields :is(input, select) { min-width: 0; width: 100%; }
+.filter-panel { flex: 1 1 560px; }
+.collapsible .filter-panel { flex-basis: 100%; }
+.collapsible .filter-panel[data-open=false] { display: none; }
+@media (min-width: 1200px) { .filters:not(.collapsible) .filter-toggle { display: none; } }
+@media (width < 1200px) { .filter-panel[data-open=false] { display: none; } }
+@media (width < 768px) { .filter-fields { grid-template-columns: 1fr; } }
+.catalog-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.catalog-grid > :first-child, .holdings-list > :first-child { overflow: visible; }
+.selection-details { min-width: 0; }
+.selection-details .grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.selection-details .grid > * { min-width: 0; }
+@container workspace (min-width: 960px) {
+  .catalog-grid { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); }
+  .selection-details { position: sticky; top: 8px; max-height: calc(100dvh - 16px); overflow: auto; }
+}
+.investor-table { container: rows / inline-size; }
+.investor-table table { table-layout: fixed; width: 100%; }
+.investor-table thead { position: sticky; top: 0; background: var(--ui-color-surface-raised); z-index: 1; }
+.investor-table :is(td, th) { padding: 12px 8px; white-space: normal; }
+.investor-table > button { display: none; }
+@container rows (width < 840px) {
+  .investor-table > button { display: flex; margin-inline-start: auto; }
+  .investor-table > [aria-expanded=false] + table thead { display: none; }
+  .investor-table :is(table, thead, tbody) { display: block; position: static; }
+  .investor-table thead tr { display: flex; flex-wrap: wrap; }
+  .investor-table th:not(:has(button)) { display: none; }
+  .investor-table th { padding-block: 0; }
+  .investor-table th button { min-height: 44px; }
+  .investor-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    gap: 4px 12px;
+    padding: 12px 16px;
+  }
+  .investor-table td { min-width: 0; padding: 0; text-align: left; font-size: 13px; grid-column: 1; }
+  .investor-table td:nth-child(5) { grid-row: 1; font-weight: 600; }
+  .investor-table td:nth-child(6) { grid-row: 2 / span 2; }
+  .investor-table td:nth-child(7) { grid-row: 4; }
+  .investor-table td:nth-child(n+5) { grid-column: 2; text-align: right; }
+  .investor-table td:is(:first-child,:nth-child(5)) { font-size: 15px; }
+}
