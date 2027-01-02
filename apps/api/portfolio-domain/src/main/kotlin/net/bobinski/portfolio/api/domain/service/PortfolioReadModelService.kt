@@ -4,6 +4,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import net.bobinski.portfolio.api.domain.error.ResourceNotFoundException
 import net.bobinski.portfolio.api.domain.model.Account
 import net.bobinski.portfolio.api.domain.model.AssetClass
 import net.bobinski.portfolio.api.domain.model.Instrument
@@ -201,18 +202,24 @@ class PortfolioReadModelService(
             }
     }
 
-    /** End-of-trade-date inventory for the editor. Never request forecasts or future FX. */
+    /** FIFO inventory immediately before the draft in ledger order, without valuation or FX. */
     suspend fun edoRedemptionLots(
         accountId: UUID,
         tradeDate: LocalDate,
         excludeTransactionId: UUID?
     ): List<EdoRedemptionLot> {
         val account = accountRepository.get(accountId) ?: return emptyList()
+        // Edits keep createdAt and id, even when moving the entry to a different trade date.
+        val draft = excludeTransactionId?.let { id ->
+            val existing = transactionRepository.get(id) ?: throw ResourceNotFoundException("Transaction $id was not found.")
+            existing.copy(tradeDate = tradeDate, settlementDate = null)
+        }
         val series = instrumentRepository.list().filter { it.kind == InstrumentKind.BOND_EDO }.associateBy { it.id }
         val holdings = mutableMapOf<UUID, MutableHolding>()
         transactionRepository.listThrough(tradeDate)
             .filter { it.accountId == accountId && it.id != excludeTransactionId && it.instrumentId in series }
             .sortedWith(TransactionLedger.order)
+            .takeWhile { draft == null || TransactionLedger.order.compare(it, draft) < 0 }
             .forEach { transaction ->
                 val instrument = series.getValue(requireNotNull(transaction.instrumentId))
                 val holding = holdings.getOrPut(instrument.id) { MutableHolding(account, instrument) }

@@ -26,7 +26,7 @@ import {
   formatTransactionSubmitError,
   multiplyDecimalInputs,
   normalizeDecimalForPayload,
-  isWholeQuantity,
+  transactionFormRules,
   normalizeOptionalDecimalForPayload,
   quantityExceedsAvailability,
   type JournalFilters,
@@ -60,7 +60,8 @@ export function TransactionJournal({
   const navigate = useNavigate()
 
   const [form, setForm] = useState(() => createInitialTransactionForm())
-  const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null)
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
+  const editingTransactionId = editingTransaction?.id ?? null
   const [pendingDeleteTransactionId, setPendingDeleteTransactionId] = useState<string | null>(null)
   const [journalFilters, setJournalFilters] = useState(initialJournalFilters)
   const [currentPage, setCurrentPage] = useState(1)
@@ -76,7 +77,8 @@ export function TransactionJournal({
   const [original, setOriginal] = useState(form)
   const dirty = composerOpen && (Object.keys(form) as Array<keyof typeof form>).some(key => form[key] !== original[key])
   useUnsavedChanges(dirty)
-  const requiresInstrument = form.type === 'BUY' || form.type === 'SELL' || form.type === 'REDEEM'
+  const rules = transactionFormRules(form, editingTransaction)
+  const { requiresInstrument, optionalInstrument } = rules
   const decimalSeparator = language === 'pl' ? ',' : '.'
   const accountOptions = accounts
   const instrumentOptions = instruments
@@ -285,7 +287,7 @@ export function TransactionJournal({
 
   const openComposerWithDraft = useCallback((draft: TransactionComposerDraft | null) => {
     setPendingDeleteTransactionId(null)
-    setEditingTransactionId(null)
+    setEditingTransaction(null)
     const customDate = !!draft?.settlementDate && draft.settlementDate !== draft.tradeDate
     setShowSettlementDateField(customDate)
     setHasCustomSettlementDate(customDate)
@@ -395,22 +397,24 @@ export function TransactionJournal({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (
-      (requiresInstrument && !isWholeQuantity(form.quantity)) ||
+      !rules.valid || createTransactionMutation.isPending || updateTransactionMutation.isPending ||
       (form.type === 'SELL' &&
         (selectedSellAvailableQuantity == null || sellQuantityExceedsAvailable)) ||
-      (form.type === 'REDEEM' && (!selectedRedeemLots.length || lotsQuery.isError || lotsQuery.isFetching || redeemPreview.unmatchedQuantity > 0))
+      (form.type === 'REDEEM' && (!selectedRedeemLots.length || lotsQuery.isError || lotsQuery.isFetching || redeemPreview.hasShortfall))
     ) {
       return
     }
 
+    const unchangedType = editingTransaction?.type === form.type ? editingTransaction : null
     const payload = {
       accountId: form.accountId,
-      instrumentId: requiresInstrument ? form.instrumentId : null,
+      instrumentId: requiresInstrument || optionalInstrument ? form.instrumentId || null : unchangedType?.instrumentId ?? null,
       type: form.type,
       tradeDate: form.tradeDate,
-      settlementDate: form.settlementDate,
-      quantity: requiresInstrument ? normalizeOptionalDecimalForPayload(form.quantity) : null,
-      unitPrice: requiresInstrument ? normalizeOptionalDecimalForPayload(form.unitPrice) : null,
+      settlementDate: editingTransaction?.settlementDate === null && !hasCustomSettlementDate
+        ? null : form.settlementDate || null,
+      quantity: requiresInstrument ? normalizeOptionalDecimalForPayload(form.quantity) : unchangedType?.quantity ?? null,
+      unitPrice: requiresInstrument ? normalizeOptionalDecimalForPayload(form.unitPrice) : unchangedType?.unitPrice ?? null,
       grossAmount: normalizeDecimalForPayload(form.grossAmount),
       feeAmount: normalizeDecimalForPayload(form.feeAmount),
       taxAmount: normalizeDecimalForPayload(form.taxAmount),
@@ -444,7 +448,7 @@ export function TransactionJournal({
     setHasCustomSettlementDate(settlementDate !== transaction.tradeDate)
     setGrossAmountMode('manual')
     setPendingDeleteTransactionId(null)
-    setEditingTransactionId(transaction.id)
+    setEditingTransaction(transaction)
     const savedForm = {
       accountId: transaction.accountId,
       instrumentId: transaction.instrumentId ?? '',
@@ -465,7 +469,7 @@ export function TransactionJournal({
   }
 
   function resetForm() {
-    setEditingTransactionId(null)
+    setEditingTransaction(null)
     setShowSettlementDateField(false)
     setHasCustomSettlementDate(false)
     setGrossAmountMode('auto')
@@ -710,7 +714,7 @@ export function TransactionJournal({
           sellAvailabilityByInstrumentId={sellAvailabilityByInstrumentId}
           selectedSellAvailableQuantity={selectedSellAvailableQuantity}
           sellQuantityExceedsAvailable={sellQuantityExceedsAvailable}
-          requiresInstrument={requiresInstrument}
+          rules={rules}
           decimalSeparator={decimalSeparator}
           grossAmountMode={grossAmountMode}
           showSettlementDateField={showSettlementDateField}
