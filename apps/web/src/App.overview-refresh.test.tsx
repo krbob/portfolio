@@ -74,6 +74,19 @@ describe('dashboard saved valuation', () => {
     await act(async () => pending.forEach((finish) => finish()))
   })
 
+  it('warns about a failed analytical refresh before opening freshness details', async () => {
+    globalThis.fetch = createAppFetchMock()
+    const client = createTestQueryClient()
+    render(<MemoryRouter><I18nProvider><QueryClientProvider client={client}><App /></QueryClientProvider></I18nProvider></MemoryRouter>)
+    const key = ['portfolio-returns']
+    await waitFor(() => expect(client.getQueryState(key)?.status).toBe('success'))
+    act(() => {
+      client.setQueryData(key, { value: client.getQueryData<{ value: unknown }>(key)?.value, snapshot: { refreshFailed: true } })
+    })
+    expect(await screen.findByRole('button', { name: /Błąd odświeżania/ })).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it.each([false, true])('keeps the dashboard visible during refresh and on failure (%s)', async (fails) => {
     const fallback = createAppFetchMock()
     const saved = await (await fallback('/api/v1/portfolio/overview')).json()

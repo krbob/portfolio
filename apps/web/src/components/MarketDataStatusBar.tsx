@@ -4,7 +4,8 @@ import { labelPortfolioValuationBasis } from '../lib/portfolio-presentation'
 import { Modal } from './ui/Modal'
 import { btnSecondary } from '../lib/styles'
 import { refetchActiveView, usePortfolioAlerts, usePortfolioDailyHistory, usePortfolioReturns } from '../hooks/use-read-model'
-import { useMemo, useState, type ReactNode } from 'react'
+import type { ReadModelResponse } from '../api/read-model'
+import { useSyncExternalStore, useMemo, useState, type ReactNode } from 'react'
 import { useLocalRefreshIndicator } from '../hooks/use-background-refreshing'
 import { useMarketDataSnapshots, usePortfolioOverview } from '../hooks/use-read-model'
 import { formatDate, formatDateTime, formatNumber } from '../lib/format'
@@ -33,7 +34,14 @@ export function MarketDataStatusBar() {
   const overview = overviewQuery.data
   const snapshot = overview?.valuationSnapshot
   const state = overview?.valuationState
-  const failed = overviewQuery.isError || snapshot?.refreshFailed || snapshotsQuery.isError
+  // Read only active analytical views, including cached responses with a failed refresh.
+  // Subscribing to the cache avoids triggering these requests before the page needs them.
+  const cache = useQueryClient().getQueryCache()
+  const analyticsFailed = useSyncExternalStore(listener => cache.subscribe(listener), () =>
+    cache.findAll({ type: 'active' }).some(({ queryKey, state }) =>
+      ['portfolio-daily-history', 'portfolio-returns', 'portfolio-alerts'].includes(String(queryKey[0])) &&
+      (state.status === 'error' || (state.data as ReadModelResponse<unknown> | undefined)?.snapshot?.refreshFailed === true)))
+  const failed = analyticsFailed || overviewQuery.isError || snapshot?.refreshFailed || snapshotsQuery.isError
   const status = failed ? t('dashboard.dataRefreshFailed')
     : state === 'BOOK_ONLY' ? t('ui.book')
     : state === 'PARTIALLY_VALUED' ? t('ui.partial')
