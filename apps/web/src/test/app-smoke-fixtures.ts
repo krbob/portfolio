@@ -457,8 +457,11 @@ export function createAppFetchMock() {
         {
           id: 'profile-1',
           name: 'IBKR CSV',
-          separator: ',',
-          quoteChar: '"',
+          delimiter: 'COMMA',
+          dateFormat: 'ISO_LOCAL_DATE',
+          decimalSeparator: 'DOT',
+          description: '',
+          skipDuplicatesByDefault: true,
           headerMappings: {},
           defaults: {
             accountId: 'acc-broker',

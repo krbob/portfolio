@@ -13,6 +13,7 @@ const ROUTE_CASES = [
   { route: '/strategy', heading: 'Strategia portfela' },
   { route: '/strategy/instruments', heading: 'Strategia portfela' },
   { route: '/transactions', heading: 'Transakcje' },
+  { route: '/data/import', heading: 'Dane' },
   { route: '/performance', heading: 'Wyniki' },
 ] as const
 

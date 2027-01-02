@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ErrorState, LoadingState, SectionHeader } from './ui'
+import { ErrorState, LoadingState } from './ui'
 import { t } from '../lib/messages'
 import {
   useAccounts,
@@ -61,10 +61,10 @@ export function TransactionImportSection() {
             : null
 
   useEffect(() => {
-    if (selectedImportProfileId === null) {
+    if (selectedImportProfileId === null && transactionImportProfilesQuery.data) {
       setSelectedImportProfileId(importProfiles[0]?.id ?? NEW_IMPORT_PROFILE_ID)
     }
-  }, [importProfiles, selectedImportProfileId])
+  }, [importProfiles, selectedImportProfileId, transactionImportProfilesQuery.data])
 
   const handleImportProfileDirtyChange = useCallback((dirty: boolean) => {
     setImportProfileDirty(dirty)
@@ -74,7 +74,7 @@ export function TransactionImportSection() {
     setImportProfileTemplate(template)
   }, [])
 
-  const hasData = accountsQuery.data != null || transactionImportProfilesQuery.data != null
+  const hasData = accountsQuery.data != null && transactionImportProfilesQuery.data != null
   const error = accountsQuery.error ?? transactionImportProfilesQuery.error
 
   if (!hasData && (accountsQuery.isLoading || transactionImportProfilesQuery.isLoading)) {
@@ -101,30 +101,25 @@ export function TransactionImportSection() {
 
   return (
     <div className="space-y-8">
-      <SectionHeader
-        eyebrow={t('settings.csvImport')}
-        title={t('settings.csvImport')}
-        description={t('settings.csvImportDescription')}
-      />
-
-      <TransactionImportProfiles
-        accounts={accountOptions}
-        importProfiles={importProfiles}
-        selectedImportProfileId={selectedImportProfileId}
-        setSelectedImportProfileId={setSelectedImportProfileId}
-        selectedImportProfile={selectedImportProfile}
-        selectedImportProfileSyncKey={selectedImportProfileSyncKey}
-        pendingSavedImportProfile={pendingSavedImportProfile}
-        setPendingSavedImportProfile={setPendingSavedImportProfile}
-        transactionImportProfilesQuery={transactionImportProfilesQuery}
-        createImportProfileMutation={createImportProfileMutation}
-        updateImportProfileMutation={updateImportProfileMutation}
-        deleteImportProfileMutation={deleteImportProfileMutation}
-        onDirtyChange={handleImportProfileDirtyChange}
-        onTemplateChange={handleImportProfileTemplateChange}
-      />
-
       <TransactionImport
+        profileControls={
+          <TransactionImportProfiles
+            accounts={accountOptions}
+            importProfiles={importProfiles}
+            selectedImportProfileId={selectedImportProfileId}
+            setSelectedImportProfileId={setSelectedImportProfileId}
+            selectedImportProfile={selectedImportProfile}
+            selectedImportProfileSyncKey={selectedImportProfileSyncKey}
+            pendingSavedImportProfile={pendingSavedImportProfile}
+            setPendingSavedImportProfile={setPendingSavedImportProfile}
+            transactionImportProfilesQuery={transactionImportProfilesQuery}
+            createImportProfileMutation={createImportProfileMutation}
+            updateImportProfileMutation={updateImportProfileMutation}
+            deleteImportProfileMutation={deleteImportProfileMutation}
+            onDirtyChange={handleImportProfileDirtyChange}
+            onTemplateChange={handleImportProfileTemplateChange}
+          />
+        }
         selectedImportProfile={selectedImportProfile}
         importProfileBlockingReason={importProfileBlockingReason}
         importProfileTemplate={importProfileTemplate}

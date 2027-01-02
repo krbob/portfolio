@@ -186,7 +186,7 @@ export function createInitialImportProfileForm(): ImportProfileFormState {
 export function importProfileToForm(profile: TransactionImportProfile): ImportProfileFormState {
   return {
     name: profile.name,
-    description: profile.description,
+    description: profile.description ?? '',
     delimiter: profile.delimiter,
     dateFormat: profile.dateFormat,
     decimalSeparator: profile.decimalSeparator,

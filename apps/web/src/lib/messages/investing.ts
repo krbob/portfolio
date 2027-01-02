@@ -41,6 +41,7 @@ export const investingMessages = {
   'ui.target': { pl: 'Cel', en: 'Target' },
   'ui.after': { pl: 'Po wpłacie', en: 'After contribution' },
   'ui.optional': { pl: 'Opłaty, podatki, rozliczenie i uwagi', en: 'Fees, taxes, settlement and notes' },
+  'ui.csvReadError': { pl: 'Nie udało się odczytać pliku CSV. Wybierz inny plik lub wklej tekst.', en: 'Unable to read CSV. Choose another file or paste the text.' },
   'ui.csv': { pl: 'Wybierz plik CSV', en: 'Choose CSV file' },
   'ui.benchmarks': { pl: 'Benchmarki', en: 'Benchmarks' },
   'ui.gap': { pl: 'Różnica względem benchmarku · zawsze nominalny TWR w PLN', en: 'Difference vs benchmark · always nominal TWR in PLN' },

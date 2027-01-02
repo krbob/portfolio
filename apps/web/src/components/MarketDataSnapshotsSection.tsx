@@ -28,7 +28,6 @@ export function MarketDataSnapshotsSection() {
   return (
     <Card>
       <SectionHeader
-        eyebrow={t('marketDataSnapshots.eyebrow')}
         title={t('marketDataSnapshots.title')}
         description={t('marketDataSnapshots.description')}
       />

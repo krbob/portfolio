@@ -31,8 +31,8 @@ export function TransactionImportProfileSelector({
 }: TransactionImportProfileSelectorProps) {
   return (
     <>
-      <div className="mb-4 flex items-center gap-3">
-        <label>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label className="min-w-0 max-w-full">
           <span className={labelClass}>{t('importProfiles.savedProfile')}</span>
           <select
             className={filterInput}
@@ -49,7 +49,7 @@ export function TransactionImportProfileSelector({
           </select>
         </label>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button type="button" className={btnSecondary} onClick={onCreateNewImportProfile}>
             {t('importProfiles.newProfile')}
           </button>

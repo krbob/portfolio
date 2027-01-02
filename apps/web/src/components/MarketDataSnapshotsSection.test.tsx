@@ -71,7 +71,7 @@ describe('MarketDataSnapshotsSection', () => {
 
     render(<MarketDataSnapshotsSection />)
 
-    expect(screen.getByRole('heading', { name: 'Snapshoty fallbacku' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Zapisane dane rynkowe' })).toBeInTheDocument()
     expect(screen.getByText('PLN=X')).toBeInTheDocument()
     expect(screen.getByText('VWRA.L')).toBeInTheDocument()
     expect(screen.getByText('stock-quote:DTLA.L')).toBeInTheDocument()

@@ -41,7 +41,7 @@ export function TransactionImportProfileEditor({
   onUpdateImportProfileDefault,
 }: TransactionImportProfileEditorProps) {
   return (
-    <form className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" onSubmit={onSubmit}>
+    <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={onSubmit}>
       <label>
         <span className={labelClass}>{t('importProfiles.name')}</span>
         <input
@@ -147,7 +147,7 @@ export function TransactionImportProfileEditor({
           <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t('importProfiles.headerMappingsEyebrow')}</p>
           <h5 className="mt-1 text-sm font-semibold text-zinc-100">{t('importProfiles.headerMappingsTitle')}</h5>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {localizedImportMappingFields.map((field) => (
             <label key={field.key}>
               <span className={labelClass}>{field.label}</span>
