@@ -87,6 +87,13 @@ describe('dashboard saved valuation', () => {
     expect(screen.getByRole('link', { name: /Wyniki →/ })).toHaveAttribute('href', '/performance?period=YTD')
   })
 
+  it('opens the exact recent entry in the journal', async () => {
+    globalThis.fetch = createAppFetchMock()
+    render(<MemoryRouter><I18nProvider><QueryClientProvider client={createTestQueryClient()}><App /></QueryClientProvider></I18nProvider></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('link', { name: /Wpłata/ }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('txn-1')
+  })
+
   it('warns about a failed analytical refresh before opening freshness details', async () => {
     globalThis.fetch = createAppFetchMock()
     const client = createTestQueryClient()
