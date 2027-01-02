@@ -40,9 +40,11 @@ function history() {
     noise = noise * 0.96 + (seed / 2147483647 - 0.5) * 4600
     const x = (i - 365) / 365
     const variation = (noise + 7400 * Math.sin(x * 13) - 3700 * Math.sin(x * 37)) * Math.sin(x * Math.PI)
-    const value = 540030 + 120320.14 * x + variation
+    // Final day combines a 6,000 PLN deposit with 927 PLN of investment income.
+    const value = i === 729 ? 660350.14 - 6000 - 927 : 540030 + 120320.14 * x + variation
     return {
       date: new Date(Date.UTC(2024, 11, 18 + i)).toISOString().slice(0, 10),
+      activeHoldingCount: 4, valuedHoldingCount: 4,
       totalCurrentValuePln: value.toFixed(2), netContributionsPln: String(492000 + Math.floor(x * 12) * 6000),
       portfolioPerformanceIndex: (100 + 8.63 * x + variation / 5000).toFixed(4),
     }
@@ -67,12 +69,12 @@ async function fixture(page: Page) {
     accounts, transactions,
     instruments: positions.map(row => ({ id: row.instrumentId, name: row.instrumentName, symbol: row.instrumentName, kind: row.kind })),
     'portfolio/holdings': positions,
-    'portfolio/overview': { ...values, previousCloseComplete: true, dailyChangePln: '927.00', dailyChangePct: '0.14058',
+    'portfolio/overview': { ...values, previousCloseComplete: false,
       totalBookValuePln: '613200.00', cashBalancePln: '145400.00', accountCount: 3, activeHoldingCount: 4, valuedHoldingCount: 4,
       totalUnrealizedGainPln: '47150.14', valuationSnapshot: { generatedAt: asOf + 'T15:42:00Z', refreshRequired: false } },
     'portfolio/history/daily': { ...values, from: points[0].date, until: asOf, points,
-      calendarDayResult: { from: '2026-12-17', until: asOf, status: 'AVAILABLE', amountPln: '927.00', percent: '0.14058' } },
-    'portfolio/returns': { ...values, periods },
+      calendarDayResult: { from: '2026-12-17', until: asOf, status: 'AVAILABLE', amountPln: '927.00', percent: '0.141868' } },
+    'portfolio/returns': { ...values, periods, returnInputsComplete: true },
     'portfolio/allocation': { ...values, configured: true, toleranceBandPctPoints: '5.00', breachedBucketCount: 0, recommendedAction: 'WITHIN_TOLERANCE', buckets },
     'portfolio/benchmark-settings': { options: [], enabledKeys: [], pinnedKeys: [], customBenchmarks: [] },
   }
