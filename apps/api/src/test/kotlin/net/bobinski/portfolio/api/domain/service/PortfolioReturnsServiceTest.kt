@@ -31,6 +31,7 @@ import net.bobinski.portfolio.api.persistence.inmemory.InMemoryOperationalStateR
 import net.bobinski.portfolio.api.persistence.inmemory.InMemoryPortfolioTargetRepository
 import net.bobinski.portfolio.api.persistence.inmemory.InMemoryTransactionRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -45,6 +46,74 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
 class PortfolioReturnsServiceTest {
+
+    @Test
+    fun `January first counts one day and includes its flows and benchmark movement`() = runBlocking {
+        val fixture = returnsFixture(Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneOffset.UTC))
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction("2026-12-30"))
+        fixture.transactionRepository.save(depositTransaction("2027-01-01", "500").copy(id = UUID.randomUUID()))
+        fixture.transactionRepository.save(interestTransaction("2027-01-01", "1"))
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(listOf(pricePoint("2026-12-30", "4")))
+        fixture.referenceProvider.equity = ReferenceSeriesResult.Success(listOf(
+            pricePoint("2026-12-30", "100"), pricePoint("2027-01-01", "100.10")
+        ))
+
+        val periods = fixture.service.returns().periods
+        val ytd = periods.first { it.key == ReturnPeriodKey.YTD }
+        assertEquals(LocalDate.parse("2026-12-31"), ytd.from)
+        assertEquals(1L, ytd.dayCount)
+        assertFalse(ytd.clippedToInception)
+        for (metric in listOf(ytd.nominalPln, ytd.nominalUsd)) {
+            assertEquals(BigDecimal("0.001"), metric?.moneyWeightedReturn)
+            assertEquals(BigDecimal("0.001"), metric?.timeWeightedReturn)
+        }
+        assertEquals(BigDecimal("0.001"), ytd.benchmarks.first { it.key == "VWRA" }.nominalPln?.timeWeightedReturn)
+        assertBigDecimalValue("500", requireNotNull(ytd.breakdown).netExternalFlowsPln)
+        assertNull(ytd.realPln)
+        assertNull(ytd.realUsd)
+        assertNull(ytd.usdInflationMissingMonth)
+        val max = periods.first { it.key == ReturnPeriodKey.MAX }
+        assertEquals(max.from, max.requestedFrom)
+        assertFalse(max.clippedToInception)
+        assertTrue(periods.first { it.key == ReturnPeriodKey.ONE_YEAR }.clippedToInception)
+    }
+
+    @Test
+    fun `real YTD includes January first with January CPI even when history begins on December 31`() = runBlocking {
+        val fixture = returnsFixture()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction("2025-12-31"))
+        fixture.transactionRepository.save(interestTransaction("2026-01-01", "20"))
+        fixture.referenceProvider.usd = ReferenceSeriesResult.Success(listOf(pricePoint("2025-12-31", "4")))
+        val jan = YearMonth.parse("2026-01")
+        fixture.inflationProvider.monthlySeries = fixedMonthlySeries(jan, jan.plusMonths(2), BigDecimal("1.02"))
+        fixture.usdInflationProvider.monthlySeries = fixedMonthlySeries(jan, jan.plusMonths(1), BigDecimal("1.02"))
+
+        val ytd = fixture.service.returns().periods.first { it.key == ReturnPeriodKey.YTD }
+        assertBigDecimalValue("1000", requireNotNull(ytd.breakdown).openingValuePln)
+        assertBigDecimalValue("0", requireNotNull(ytd.breakdown).netExternalFlowsPln)
+        assertEquals(jan, ytd.inflation?.from)
+        assertEquals(jan, ytd.usdInflation?.from)
+        assertEquals(jan.plusMonths(2), ytd.inflation?.until)
+        assertEquals(jan.plusMonths(1), ytd.usdInflation?.until)
+        assertEquals(BigDecimal("0.02"), ytd.nominalPln?.moneyWeightedReturn)
+        assertEquals(BigDecimal.ZERO, ytd.realPln?.timeWeightedReturn)
+        assertEquals(BigDecimal.ZERO, ytd.realUsd?.moneyWeightedReturn)
+    }
+
+    @Test
+    fun `a newly opened portfolio has no same day rate`() = runBlocking {
+        val fixture = returnsFixture(Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneOffset.UTC))
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction("2027-01-01"))
+
+        val ytd = fixture.service.returns().periods.first { it.key == ReturnPeriodKey.YTD }
+        assertTrue(ytd.clippedToInception)
+        assertEquals(0L, ytd.dayCount)
+        assertNull(ytd.nominalPln)
+        assertBigDecimalValue("1000", requireNotNull(ytd.breakdown).netExternalFlowsPln)
+    }
 
     @Test
     fun `postponing an older tax invalidates both memoized history and returns`() = runBlocking {

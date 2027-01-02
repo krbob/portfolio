@@ -116,6 +116,17 @@ An asset class with no transactions has no history or return periods. A shorter 
 requested period to that class's inception. Current instrument classification applies when history
 is rebuilt; changing an instrument's asset class reclassifies its historical transactions as well.
 
+## Return periods
+
+YTD starts at the December 31 close of the previous year. January 1 is the first day of
+performance, including that day's deposits, withdrawals and investment result. The opening
+balance already includes December 31 transactions, even if the portfolio began that day.
+The same boundary applies to the chart, breakdown and benchmark comparisons.
+
+Trailing periods start on the corresponding date one, three or five years earlier. If a
+requested start predates the available history, the period is clipped to inception. MAX
+always requests the full history and therefore has no clipping warning.
+
 ## Money-weighted return (MWRR)
 
 MWRR reflects both investment performance and the timing/size of capital flows across the selected boundary. The
@@ -126,8 +137,10 @@ implementation solves an irregular-date XIRR problem:
 - withdrawals and the terminal portfolio value are positive investor cash flows;
 - the solved annual rate is converted to the selected period length for the displayed period MWRR.
 
-MWRR may be unavailable when the period lacks both positive and negative cash flows, required
-valuations are missing or the numerical problem has no stable solution.
+XIRR requires nonzero cash flows on at least two distinct dates. A same-day investment and
+valuation cannot establish a unique rate, so the return metric is unavailable. The same
+rule applies to benchmarks. MWRR also requires both positive and negative cash flows,
+the necessary valuations and a stable numerical solution.
 
 ## Time-weighted return (TWR)
 
@@ -165,6 +178,11 @@ power; real PLN retains the Polish purchasing-power perspective.
 The upper boundary follows the CPI actually published by the provider, which can lag the last
 completed calendar month. Awaiting that publication does not mark the available CPI as stale;
 real returns stop at the published boundary. No release day is assumed in the calculation.
+YTD inflation starts in January when the previous December close is available. The return
+is recalculated through the end of the last covered month before applying inflation.
+For example, on January 1, a real 1Y result with CPI through November covers January
+through November of the previous year. The table flags the 11 months of coverage for
+each affected currency. Real YTD remains unavailable until a month of the new year is covered.
 If the inflation range is unavailable or invalid, real return is unavailable rather than silently
 falling back to nominal return.
 

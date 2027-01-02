@@ -30,7 +30,7 @@ class PortfolioReadModelCacheDescriptorService(
     companion object {
         private const val FINGERPRINT_MODULUS = 100_000_000
         private const val HISTORY_VERSION = 15
-        private const val RETURNS_VERSION = 14
+        private const val RETURNS_VERSION = 15
     }
 
     suspend fun valuationDescriptor(): ReadModelCacheDescriptor = descriptor(

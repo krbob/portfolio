@@ -13,14 +13,14 @@ internal object PortfolioReturnBreakdownCalculator {
         values: List<ValuationPoint>,
         transactions: List<Transaction>,
         fxLookups: TransactionFxLookups,
-        scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL
+        scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL,
+        sinceInception: Boolean = values.none { it.date < start }
     ): ReturnBreakdown? {
         if (values.isEmpty()) {
             return null
         }
 
         val closingValue = values.valueOnOrBefore(end)?.money() ?: return null
-        val sinceInception = values.none { it.date < start }
         val openingValue = openingValue(values, start, sinceInception) ?: return null
         val accumulator = BreakdownAccumulator()
         transactions

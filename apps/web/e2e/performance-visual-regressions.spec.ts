@@ -62,7 +62,7 @@ for (const width of [1440, 390]) {
     await mockPerformanceApi(page, [
       realReturnPeriod,
       {
-        ...realReturnPeriod, key: 'MAX', label: 'MAX', from: '2025-11-07', clippedToInception: true,
+        ...realReturnPeriod, key: 'MAX', label: 'MAX', requestedFrom: '2025-11-07', from: '2025-11-07',
         realUsd: null, usdInflationFrom: null, usdInflationUntil: null, usdInflationMissingMonth: '2025-10',
       },
     ])
@@ -156,8 +156,8 @@ async function geometry(
 }
 
 const realReturnPeriod: PortfolioReturnPeriod = {
-  key: 'YTD', label: 'YTD', requestedFrom: '2026-01-01', from: '2026-01-01', until: '2026-12-05',
-  clippedToInception: false, dayCount: 338, benchmarks: [],
+  key: 'YTD', label: 'YTD', requestedFrom: '2025-12-31', from: '2025-12-31', until: '2026-12-05',
+  clippedToInception: false, dayCount: 339, benchmarks: [],
   nominalPln: { moneyWeightedReturn: '0.1997', timeWeightedReturn: '0.1865' },
   nominalUsd: { moneyWeightedReturn: '0.0254', timeWeightedReturn: '0.0376' },
   realPln: { moneyWeightedReturn: '0.1484', timeWeightedReturn: '0.1338' },

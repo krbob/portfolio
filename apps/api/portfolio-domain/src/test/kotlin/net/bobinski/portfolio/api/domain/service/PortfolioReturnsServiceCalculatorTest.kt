@@ -4,6 +4,7 @@ import net.bobinski.portfolio.api.domain.model.Transaction
 import net.bobinski.portfolio.api.domain.model.TransactionType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Instant
@@ -12,6 +13,19 @@ import java.time.YearMonth
 import java.util.UUID
 
 class PortfolioReturnsServiceCalculatorTest {
+    @Test
+    fun `one valuation date cannot establish an investment rate`() {
+        val day = date("2027-01-01")
+        val values = listOf(valuation("2026-12-31", "1000"), valuation("2027-01-01", "1000"))
+        val sameDay = listOf(cashFlow("2027-01-01", "-1000"), cashFlow("2027-01-01", "1000"))
+
+        assertNull(XirrCalculator.calculate(emptyList()))
+        assertNull(XirrCalculator.calculate(sameDay))
+        assertNull(XirrCalculator.calculate(listOf(cashFlow("2026-12-31", "0")) + sameDay))
+        assertNull(PortfolioReturnCalculator.calculateMetric(day, day, values, emptyList()))
+        assertNull(PortfolioReturnCalculator.calculateBenchmarkMetric(day, day, values))
+    }
+
     @Test
     fun `metric keeps cash-flow adjusted time weighted return`() {
         val metric = PortfolioReturnCalculator.calculateMetric(

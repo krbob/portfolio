@@ -91,14 +91,12 @@ class PortfolioReturnsService(
             ReturnPeriodDefinition.entries
                 .map { definition ->
                     async {
-                        val requestedFrom = definition.requestedFrom(today = history.until)
-                        val effectiveFrom = maxOf(requestedFrom, inception)
                         buildPeriod(
                             PeriodBuildInput(
                                 window = ReturnPeriodWindow(
                                     definition = definition,
-                                    requestedFrom = requestedFrom,
-                                    effectiveFrom = effectiveFrom
+                                    requestedFrom = definition.requestedFrom(history.until, inception),
+                                    inception = inception
                                 ),
                                 history = history,
                                 transactions = transactions,
@@ -134,6 +132,7 @@ class PortfolioReturnsService(
             end = input.history.until,
             values = plnValues,
             cashFlows = plnCashFlows,
+            sinceInception = input.window.sinceInception,
             fundedStarts = input.history.scope != PortfolioPerformanceScope.ALL
         ) else null
         val usdValues = input.history.points.mapNotNull { point ->
@@ -149,10 +148,11 @@ class PortfolioReturnsService(
             end = input.history.until,
             values = usdValues,
             cashFlows = usdCashFlows,
+            sinceInception = input.window.sinceInception,
             fundedStarts = input.history.scope != PortfolioPerformanceScope.ALL
         ) else null
         val realPlnAdjustment = if (completeScope) loadRealAdjustment(
-            effectiveFrom = input.window.effectiveFrom,
+            window = input.window,
             end = input.history.until,
             values = plnValues,
             cashFlows = plnCashFlows,
@@ -160,7 +160,7 @@ class PortfolioReturnsService(
         ) as? RealAdjustmentResult.Available else null
 
         val realUsdResult = if (completeUsd && usdInflationAdjustmentProvider != null) loadRealAdjustment(
-            effectiveFrom = input.window.effectiveFrom,
+            window = input.window,
             end = input.history.until,
             values = usdValues,
             cashFlows = usdCashFlows,
@@ -191,6 +191,7 @@ class PortfolioReturnsService(
                 values = plnValues,
                 transactions = input.transactions,
                 fxLookups = input.fxLookups,
+                sinceInception = input.window.sinceInception,
                 scope = input.history.scope
             ),
             benchmarks = input.buildBenchmarkComparisons(nominalPln)
@@ -424,15 +425,19 @@ class PortfolioReturnsService(
     }
 
     private suspend fun loadRealAdjustment(
-        effectiveFrom: LocalDate,
+        window: ReturnPeriodWindow,
         end: LocalDate,
         values: List<ValuationPoint>,
         cashFlows: List<MoneyWeightedCashFlow>,
         provider: InflationAdjustmentProvider = inflationAdjustmentProvider,
         fundedStarts: Boolean = false
     ): RealAdjustmentResult {
-        val realFromMonth = inflationSupport.alignedRealStartMonth(effectiveFrom)
+        // The December close opens YTD, but the first month of inflation is January.
+        val realFromMonth = inflationSupport.alignedRealStartMonth(
+            if (window.opensAtYearEnd) window.effectiveFrom.plusDays(1) else window.effectiveFrom
+        )
         val requestedUntilExclusive = inflationSupport.latestCompletePortfolioMonthExclusive(end)
+        if (requestedUntilExclusive <= realFromMonth) return RealAdjustmentResult.Unavailable()
         val adjustment = provider.cumulativeBetween(realFromMonth, requestedUntilExclusive)
         if (adjustment is InflationAdjustmentResult.Failure) {
             return RealAdjustmentResult.Unavailable(adjustment.missingMonth)
@@ -442,8 +447,7 @@ class PortfolioReturnsService(
         val multiplier = adjustment.multiplier
         if (realUntilExclusive <= realFromMonth || multiplier.signum() <= 0) return RealAdjustmentResult.Unavailable()
 
-        val earliestValueDate = values.minOfOrNull { it.date } ?: return RealAdjustmentResult.Unavailable()
-        val realFrom = maxOf(realFromMonth.atDay(1), earliestValueDate)
+        val realFrom = if (window.opensAtYearEnd) window.effectiveFrom else maxOf(realFromMonth.atDay(1), window.inception)
         val realUntil = realUntilExclusive.atDay(1).minusDays(1)
         if (!realFrom.isBefore(realUntil)) {
             return RealAdjustmentResult.Unavailable()
@@ -453,6 +457,7 @@ class PortfolioReturnsService(
             end = realUntil,
             values = values,
             cashFlows = cashFlows,
+            sinceInception = realFrom == window.inception && !window.opensAtYearEnd,
             fundedStarts = fundedStarts
         ) ?: return RealAdjustmentResult.Unavailable()
         val inflationWindow = InflationWindow(
@@ -532,8 +537,12 @@ class PortfolioReturnsService(
     private data class ReturnPeriodWindow(
         val definition: ReturnPeriodDefinition,
         val requestedFrom: LocalDate,
-        val effectiveFrom: LocalDate
-    )
+        val inception: LocalDate
+    ) {
+        val effectiveFrom = maxOf(requestedFrom, inception)
+        val opensAtYearEnd = definition == ReturnPeriodDefinition.YTD && effectiveFrom == requestedFrom
+        val sinceInception = effectiveFrom == inception && !opensAtYearEnd
+    }
 
     private sealed interface RealAdjustmentResult {
         data class Available(
@@ -589,12 +598,12 @@ class PortfolioReturnsService(
         FIVE_YEARS(key = ReturnPeriodKey.FIVE_YEARS, label = "5Y"),
         MAX(key = ReturnPeriodKey.MAX, label = "MAX");
 
-        fun requestedFrom(today: LocalDate): LocalDate = when (this) {
-            YTD -> LocalDate.of(today.year, 1, 1)
+        fun requestedFrom(today: LocalDate, inception: LocalDate): LocalDate = when (this) {
+            YTD -> today.withDayOfYear(1).minusDays(1)
             ONE_YEAR -> today.minusYears(1)
             THREE_YEARS -> today.minusYears(3)
             FIVE_YEARS -> today.minusYears(5)
-            MAX -> LocalDate.MIN
+            MAX -> inception
         }
     }
 

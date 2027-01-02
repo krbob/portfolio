@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { queryClient as productionQueryClient } from '../lib/query-client'
 import { I18nProvider } from '../lib/i18n'
 import { PerformanceScreen } from './PerformanceScreen'
+import { filterByPeriod } from './performance/PerformanceScreenSections'
 
 const historyPoint = {
   date: '2026-03-01', totalBookValuePln: '100', totalCurrentValuePln: '120', netContributionsPln: '100', cashBalancePln: '0',
@@ -21,6 +22,12 @@ const period = {
 }
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+it('keeps the previous December close as the YTD chart baseline on January first', () => {
+  const points = ['2026-12-30', '2026-12-31', '2027-01-01'].map(date => ({ ...historyPoint, date }))
+  expect(filterByPeriod(points, 'YTD')).toEqual(points.slice(1))
+  expect(filterByPeriod(points.slice(2), 'YTD')).toEqual(points.slice(2))
+})
 
 it('uses one scope for charts and returns, keeps controls on empty scopes and restores the whole portfolio', async () => {
   Object.defineProperty(window.navigator, 'language', { configurable: true, value: 'pl-PL' })
