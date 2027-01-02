@@ -1,5 +1,32 @@
 import { expect, test, type Page } from '@playwright/test'
 
+test('dashboard history fills the wider card after an iPad rotates to portrait @smoke', async ({ page }) => {
+  await page.setViewportSize({ width: 1194, height: 834 })
+  const points = Array.from({ length: 366 }, (_, day) => ({
+    date: new Date(Date.UTC(2025, 6, 13 + day)).toISOString().slice(0, 10),
+    totalCurrentValuePln: String(100000 + day * 100),
+  }))
+  await mockDashboardApi(page, async (url, body) => ({
+    body: url.pathname.endsWith('/portfolio/history/daily')
+      ? { ...(body as object), from: points[0].date, points }
+      : body,
+  }))
+  await page.goto('/')
+
+  const canvas = page.locator('a [data-no-pull] canvas').first()
+  // The dotted price line spans even an empty chart. Look for the filled area near the left edge.
+  const leftCoverage = () => canvas.evaluate((el: HTMLCanvasElement) => {
+    const column = el.getContext('2d')!.getImageData(Math.floor(el.width * 0.1), 0, 1, el.height)
+    return column.data.filter((alpha, i) => i % 4 === 3 && alpha > 0).length / el.height
+  })
+  await expect.poll(leftCoverage).toBeGreaterThan(0.1)
+  const landscapeWidth = await canvas.evaluate(el => el.clientWidth)
+
+  await page.setViewportSize({ width: 834, height: 1194 })
+  await expect.poll(() => canvas.evaluate(el => el.clientWidth)).toBeGreaterThan(landscapeWidth)
+  await expect.poll(leftCoverage).toBeGreaterThan(0.1)
+})
+
 test('iPad header stays opaque during scroll and both drawer actions can be tapped @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 })
   await mockDashboardApi(page, async (url, body) => ({

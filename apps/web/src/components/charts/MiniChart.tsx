@@ -72,7 +72,7 @@ export function MiniChart({
     chartRef.current = chart
     chart.applyOptions({
       rightPriceScale: { visible: false },
-      timeScale: { visible: false },
+      timeScale: { visible: false, lockVisibleTimeRangeOnResize: true },
       grid: { vertLines: { visible: false }, horzLines: { visible: false } },
       crosshair: {
         vertLine: { visible: true, color: chartPalette.crosshair, style: 3, labelVisible: false },
