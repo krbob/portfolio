@@ -54,6 +54,7 @@ interface TransactionJournalComposerProps {
     byPurchaseDate: Map<string, RedeemLotPreview>
   }
   isHoldingsLoading: boolean
+  refreshingLots?: boolean
   holdingsErrorMessage: string | null
   redeemableEdoHoldingsCount: number
   hasSelectedRedeemHolding: boolean
@@ -80,10 +81,10 @@ interface TransactionJournalComposerProps {
   onSettlementDateChange: (settlementDate: string) => void
 }
 
-function transactionHint(type: string, editing: boolean) {
+function transactionHint(type: string) {
   if (type === 'TAX') return t('journal.taxPaymentHint')
   if (type === 'SELL') return t('journal.saleTaxHint')
-  return editing ? t('journal.editSaveHint') : t('journal.createHint')
+  return null
 }
 
 export function TransactionJournalComposer({
@@ -102,6 +103,7 @@ export function TransactionJournalComposer({
   selectedRedeemLots,
   redeemPreview,
   isHoldingsLoading,
+  refreshingLots,
   holdingsErrorMessage,
   redeemableEdoHoldingsCount,
   hasSelectedRedeemHolding,
@@ -134,7 +136,7 @@ export function TransactionJournalComposer({
     form.accountId !== '' &&
     (!requiresInstrument || (form.instrumentId !== '' && isWholeQuantity(form.quantity))) &&
     (form.type !== 'SELL' || selectedSellAvailableQuantity != null) &&
-    (form.type !== 'REDEEM' || hasSelectedRedeemHolding) &&
+    (form.type !== 'REDEEM' || (hasSelectedRedeemHolding && !isHoldingsLoading && !refreshingLots && !holdingsErrorMessage)) &&
     !sellQuantityExceedsAvailable &&
     !redeemQuantityExceedsAvailable
 
@@ -143,11 +145,31 @@ export function TransactionJournalComposer({
       open={open}
       onClose={onClose}
       title={editingTransactionId ? t('journal.editTransaction') : t('journal.newTransaction')}
+      variant="editor"
       size="2xl"
+      footer={
+          <div className="flex w-full items-center justify-between gap-2">
+            <button
+              className={btnPrimary}
+              type="submit" form="transaction-form"
+              disabled={!canSubmit || createPending || updatePending}
+            >
+              {createPending || updatePending
+                ? t('common.saving')
+                : editingTransactionId
+                  ? t('journal.saveChanges')
+                  : t('journal.addTransaction')}
+            </button>
+
+            <button type="button" className={btnSecondary} onClick={onClose}>
+              {editingTransactionId ? t('journal.cancelEdit') : t('journal.closeEditor')}
+            </button>
+          </div>
+      }
     >
       <div className="space-y-5">
         <div className="space-y-2 text-sm text-ui-text-secondary">
-          <p>{transactionHint(form.type, editingTransactionId != null)}</p>
+          {transactionHint(form.type) && <p>{transactionHint(form.type)}</p>}
           {scheduled && (
             <p role="status" className="flex flex-wrap items-baseline gap-2">
               <span className={`${badge} ${badgeVariants.warning}`}>{t('journal.scheduled')}</span>
@@ -156,7 +178,7 @@ export function TransactionJournalComposer({
           )}
         </div>
 
-        <form className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0" onSubmit={onSubmit}>
+        <form id="transaction-form" className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={onSubmit}>
           <label>
             <span className={labelClass}>{t('journal.account')}</span>
             <select
@@ -168,7 +190,7 @@ export function TransactionJournalComposer({
               <option value="">{t('journal.selectAccount')}</option>
               {sortedAccountOptions.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name}
+                  {account.name}{sortedAccountOptions.some(a => a.id !== account.id && a.name === account.name) && ' · ' + account.id}
                 </option>
               ))}
             </select>
@@ -213,7 +235,7 @@ export function TransactionJournalComposer({
                       ? `${instrument.name} · ${formatMessage(t('journal.availableToSellOption'), {
                           quantity: formatNumber(sellAvailabilityByInstrumentId.get(instrument.id) ?? '0'),
                         })}`
-                      : instrument.name}
+                      : instrument.name}{selectableInstrumentOptions.some(item => item.id !== instrument.id && item.name === instrument.name) && ' · ' + instrument.id}
                   </option>
                 ))}
               </select>
@@ -411,28 +433,6 @@ export function TransactionJournalComposer({
           </div>
 
           <label>
-            <span className={labelClass}>{t('journal.feeAmount')}</span>
-            <input
-              className={input}
-              inputMode="decimal"
-              value={form.feeAmount}
-              onChange={(event) => onFeeAmountChange(event.target.value)}
-              placeholder={decimalSeparator === ',' ? '0,00' : '0.00'}
-            />
-          </label>
-
-          <label>
-            <span className={labelClass}>{t('journal.taxAmount')}</span>
-            <input
-              className={input}
-              inputMode="decimal"
-              value={form.taxAmount}
-              onChange={(event) => onTaxAmountChange(event.target.value)}
-              placeholder={decimalSeparator === ',' ? '0,00' : '0.00'}
-            />
-          </label>
-
-          <label>
             <span className={labelClass}>{t('journal.currency')}</span>
             <input
               className={input}
@@ -460,7 +460,32 @@ export function TransactionJournalComposer({
             </div>
           )}
 
-          <label className="col-span-full lg:col-span-2">
+          <details className="col-span-full" open={!!(Number(form.feeAmount) || Number(form.taxAmount) || form.notes || showSettlementDateField)}>
+            <summary className="py-3 text-sm text-ui-action">{t('ui.optional')}</summary>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label>
+            <span className={labelClass}>{t('journal.feeAmount')}</span>
+            <input
+              className={input}
+              inputMode="decimal"
+              value={form.feeAmount}
+              onChange={(event) => onFeeAmountChange(event.target.value)}
+              placeholder={decimalSeparator === ',' ? '0,00' : '0.00'}
+            />
+          </label>
+
+          <label>
+            <span className={labelClass}>{t('journal.taxAmount')}</span>
+            <input
+              className={input}
+              inputMode="decimal"
+              value={form.taxAmount}
+              onChange={(event) => onTaxAmountChange(event.target.value)}
+              placeholder={decimalSeparator === ',' ? '0,00' : '0.00'}
+            />
+          </label>
+
+          <label className="col-span-full">
             <span className={labelClass}>{t('journal.notes')}</span>
             <input
               className={input}
@@ -505,24 +530,8 @@ export function TransactionJournalComposer({
             )}
           </div>
 
-          <div className="col-span-full flex flex-wrap items-center gap-3">
-            <button
-              className={btnPrimary}
-              type="submit"
-              disabled={!canSubmit || createPending || updatePending}
-            >
-              {createPending || updatePending
-                ? t('common.saving')
-                : editingTransactionId
-                  ? t('journal.saveChanges')
-                  : t('journal.addTransaction')}
-            </button>
-
-            <button type="button" className={btnSecondary} onClick={onClose}>
-              {editingTransactionId ? t('journal.cancelEdit') : t('journal.closeEditor')}
-            </button>
-          </div>
-
+            </div>
+          </details>
           {submitErrorMessage && (
             <p className="col-span-full text-sm text-red-400" role="alert">
               {submitErrorMessage}

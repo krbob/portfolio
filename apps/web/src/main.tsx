@@ -1,7 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { focusManager, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter } from 'react-router-dom'
+import { NavigationGuard } from './lib/unsaved-changes'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { App } from './App'
 import { I18nProvider } from './lib/i18n'
 import { listenForAppFocus, queryClient } from './lib/query-client'
@@ -46,13 +47,13 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   })
 }
 
+const router = createBrowserRouter([{ path: '*', element: <NavigationGuard><App /></NavigationGuard> }])
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <I18nProvider localeOverride={uiHandoff.locale}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </I18nProvider>
     </QueryClientProvider>
   </React.StrictMode>,

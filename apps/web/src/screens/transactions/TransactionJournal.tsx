@@ -1,8 +1,9 @@
+import { useUnsavedChanges } from '../../lib/unsaved-changes'
 import { Modal } from '../../components/ui/Modal'
-import { formatCurrency, formatDate, formatDateTime } from '../../lib/format'
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { labelTransactionType } from '../../lib/labels'
-import { t } from '../../lib/messages'
-import { btnPrimary } from '../../lib/styles'
+import { formatMessage, t } from '../../lib/messages'
+import { badge, btnDanger, btnPrimary } from '../../lib/styles'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, type UseMutationResult } from '@tanstack/react-query'
@@ -33,7 +34,7 @@ import {
 } from './transactions-helpers'
 import { TransactionJournalComposer } from './journal/TransactionJournalComposer'
 import { TransactionJournalReview } from './journal/TransactionJournalReview'
-import { TransactionJournalSummary } from './journal/TransactionJournalSummary'
+import { DangerConfirmInline } from '../../components/DangerConfirmInline'
 
 export interface TransactionJournalProps {
   accounts: Account[]
@@ -43,7 +44,6 @@ export interface TransactionJournalProps {
   createTransactionMutation: UseMutationResult<Transaction, Error, CreateTransactionPayload>
   updateTransactionMutation: UseMutationResult<Transaction, Error, UpdateTransactionPayload>
   deleteTransactionMutation: UseMutationResult<void, Error, string>
-  onFilteredRowCountChange?: (count: number) => void
 }
 
 export function TransactionJournal({
@@ -54,7 +54,6 @@ export function TransactionJournal({
   createTransactionMutation,
   updateTransactionMutation,
   deleteTransactionMutation,
-  onFilteredRowCountChange,
 }: TransactionJournalProps) {
   const { language } = useI18n()
   const location = useLocation()
@@ -74,6 +73,9 @@ export function TransactionJournal({
   const pendingTransactionDraft = routeState.transactionDraft ?? null
 
   const composerOpen = showComposer || editingTransactionId != null
+  const [original, setOriginal] = useState(form)
+  const dirty = composerOpen && (Object.keys(form) as Array<keyof typeof form>).some(key => form[key] !== original[key])
+  useUnsavedChanges(dirty)
   const requiresInstrument = form.type === 'BUY' || form.type === 'SELL' || form.type === 'REDEEM'
   const decimalSeparator = language === 'pl' ? ',' : '.'
   const accountOptions = accounts
@@ -206,11 +208,13 @@ export function TransactionJournal({
   const entry = new URLSearchParams(location.search).get('entry')
   const selected = entry ? journalRows.find(row => row.transaction.id === entry) : undefined
   function closeDetails() {
+    setPendingDeleteTransactionId(null)
     const params = new URLSearchParams(location.search)
     params.delete('entry')
     navigate({ search: params.toString() }, { replace: true })
   }
 
+  const transaction = selected?.transaction
   const currencyOptions = useMemo(() => {
     return Array.from(new Set(journalRows.map((row) => row.transaction.currency))).sort()
   }, [journalRows])
@@ -239,6 +243,8 @@ export function TransactionJournal({
 
       const haystack = [
         row.transaction.type,
+        labelTransactionType(row.transaction.type),
+        row.transaction.id,
         row.transaction.tradeDate,
         row.transaction.settlementDate ?? '',
         row.transaction.grossAmount,
@@ -263,50 +269,12 @@ export function TransactionJournal({
     return rows
   }, [filteredRows, journalFilters.sort])
 
-  useEffect(() => {
-    onFilteredRowCountChange?.(sortedRows.length)
-  }, [sortedRows.length, onFilteredRowCountChange])
-
   const pageSize = Number(journalFilters.pageSize)
   const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize))
   const pagedRows = useMemo(() => {
     const start = (currentPage - 1) * pageSize
     return sortedRows.slice(start, start + pageSize)
   }, [currentPage, pageSize, sortedRows])
-
-  const hasActiveJournalFilters = useMemo(
-    () =>
-      journalFilters.search !== initialJournalFilters.search ||
-      journalFilters.accountId !== initialJournalFilters.accountId ||
-      journalFilters.instrumentId !== initialJournalFilters.instrumentId ||
-      journalFilters.type !== initialJournalFilters.type ||
-      journalFilters.currency !== initialJournalFilters.currency ||
-      journalFilters.sort !== initialJournalFilters.sort,
-    [journalFilters],
-  )
-
-  const accountsInFilteredJournal = useMemo(
-    () => new Set(filteredRows.map((row) => row.transaction.accountId)).size,
-    [filteredRows],
-  )
-  const instrumentsInFilteredJournal = useMemo(
-    () =>
-      new Set(
-        filteredRows
-          .map((row) => row.transaction.instrumentId)
-          .filter((instrumentId): instrumentId is string => instrumentId != null),
-      ).size,
-    [filteredRows],
-  )
-  const latestTradeDateInFilteredJournal = useMemo(
-    () =>
-      filteredRows.reduce<string | null>(
-        (latest, row) =>
-          latest == null || row.transaction.tradeDate > latest ? row.transaction.tradeDate : latest,
-        null,
-      ),
-    [filteredRows],
-  )
 
   const rawSubmitErrorMessage = createTransactionMutation.error?.message ?? updateTransactionMutation.error?.message ?? null
   const submitErrorMessage = rawSubmitErrorMessage == null
@@ -318,13 +286,14 @@ export function TransactionJournal({
   const openComposerWithDraft = useCallback((draft: TransactionComposerDraft | null) => {
     setPendingDeleteTransactionId(null)
     setEditingTransactionId(null)
-    setShowSettlementDateField(false)
-    setHasCustomSettlementDate(false)
+    const customDate = !!draft?.settlementDate && draft.settlementDate !== draft.tradeDate
+    setShowSettlementDateField(customDate)
+    setHasCustomSettlementDate(customDate)
     setGrossAmountMode(draft?.grossAmount ? 'manual' : 'auto')
     const initialForm = createInitialTransactionForm()
     const draftInstrument = draft?.instrumentId ? instrumentOptions.find((i) => i.id === draft.instrumentId) : null
     const defaultUnitPrice = draft?.unitPrice ?? (draftInstrument?.kind === 'BOND_EDO' ? '100' : initialForm.unitPrice)
-    setForm({
+    const draftForm = {
       ...initialForm,
       accountId: draft?.accountId ?? initialForm.accountId,
       instrumentId: draft?.instrumentId ?? initialForm.instrumentId,
@@ -339,7 +308,9 @@ export function TransactionJournal({
       currency: draft?.currency ?? initialForm.currency,
       fxRateToPln: draft?.fxRateToPln ?? initialForm.fxRateToPln,
       notes: draft?.notes ?? initialForm.notes,
-    })
+    }
+    setOriginal(draftForm)
+    setForm(draftForm)
     setShowComposer(true)
   }, [instrumentOptions])
 
@@ -427,7 +398,7 @@ export function TransactionJournal({
       (requiresInstrument && !isWholeQuantity(form.quantity)) ||
       (form.type === 'SELL' &&
         (selectedSellAvailableQuantity == null || sellQuantityExceedsAvailable)) ||
-      (form.type === 'REDEEM' && redeemPreview.unmatchedQuantity > 0)
+      (form.type === 'REDEEM' && (!selectedRedeemLots.length || lotsQuery.isError || lotsQuery.isFetching || redeemPreview.unmatchedQuantity > 0))
     ) {
       return
     }
@@ -474,7 +445,7 @@ export function TransactionJournal({
     setGrossAmountMode('manual')
     setPendingDeleteTransactionId(null)
     setEditingTransactionId(transaction.id)
-    setForm({
+    const savedForm = {
       accountId: transaction.accountId,
       instrumentId: transaction.instrumentId ?? '',
       type: transaction.type,
@@ -488,7 +459,9 @@ export function TransactionJournal({
       currency: transaction.currency,
       fxRateToPln: transaction.fxRateToPln ?? '',
       notes: transaction.notes,
-    })
+    }
+    setOriginal(savedForm)
+    setForm(savedForm)
   }
 
   function resetForm() {
@@ -648,65 +621,87 @@ export function TransactionJournal({
     setCurrentPage(1)
   }
 
-  function requestDeleteTransaction(transactionId: string) {
-    setPendingDeleteTransactionId(transactionId)
-  }
-
-  function cancelDeleteTransaction() {
-    setPendingDeleteTransactionId(null)
-  }
-
   function confirmDeleteTransaction(transactionId: string) {
     deleteTransactionMutation.mutate(transactionId, {
       onSuccess: () => {
-        setPendingDeleteTransactionId(null)
+        closeDetails()
       },
     })
   }
 
   return (
     <>
-      <div
-        className="space-y-4"
-        role="tabpanel"
-        id="transactions-workspace-panel-journal"
-        aria-labelledby="transactions-workspace-tab-journal"
-      >
-        {selected && !composerOpen && (
+        {selected && transaction && !composerOpen && (
           <Modal open onClose={closeDetails} title={t('ui.details')}>
             <div className="space-y-3">
-              <h3>{labelTransactionType(selected.transaction.type)} · {formatDate(selected.transaction.tradeDate)}</h3>
-              <p>{selected.accountName} · {selected.instrumentName}</p>
-              <strong>{formatCurrency(selected.transaction.grossAmount, selected.transaction.currency)}</strong>
-              <p>{selected.transaction.notes}</p>
-              <p className="text-sm text-ui-text-secondary">{t('journal.created')} {formatDateTime(selected.transaction.createdAt)}</p>
-              <p className="text-xs text-ui-text-muted">{selected.transaction.id}</p>
+              <h3>{labelTransactionType(transaction.type)} · {formatDate(transaction.tradeDate)}</h3>
+              <p>{selected.accountName}{selected.instrumentName && ' · ' + selected.instrumentName}</p>
+              {transaction.tradeDate > portfolioDay && <p className="text-ui-highlight">{t('journal.scheduled')} · {t('journal.scheduledHint')}</p>}
+              {transaction.settlementDate && <p>{t('journal.settlementDate')} · {formatDate(transaction.settlementDate)}</p>}
+              <strong>{formatCurrency(transaction.grossAmount, transaction.currency)}</strong>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {transaction.quantity ? (
+                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
+                    {t('journal.qtyBadge')} {formatNumber(transaction.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })}
+                  </span>
+                ) : null}
+                {transaction.unitPrice ? (
+                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
+                    {t('journal.pxBadge')} {formatCurrency(transaction.unitPrice, transaction.currency)}
+                  </span>
+                ) : null}
+                {Number(transaction.feeAmount) !== 0 ? (
+                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
+                    {t('journal.feeBadge')} {formatCurrency(transaction.feeAmount, transaction.currency)}
+                  </span>
+                ) : null}
+                {Number(transaction.taxAmount) !== 0 ? (
+                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
+                    {t('journal.taxBadge')} {formatCurrency(transaction.taxAmount, transaction.currency)}
+                  </span>
+                ) : null}
+                {transaction.fxRateToPln ? (
+                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
+                    fx {formatNumber(transaction.fxRateToPln, { maximumFractionDigits: 6, minimumFractionDigits: 0 })}
+                  </span>
+                ) : null}
+              </div>
+              <p>{transaction.notes}</p>
+              <p className="text-sm text-ui-text-secondary">{t('journal.created')} {formatDateTime(transaction.createdAt)}</p>
+              <p className="text-xs text-ui-text-muted">{transaction.id}</p>
+              <div className="flex flex-wrap gap-2">
               <button type="button" className={btnPrimary} onClick={() => {
                 closeDetails()
                 startEditing(selected.transaction)
               }}>{t('journal.editTransaction')}</button>
+              {pendingDeleteTransactionId !== transaction.id && (
+                <button
+                  type="button"
+                  className={btnDanger}
+                  onClick={() => setPendingDeleteTransactionId(transaction.id)}
+                  disabled={deleteTransactionMutation.isPending}
+                >
+                  {t('journal.delete')}
+                </button>
+              )}
+            </div>
+
+            {pendingDeleteTransactionId === transaction.id && (
+              <DangerConfirmInline
+                title={formatMessage(t('journal.deleteConfirmTitle'), { type: labelTransactionType(transaction.type), date: transaction.tradeDate })}
+                description={t('journal.deleteDescription')}
+                confirmLabel={t('journal.deleteTransaction')}
+                confirmPendingLabel={t('journal.deleting')}
+                isPending={deleteTransactionMutation.isPending}
+                onCancel={() => setPendingDeleteTransactionId(null)}
+                onConfirm={() => confirmDeleteTransaction(transaction.id)}
+              />
+            )}
+            {deleteErrorMessage && <p role="alert" className="text-ui-danger">{deleteErrorMessage}</p>}
             </div>
           </Modal>
         )}
-        <TransactionJournalSummary
-          hasActiveJournalFilters={hasActiveJournalFilters}
-          sortedRowCount={sortedRows.length}
-          journalRowCount={journalRows.length}
-          accountsInFilteredJournal={accountsInFilteredJournal}
-          pagedRowCount={pagedRows.length}
-          instrumentsInFilteredJournal={instrumentsInFilteredJournal}
-          latestTradeDateInFilteredJournal={latestTradeDateInFilteredJournal}
-          onToggleComposer={() => {
-            if (composerOpen) {
-              closeComposer()
-            } else {
-              openComposerForCreate()
-            }
-          }}
-          onResetJournalFilters={resetJournalFilters}
-        />
-
-        <TransactionJournalComposer
+        {composerOpen && <TransactionJournalComposer
           open={composerOpen}
           editingTransactionId={editingTransactionId}
           form={form}
@@ -722,13 +717,17 @@ export function TransactionJournal({
           selectedRedeemLots={selectedRedeemLots}
           redeemPreview={redeemPreview}
           isHoldingsLoading={lotsQuery.isLoading}
+          refreshingLots={lotsQuery.isFetching}
           holdingsErrorMessage={holdingsErrorMessage}
           redeemableEdoHoldingsCount={redeemableInstrumentIds.size}
           hasSelectedRedeemHolding={selectedRedeemLots.length > 0}
           createPending={createTransactionMutation.isPending}
           updatePending={updateTransactionMutation.isPending}
           submitErrorMessage={submitErrorMessage}
-          onClose={closeComposer}
+          onClose={() => {
+            if (createTransactionMutation.isPending || updateTransactionMutation.isPending) return
+            if (!dirty || window.confirm(t('ui.discard'))) closeComposer()
+          }}
           onSubmit={handleSubmit}
           onAccountChange={handleAccountChange}
           onTypeChange={handleTypeChange}
@@ -746,8 +745,7 @@ export function TransactionJournal({
           onOpenSettlementDateField={openSettlementDateField}
           onResetSettlementDateToTradeDate={resetSettlementDateToTradeDate}
           onSettlementDateChange={handleSettlementDateChange}
-        />
-      </div>
+        />}
 
       <TransactionJournalReview
         transactions={transactions}
@@ -760,17 +758,12 @@ export function TransactionJournal({
         currencyOptions={currencyOptions}
         currentPage={currentPage}
         totalPages={totalPages}
-        pendingDeleteTransactionId={pendingDeleteTransactionId}
-        deletePending={deleteTransactionMutation.isPending}
-        deleteErrorMessage={deleteErrorMessage}
         onUpdateJournalFilter={updateJournalFilter}
         onResetJournalFilters={resetJournalFilters}
         onSetCurrentPage={setCurrentPage}
         onOpenComposerForCreate={openComposerForCreate}
         onStartEditing={startEditing}
-        onRequestDeleteTransaction={requestDeleteTransaction}
-        onCancelDeleteTransaction={cancelDeleteTransaction}
-        onConfirmDeleteTransaction={confirmDeleteTransaction}
+        onDetails={id => navigate({ search: new URLSearchParams({ entry: id }).toString() }, { replace: true })}
       />
     </>
   )
