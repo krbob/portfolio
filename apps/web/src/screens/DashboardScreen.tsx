@@ -4,9 +4,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { PortfolioOverview } from '../api/read-model'
 import { PortfolioValueChart } from '../components/charts'
 import { SegmentedControl } from '../components/ui'
-import { useAccounts, useInstruments, useTransactions } from '../hooks/use-write-model'
-import { formatCurrency, formatCurrencyPln, formatDate, formatPercent, formatSignedCurrencyPln } from '../lib/format'
-import { labelTransactionType } from '../lib/labels'
+import { useTransactions } from '../hooks/use-write-model'
+import { formatCurrencyPln, formatDate, formatPercent, formatSignedCurrencyPln } from '../lib/format'
 import { labelPortfolioValuationBasis } from '../lib/portfolio-presentation'
 import { useI18n } from '../lib/i18n'
 import { btnPrimary, btnSecondary } from '../lib/styles'
@@ -20,7 +19,8 @@ import { usePortfolioAlerts, usePortfolioAllocation, usePortfolioOverview, usePo
 import { t } from '../lib/messages'
 import { appRoutes } from '../lib/routes'
 import { isMarketValuationState } from '../lib/valuation'
-import { DashboardTargetDriftCard } from './dashboard/DashboardSections'
+import { DashboardTargetDriftCard, TargetStatus } from './dashboard/DashboardSections'
+import { ActivityList, splitActivity } from './dashboard/ActivityList'
 
 export function DashboardScreen() {
   const overviewQuery = usePortfolioOverview()
@@ -86,11 +86,7 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
   const alerts = usePortfolioAlerts()
   const stale = useStaleMarketDataAlert()
   const transactions = useTransactions()
-  const accounts = useAccounts()
-  const instruments = useInstruments()
-  const recent = useMemo(() => [...(transactions.data ?? [])]
-    .sort((a, b) => b.tradeDate.localeCompare(a.tradeDate) || b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 5), [transactions.data])
+  const { recent, upcoming } = useMemo(() => splitActivity(transactions.data ?? [], day), [transactions.data, day])
   const period = returns.data?.periods.find(item => item.key === (range === '1Y' ? 'ONE_YEAR' : range))
   const points = useMemo(() => {
     const all = history.data?.points ?? []
@@ -126,7 +122,10 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
   return (
     <div className="dashboard">
       <section className="balance">
-        <h2>{t(isBook ? 'ui.book' : overview.valuationState === 'PARTIALLY_VALUED' ? 'ui.partial' : overview.valuationState === 'STALE' ? 'ui.stale' : 'ui.value')}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2>{t(isBook ? 'ui.book' : overview.valuationState === 'PARTIALLY_VALUED' ? 'ui.partial' : overview.valuationState === 'STALE' ? 'ui.stale' : 'ui.value')}</h2>
+          <div className="mobile-target"><TargetStatus allocation={allocation.isError ? undefined : allocation.data} /></div>
+        </div>
         <strong>{formatCurrencyPln(value)}</strong>
         <details className="rounded-lg">
           <summary className={tone(daily)}>
@@ -181,18 +180,13 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
             <Link className="ml-auto inline-flex min-h-11 items-center text-ui-action" to={appRoutes.performance + '?period=' + range}>{t('performance.title')} →</Link>
           </div>
         </section>
-        <DashboardTargetDriftCard allocation={allocation.data} isLoading={allocation.isLoading} isError={allocation.isError} onRetry={() => void allocation.refetch()} />
-        <section className="recent">
-          <h2>{t('ui.recent')}</h2>
-          {recent.map(row => <Link key={row.id} to={appRoutes.transactions + '?entry=' + row.id}>
-            <time>{formatDate(row.tradeDate)}</time>
-            <span>{labelTransactionType(row.type)} {row.tradeDate > day && t('journal.scheduled')}</span>
-            <span>{instruments.data?.find(i => i.id === row.instrumentId)?.symbol || accounts.data?.find(a => a.id === row.accountId)?.name}</span>
-            <strong>{formatCurrency(row.grossAmount, row.currency)}</strong>
-          </Link>)}
+        <div className="overview-side">
+          <DashboardTargetDriftCard allocation={allocation.data} isLoading={allocation.isLoading} isError={allocation.isError} onRetry={() => void allocation.refetch()} />
+          {recent.length > 0 && <ActivityList kind="recent" rows={recent} />}
           {transactions.isError && <button className={btnSecondary} onClick={() => void transactions.refetch()}>{t('common.retry')}</button>}
-          {!recent.length && <Link to={appRoutes.transactions}>{t('layout.quickAddTransaction')}</Link>}
-        </section>
+          {transactions.data?.length === 0 && <Link to={appRoutes.transactions}>{t('layout.quickAddTransaction')}</Link>}
+        </div>
+        {upcoming.length > 0 && <ActivityList kind="upcoming" rows={upcoming} />}
       </div>
       <StaleMarketDataAlert alert={stale.alert} />
       <PortfolioAlertsPanel alerts={attention} isLoading={alerts.isLoading} isError={alerts.isError} onRetry={() => void alerts.refetch()} />

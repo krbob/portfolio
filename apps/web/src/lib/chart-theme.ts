@@ -1,4 +1,6 @@
-import { ColorType } from 'lightweight-charts'
+import { ColorType, type PriceFormatCustom } from 'lightweight-charts'
+import { formatNumber } from './format'
+import { getActiveLocaleTag } from './i18n'
 
 type ChartAttributionRuntimeFlag = boolean | string | undefined
 
@@ -119,8 +121,22 @@ function withAlpha(color: string, alpha: number, fallback: string): string {
   return rgb ? `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})` : fallback
 }
 
+// Keep the scale compact without rounding the crosshair or last value to whole units.
+export function chartPriceFormat(unit: 'PLN' | 'USD' | 'AU' | 'index' | 'percent') {
+  const maximumFractionDigits = unit === 'AU' ? 4 : 2
+  const suffix = unit === 'percent' ? '%' : ''
+  return {
+    type: 'custom',
+    minMove: unit === 'AU' ? 0.0001 : 0.01,
+    formatter: (value: number) => formatNumber(value, { maximumFractionDigits }) + suffix,
+    tickmarksFormatter: (ticks: number[]) => ticks.map(value =>
+      formatNumber(value, { minimumFractionDigits: 0, maximumFractionDigits }) + suffix),
+  } satisfies PriceFormatCustom
+}
+
 export function createPortfolioChartOptions(width: number, height: number) {
   return {
+    localization: { locale: getActiveLocaleTag(), dateFormat: 'dd MMM yyyy' },
     layout: {
       background: { type: ColorType.Solid, color: 'transparent' },
       textColor: chartPalette.text,

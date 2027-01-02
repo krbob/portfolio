@@ -85,7 +85,7 @@ export function ImportPreviewPanel({
       <div className="space-y-2">
         {rows.map((row) => (
           <article
-            className="flex flex-wrap items-center justify-between rounded-lg border border-zinc-800/50 px-4 py-3"
+            className="status-heading rounded-lg border border-zinc-800/50 px-4 py-3"
             key={`${row.rowNumber}-${row.status}`}
           >
             <div>

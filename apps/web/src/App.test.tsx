@@ -441,7 +441,7 @@ describe('App', () => {
     expect(screen.getByText(/previous close comparison is incomplete/i)).toBeInTheDocument()
     expect(await screen.findByText(/valuation basis/i)).toBeInTheDocument()
     expect(await screen.findByText(/within.*±5\.00 pp.*tolerance/i)).toBeInTheDocument()
-    expect(await screen.findByText(/80% \/ 80%/)).toBeInTheDocument()
+    expect(await screen.findByText(/79\.52% \/ 80%/)).toHaveTextContent('-0.48 pp')
   })
 
   it('keeps the previous close in details when an older API does not include daily returns', async () => {

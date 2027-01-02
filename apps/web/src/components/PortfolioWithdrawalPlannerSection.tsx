@@ -334,7 +334,7 @@ function AccountPlanCard({ plan, index }: { plan: PortfolioWithdrawalAccountPlan
         </strong>
       </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
+      <dl className="summary-metrics mt-4">
         <CompactMetric label={t('withdrawals.currentValue')} value={formatCurrencyPln(plan.currentValuePln)} />
         <CompactMetric label={t('withdrawals.projectedValue')} value={formatCurrencyPln(plan.projectedValuePln)} />
         <CompactMetric label={t('withdrawals.cashUsed')} value={formatCurrencyPln(plan.cashUsedPln)} />
@@ -348,7 +348,7 @@ function AccountPlanCard({ plan, index }: { plan: PortfolioWithdrawalAccountPlan
         {plan.sales.every((sale) => Number(sale.amountPln) <= 0) ? (
           <p className="mt-1 text-sm text-ui-text-muted">{t('withdrawals.noSales')}</p>
         ) : (
-          <ul className="mt-2 flex flex-wrap gap-2">
+          <ul className="badge-group mt-2">
             {plan.sales.filter((sale) => Number(sale.amountPln) > 0).map((sale) => (
               <li key={`${sale.assetClass}-${sale.amountPln}`}>
                 <Badge variant={assetClassBadgeVariant(sale.assetClass)}>
@@ -367,7 +367,7 @@ function CompactMetric({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs text-ui-text-muted">{label}</dt>
-      <dd className="mt-1 text-sm font-medium text-ui-text tabular-nums">{value}</dd>
+      <dd className="text-sm font-medium text-ui-text tabular-nums">{value}</dd>
     </div>
   )
 }

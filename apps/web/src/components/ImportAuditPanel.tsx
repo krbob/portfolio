@@ -75,7 +75,7 @@ export function ImportAuditPanel({
             const metadataSummary = buildAuditMetadataSummary(event.metadata, language)
             return (
               <article className="rounded-lg border border-zinc-800/50 p-3" key={event.id}>
-                <div className="flex items-center justify-between">
+                <div className="status-heading">
                   <div>
                     <strong className="text-sm font-medium text-zinc-200">{formatAuditEventTitle(event.action)}</strong>
                     <p className="text-xs text-zinc-400">

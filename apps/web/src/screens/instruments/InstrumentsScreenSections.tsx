@@ -123,7 +123,7 @@ export function InstrumentDetailsCard({
             {holdings.map((holding) => (
               <div
                 key={`${holding.accountId}-${holding.instrumentId}`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 px-4 py-3"
+                className="value-row rounded-2xl border border-zinc-800 bg-zinc-950/40 px-4 py-3"
               >
                 <div>
                   <p className="font-medium text-zinc-100">{holding.accountName}</p>
@@ -157,7 +157,7 @@ export function InstrumentDetailsCard({
             {edoLots.map((lot) => (
               <div
                 key={`${lot.accountId}-${lot.purchaseDate}-${lot.quantity}`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 px-4 py-3"
+                className="value-row rounded-2xl border border-zinc-800 bg-zinc-950/40 px-4 py-3"
               >
                 <div>
                   <p className="font-medium text-zinc-100">{lot.accountName}</p>

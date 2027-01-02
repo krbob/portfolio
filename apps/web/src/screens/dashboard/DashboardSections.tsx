@@ -10,6 +10,15 @@ import { formatMessage, t } from '../../lib/messages'
 import { appRoutes } from '../../lib/routes'
 import { btnSecondary, card } from '../../lib/styles'
 
+export function TargetStatus({ allocation }: { allocation?: PortfolioAllocationSummary }) {
+  if (!allocation) return <Badge>{t('ui.targetUnknown')}</Badge>
+  if (!allocation.configured) return <Badge>{t('ui.noTarget')}</Badge>
+  if (allocation.valuationState !== 'MARK_TO_MARKET') return <Badge>{t('ui.targetUnknown')}</Badge>
+  return allocation.breachedBucketCount > 0
+    ? <Badge variant="warning">{t('ui.targetMissed')}</Badge>
+    : <Badge variant="success">{t('ui.targetMet')}</Badge>
+}
+
 export function DashboardTargetDriftCard({
   allocation,
   isLoading,
@@ -28,7 +37,7 @@ export function DashboardTargetDriftCard({
 
   return (
     <div className={card}>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="status-heading mb-3">
         <div>
           <h3 className="font-semibold">{t('ui.allocation')}</h3>
           {allocation?.valuationState && allocation.valuationState !== 'MARK_TO_MARKET' ? (
@@ -76,7 +85,7 @@ export function DashboardTargetDriftCard({
           <RecommendationHero allocation={allocation} />
           <div className="flex flex-col gap-3">
             <p className="text-xs text-ui-text-secondary">
-              ±{formatPercent(allocation.toleranceBandPctPoints, { maximumFractionDigits: 2, suffix: ' pp' })} {t('dashboardSections.toleranceMeta')} · {allocation.breachedBucketCount} {t('dashboardSections.outsideBand')}
+              ±{formatPercent(allocation.toleranceBandPctPoints, { suffix: '\u00a0pp' })} {t('dashboardSections.toleranceMeta')} · {allocation.breachedBucketCount} {t('dashboardSections.outsideBand')}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {!inlinePlanner && <button
@@ -111,7 +120,7 @@ export function DashboardTargetDriftCard({
 function RecommendationHero({ allocation }: { allocation: PortfolioAllocationSummary }) {
   const amount = formatCurrencyPln(allocation.recommendedContributionPln)
   const assetClass = allocation.recommendedAssetClass ? labelAssetClass(allocation.recommendedAssetClass) : ''
-  const band = formatPercent(allocation.toleranceBandPctPoints, { maximumFractionDigits: 2, suffix: ' pp' })
+  const band = formatPercent(allocation.toleranceBandPctPoints, { suffix: '\u00a0pp' })
 
   let hero: string
   let subtitle: string | null = null
@@ -150,6 +159,10 @@ const bucketColor: Record<string, string> = {
   CASH: 'bg-zinc-500',
 }
 
+function formatWeight(weight: number) {
+  return formatPercent(weight, { maximumFractionDigits: Number.isInteger(weight) ? 0 : 2 })
+}
+
 function AllocationBucketBar({
   bucket,
   recommendedAction,
@@ -180,9 +193,9 @@ function AllocationBucketBar({
         />
       </div>
       <span className={clsx('text-right text-xs tabular-nums', withinTolerance ? 'text-zinc-400' : 'text-amber-400')}>
-        {formatPercent(actual, { maximumFractionDigits: 0 })}
-        {bucket.targetWeightPct != null && <> / {formatPercent(target, { maximumFractionDigits: 0 })}</>}
-        {bucket.driftPctPoints != null && <span className="ml-2">{formatPercent(bucket.driftPctPoints, { signed: true, suffix: ' pp' })}</span>}
+        {formatWeight(actual)}
+        {bucket.targetWeightPct != null && <> / {formatWeight(target)}</>}
+        {bucket.driftPctPoints != null && <span className="ml-2">{formatPercent(bucket.driftPctPoints, { signed: true, suffix: '\u00a0pp' })}</span>}
       </span>
       {adjustment ? (
         <span className={clsx('col-span-2 text-xs tabular-nums', adjustmentToneColor[adjustment.tone])}>

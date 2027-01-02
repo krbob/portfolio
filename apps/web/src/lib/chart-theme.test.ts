@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { resolveChartPalette, resolveShowChartAttribution } from './chart-theme'
+import { chartPriceFormat, resolveChartPalette, resolveShowChartAttribution } from './chart-theme'
+import { getActiveLocaleTag } from './i18n'
 
 describe('chart theme', () => {
+  it('uses the app locale on chart axes and keeps full precision on the crosshair', () => {
+    const number = new Intl.NumberFormat(getActiveLocaleTag(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    const money = chartPriceFormat('PLN')
+    expect(money.formatter(23456.78)).toBe(number.format(23456.78))
+    expect(money.tickmarksFormatter([200, 200.01])).toEqual(['200', number.format(200.01)])
+    expect(chartPriceFormat('percent').formatter(31.95)).toBe(number.format(31.95) + '%')
+    expect(chartPriceFormat('AU').formatter(0.166667)).toMatch(/^0[,.]1667$/)
+  })
+
   it('resolves chart colors from the public semantic and component token layers', () => {
     const values: Record<string, string> = {
       '--ui-chart-series-1': '#123456',

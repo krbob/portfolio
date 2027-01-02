@@ -134,7 +134,7 @@ export function Modal({ open, onClose, title, children, footer, variant, size = 
         onClick={(event) => event.stopPropagation()}
         onTransitionEnd={handleTransitionEnd}
       >
-        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-6 py-4">
           <h3 id={titleId} className="text-lg font-semibold">{title}</h3>
           <button
             type="button"
