@@ -143,3 +143,10 @@ it.each(['history/daily', 'returns'])('withholds previous-scope data when %s fin
   expect(latestValue()).toContain('120')
   client.clear()
 })
+
+it('uses API boundaries even when the history preview has a newer last point', () => {
+  const points = ['2023-02-27', '2023-02-28', '2023-03-01', '2024-02-29', '2024-03-01'].map(date => ({ ...historyPoint, date }))
+  const window = { from: '2023-02-28', until: '2024-02-29' }
+  expect(filterByPeriod(points, '1Y', window)).toEqual(points.slice(1, 4))
+  expect(filterByPeriod(points.slice(0, 4), '1Y')).toEqual(points.slice(1, 4))
+})

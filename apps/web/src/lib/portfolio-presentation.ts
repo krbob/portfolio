@@ -1,12 +1,22 @@
-import type { PortfolioOverview } from '../api/read-model'
+import type { PortfolioAccountSummary, PortfolioOverview } from '../api/read-model'
 import {
   missingDataLabel,
   notApplicableLabel,
 } from './availability'
-import { formatNumber, formatPercent, formatSignedCurrencyPln } from './format'
+import { formatCurrencyBreakdown, formatCurrencyPln, formatNumber, formatPercent, formatSignedCurrencyPln } from './format'
 import type { UiLanguage } from './i18n'
-import { formatMessage, tFor } from './messages'
+import { formatMessage, t, tFor } from './messages'
 import { badgeVariants } from './styles'
+import { cashComplete, contributionsComplete } from './valuation'
+
+export function formatBalance(summary: PortfolioOverview | PortfolioAccountSummary, kind: 'cash' | 'contributions') {
+  const cash = kind === 'cash'
+  if (cash ? cashComplete(summary) : contributionsComplete(summary)) {
+    return formatCurrencyPln(cash ? summary.cashBalancePln : summary.netContributionsPln)
+  }
+  const native = formatCurrencyBreakdown(cash ? summary.cashBalances : summary.netContributionBalances)
+  return native ? native + ' · ' + t('ui.missingRate') : t('ui.missingRate')
+}
 
 interface PortfolioGainDescriptionOptions {
   cashExcluded?: boolean
@@ -33,8 +43,8 @@ export function calculateGainPct(
   return ((current - book) / book) * 100
 }
 
-export function formatPortfolioGainDisplay(value: number, valuedHoldingCount: number, language: UiLanguage) {
-  if (valuedHoldingCount === 0) {
+export function formatPortfolioGainDisplay(value: number | null, valuedHoldingCount: number, language: UiLanguage) {
+  if (value == null || valuedHoldingCount === 0) {
     return missingDataLabel(language)
   }
 
@@ -117,7 +127,7 @@ export function describeHoldingGainValue(
     return tFor('presentation.noMarketValuationHoldings', lang)
   }
 
-  return formatSignedCurrencyPln(value ?? 0)
+  return formatSignedCurrencyPln(value)
 }
 
 export function formatHoldingGainPreview(value: string | number | null | undefined, language: UiLanguage) {

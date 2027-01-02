@@ -42,6 +42,7 @@ import net.bobinski.portfolio.api.persistence.inmemory.InMemoryPortfolioTargetRe
 import net.bobinski.portfolio.api.persistence.inmemory.InMemoryReadModelCacheRepository
 import net.bobinski.portfolio.api.persistence.inmemory.InMemoryTransactionRepository
 import net.bobinski.portfolio.api.readmodel.config.ReadModelRefreshConfig
+import net.bobinski.portfolio.api.route.PortfolioReturnsResponse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -116,6 +117,8 @@ class ReadModelRefreshServiceTest {
 
         val healthySnapshots = fixture.readModelCacheRepository.list().associateBy { it.cacheKey }
         assertEquals(setOf(HISTORY_CACHE_KEY, RETURNS_CACHE_KEY), healthySnapshots.keys)
+        val savedReturns = Json.decodeFromString<PortfolioReturnsResponse>(healthySnapshots.getValue(RETURNS_CACHE_KEY).payloadJson)
+        assertEquals(true, savedReturns.returnInputsComplete, "Refresh must preserve the same coverage flag as the returns route.")
         assertEquals(
             fixture.descriptorService.dailyHistoryDescriptor().sourceUpdatedAt,
             healthySnapshots.getValue(HISTORY_CACHE_KEY).sourceUpdatedAt,

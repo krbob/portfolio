@@ -1320,7 +1320,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^returns$/i }))
 
     expect(await screen.findByText(/returns are temporarily unavailable/i)).toBeInTheDocument()
-    expect(await screen.findByText(/instead of pretending they are 0\.00%/i)).toBeInTheDocument()
+    expect(await screen.findByText(/check exchange rates and data freshness/i)).toBeInTheDocument()
   })
 
   it('shows a value-change bridge for the selected performance period', async () => {
@@ -1585,15 +1585,15 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: /value-change bridge/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'MAX' }))
     expect(screen.getByText(/deposits \/ withdrawals/i)).toBeInTheDocument()
     expect(screen.getByText(/interest \/ coupons/i)).toBeInTheDocument()
     expect(screen.getByText(/^market \+ fx$/i)).toBeInTheDocument()
     expect(screen.getByText(/net investment result/i)).toBeInTheDocument()
-    expect(screen.getAllByText((_, element) => element?.textContent?.includes('2025-01-01') ?? false).length).toBeGreaterThan(0)
-    expect(screen.getAllByText((_, element) => element?.textContent?.includes('2026-03-13') ?? false).length).toBeGreaterThan(0)
-    expect(screen.getAllByText((content) => content.includes('1,325.00')).length).toBeGreaterThan(0)
-    expect(screen.getAllByText((content) => content.includes('175.00')).length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'MAX' }))
+    expect(screen.queryByRole('heading', { name: /value-change bridge/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/175\.00/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/14\.00%/)).not.toBeInTheDocument()
     expect(screen.getByText(/transactions without fx rate omitted from the bridge: 2/i)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '1Y' }))

@@ -13,6 +13,7 @@ import { formatCurrencyPln } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { labelAssetClass, labelInstrumentKind, labelValuationSource } from '../lib/labels'
 import { t } from '../lib/messages'
+import { holdingValue } from '../lib/valuation'
 import { usePersistentState } from '../lib/persistence'
 import {
   describeHoldingGainRate,
@@ -48,7 +49,8 @@ function InstrumentsPageHeaderContent() {
   const catalog = useMemo(() => instrumentsQuery.data ?? [], [instrumentsQuery.data])
   const holdings = useMemo(() => holdingsQuery.data ?? [], [holdingsQuery.data])
   const rows = useMemo(() => buildInstrumentRows(catalog, holdings), [catalog, holdings])
-  const totalValuePln = rows.reduce((sum, row) => sum + row.totalCurrentValuePln, 0)
+  const totalValuePln = rows.some(row => row.totalCurrentValuePln == null)
+    ? null : rows.reduce((sum, row) => sum + parsePortfolioNumber(row.totalCurrentValuePln), 0)
 
   if (instrumentsQuery.isLoading || holdingsQuery.isLoading || rows.length === 0) {
     return null
@@ -85,7 +87,7 @@ export function InstrumentsManagement() {
   const selectedHoldings = useMemo(
     () => holdings
       .filter((holding) => holding.instrumentId === selectedRow?.instrument.id)
-      .sort((left, right) => parsePortfolioNumber(right.currentValuePln ?? right.bookValuePln) - parsePortfolioNumber(left.currentValuePln ?? left.bookValuePln)),
+      .sort((left, right) => parsePortfolioNumber(holdingValue(right)) - parsePortfolioNumber(holdingValue(left))),
     [holdings, selectedRow?.instrument.id],
   )
 
@@ -241,7 +243,7 @@ export function InstrumentsManagement() {
                           <td className={tdRight}>
                             <div>
                               <p className={`tabular-nums ${
-                                row.valuedHoldingCount === 0
+                                row.totalUnrealizedGainPln == null || row.valuedHoldingCount === 0
                                   ? 'text-zinc-400'
                                   : row.totalUnrealizedGainPln >= 0
                                     ? 'text-emerald-400'

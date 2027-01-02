@@ -6,7 +6,7 @@ import { PortfolioValueChart } from '../components/charts'
 import { SegmentedControl } from '../components/ui'
 import { useTransactions } from '../hooks/use-write-model'
 import { formatCurrencyPln, formatDate, formatPercent, formatSignedCurrencyPln } from '../lib/format'
-import { labelPortfolioValuationBasis } from '../lib/portfolio-presentation'
+import { formatBalance, labelPortfolioValuationBasis } from '../lib/portfolio-presentation'
 import { useI18n } from '../lib/i18n'
 import { btnPrimary, btnSecondary } from '../lib/styles'
 import { usePortfolioDay } from '../lib/portfolio-day'
@@ -18,7 +18,7 @@ import { useStaleMarketDataAlert } from '../hooks/use-stale-market-data-alert'
 import { usePortfolioAlerts, usePortfolioAllocation, usePortfolioOverview, usePortfolioDailyHistory, usePortfolioReturns } from '../hooks/use-read-model'
 import { t } from '../lib/messages'
 import { appRoutes } from '../lib/routes'
-import { isMarketValuationState } from '../lib/valuation'
+import { cashComplete, investedValue, hasReliableGain, hasReliableReturns, periodAvailable } from '../lib/valuation'
 import { DashboardTargetDriftCard, TargetStatus } from './dashboard/DashboardSections'
 import { ActivityList, splitActivity } from './dashboard/ActivityList'
 
@@ -90,19 +90,19 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
   const period = returns.data?.periods.find(item => item.key === (range === '1Y' ? 'ONE_YEAR' : range))
   const points = useMemo(() => {
     const all = history.data?.points ?? []
-    return period?.from && period.until
-      ? all.filter(point => point.date >= period.from && point.date <= period.until)
-      : filterByPeriod(all, range)
+    return filterByPeriod(all, range, period)
   }, [history.data, period, range])
-  const hasMarket = isMarketValuationState(history.data?.valuationState)
-  const breakdown = hasMarket && !period?.breakdown?.skippedFxTransactionCount ? period?.breakdown : undefined
+  const hasMarket = periodAvailable(hasReliableReturns(history.data, returns.data), period)
+  const breakdown = hasMarket ? period?.breakdown : undefined
   const twr = hasMarket ? period?.nominalPln?.timeWeightedReturn : null
   const result = history.data?.calendarDayResult
   const daily = result?.status === 'AVAILABLE' ? result.amountPln : null
   const savedDay = result?.until !== day || history.isError || history.snapshot?.refreshFailed || history.snapshot?.refreshRequired
   const closeChange = overview.previousCloseComplete && overview.valuationState === 'MARK_TO_MARKET' ? overview.dailyChangePln : null
   const isBook = overview.valuationState === 'BOOK_ONLY'
-  const value = isBook ? overview.totalBookValuePln : overview.totalCurrentValuePln
+  const missingCash = !cashComplete(overview)
+  const value = missingCash ? investedValue(overview)
+    : isBook ? overview.totalBookValuePln : overview.totalCurrentValuePln
   const last = points.at(-1)
   const differentBasis = last && (last.date !== overview.asOf || formatCurrencyPln(last.totalCurrentValuePln) !== formatCurrencyPln(value))
   const actualFrom = period?.from ?? points[0]?.date
@@ -123,10 +123,11 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
     <div className="dashboard">
       <section className="balance">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2>{t(isBook ? 'ui.book' : overview.valuationState === 'PARTIALLY_VALUED' ? 'ui.partial' : overview.valuationState === 'STALE' ? 'ui.stale' : 'ui.value')}</h2>
+          <h2>{t(missingCash ? 'ui.investedOnly' : isBook ? 'ui.book' : overview.valuationState === 'PARTIALLY_VALUED' ? 'ui.partial' : overview.valuationState === 'STALE' ? 'ui.stale' : 'ui.value')}</h2>
           <div className="mobile-target"><TargetStatus allocation={allocation.isError ? undefined : allocation.data} /></div>
         </div>
         <strong>{formatCurrencyPln(value)}</strong>
+        {missingCash && <p className="text-sm text-ui-highlight">{t('accountsScreen.cash')} {formatBalance(overview, 'cash')}</p>}
         <details className="rounded-lg">
           <summary className={tone(daily)}>
             {daily == null ? t(history.isLoading ? 'ui.dayLoading' : 'ui.dayUnavailable') : <>
@@ -170,8 +171,9 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
           </dl>
           {history.isLoading && !points.length ? <div className="h-56 animate-pulse rounded-xl bg-ui-surface" /> :
             history.isError && !points.length ? <ErrorState title={t('dashboardSections.historyUnavailable')} description={t('dashboardSections.historyErrorDescription')} onRetry={() => void history.refetch()} /> :
+            history.data?.missingFxTransactions ? <p className="py-6 text-ui-highlight">{t('ui.missingRate')}</p> :
             points.length ? <>
-              {!hasMarket && <p className="text-sm text-ui-highlight">{labelPortfolioValuationBasis(history.data!.valuationState, language)}</p>}
+              {!hasMarket && <p className="text-sm text-ui-highlight">{history.data!.valuationState === 'MARK_TO_MARKET' ? t('performanceSections.returnsUnavailableTitle') : labelPortfolioValuationBasis(history.data!.valuationState, language)}</p>}
               <PortfolioValueChart compact points={points} valueKey="totalCurrentValuePln" contributionsKey="netContributionsPln" unit="PLN" height={252} />
             </> : <p className="py-6 text-ui-text-secondary">{t('dashboardSections.noHistoryTitle')}</p>}
           {differentBasis && <p className="mt-2 text-xs text-ui-text-secondary">{t('ui.historyBasis')}</p>}
@@ -193,8 +195,8 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
       <details className="my-4 text-sm text-ui-text-secondary">
         <summary>{t('ui.details')}</summary>
         <dl className="results">
-          <div><dt>{t('accountsScreen.cash')}</dt><dd>{formatCurrencyPln(overview.cashBalancePln)}</dd></div>
-          <div><dt>{t('holdings.unrealizedPL')}</dt><dd>{formatSignedCurrencyPln(isMarketValuationState(overview.valuationState) ? overview.totalUnrealizedGainPln : null)}</dd></div>
+          <div><dt>{t('accountsScreen.cash')}</dt><dd>{formatBalance(overview, 'cash')}</dd></div>
+          <div><dt>{t('holdings.unrealizedPL')}</dt><dd>{formatSignedCurrencyPln(hasReliableGain(overview) ? overview.totalUnrealizedGainPln : null)}</dd></div>
           <div><dt>{t('dashboardSections.valuationBasis')}</dt><dd>{labelPortfolioValuationBasis(overview.valuationState, language)}</dd></div>
         </dl>
       </details>

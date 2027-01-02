@@ -203,12 +203,12 @@ class PortfolioReadModelCacheDescriptorServiceTest {
     }
 
     @Test
-    fun `returns descriptor invalidates legacy unqualified cache generation`() {
-        val descriptor = runBlocking {
-            descriptorService(marketDataCacheFingerprint = "enabled=true").returnsDescriptor()
-        }
-
-        assertEquals(15, descriptor.modelVersion / CACHE_VERSION_MODULUS)
+    fun `cached balances and returns pre-dating coverage flags are invalidated`() = runBlocking {
+        val service = descriptorService(marketDataCacheFingerprint = "enabled=true")
+        assertEquals(16, service.returnsDescriptor().modelVersion / CACHE_VERSION_MODULUS)
+        assertEquals(16, service.previewDescriptor("returns").modelVersion / CACHE_VERSION_MODULUS)
+        assertEquals(3, service.overviewDescriptor().modelVersion / CACHE_VERSION_MODULUS)
+        assertEquals(3, service.valuationDescriptor().modelVersion / CACHE_VERSION_MODULUS)
     }
 
     @Test

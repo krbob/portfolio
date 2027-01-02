@@ -39,6 +39,22 @@ describe('TransactionJournalComposer disposal guards', () => {
     expect(screen.getByRole('button', { name: /add transaction/i })).toBeDisabled()
   })
 
+  it('keeps the EDO price and withholds an unconverted lot cost and gain', () => {
+    renderComposer({
+      form: { ...createInitialTransactionForm(), type: 'REDEEM', accountId: 'account-a', instrumentId: 'edo-a' },
+      selectableInstrumentOptions: [edoInstrument],
+      selectedRedeemLots: [{
+        purchaseDate: '2025-01-01', quantity: '10', costBasisComplete: false, costBasisPln: '0',
+        currentValuePln: '1100', unrealizedGainPln: '1100',
+      }],
+      redeemableEdoHoldingsCount: 1,
+      hasSelectedRedeemHolding: true,
+    })
+    expect(screen.getByText(/Missing purchase exchange rate/)).toBeVisible()
+    expect(screen.queryByText(/units · cost/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Current value/)).toHaveTextContent(/1,100.*P.L Unavailable/)
+  })
+
   it('turns the existing redeem shortfall warning into a submit blocker', async () => {
     const initialForm = createInitialTransactionForm()
     renderComposer({
