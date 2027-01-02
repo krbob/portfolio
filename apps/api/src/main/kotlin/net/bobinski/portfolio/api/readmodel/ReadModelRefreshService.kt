@@ -12,8 +12,6 @@ import net.bobinski.portfolio.api.domain.service.AuditLogService
 import net.bobinski.portfolio.api.domain.service.BenchmarkComparison
 import net.bobinski.portfolio.api.domain.service.DrawdownEpisode
 import net.bobinski.portfolio.api.domain.service.DrawdownObservation
-import net.bobinski.portfolio.api.domain.service.PortfolioDailyHistory
-import net.bobinski.portfolio.api.domain.service.PortfolioDailyHistoryPoint
 import net.bobinski.portfolio.api.domain.service.PortfolioDrawdowns
 import net.bobinski.portfolio.api.domain.service.PortfolioHistoryService
 import net.bobinski.portfolio.api.domain.service.PortfolioReadModelCacheDescriptorService
@@ -28,10 +26,8 @@ import net.bobinski.portfolio.api.domain.service.RollingReturnWindow
 import net.bobinski.portfolio.api.notification.PortfolioAlertService
 import net.bobinski.portfolio.api.readmodel.config.ReadModelRefreshConfig
 import net.bobinski.portfolio.api.route.BenchmarkComparisonResponse
-import net.bobinski.portfolio.api.route.BenchmarkStatusResponse
 import net.bobinski.portfolio.api.route.DrawdownEpisodeResponse
 import net.bobinski.portfolio.api.route.DrawdownObservationResponse
-import net.bobinski.portfolio.api.route.PortfolioDailyHistoryPointResponse
 import net.bobinski.portfolio.api.route.PortfolioDailyHistoryResponse
 import net.bobinski.portfolio.api.route.PortfolioDrawdownsResponse
 import net.bobinski.portfolio.api.route.PortfolioReturnPeriodResponse
@@ -41,6 +37,7 @@ import net.bobinski.portfolio.api.route.ReturnMetricResponse
 import net.bobinski.portfolio.api.route.RollingReturnObservationResponse
 import net.bobinski.portfolio.api.route.RollingReturnWindowResponse
 import net.bobinski.portfolio.api.route.isPreferredForCache
+import net.bobinski.portfolio.api.route.toResponse
 import org.slf4j.LoggerFactory
 
 class ReadModelRefreshService(
@@ -212,7 +209,7 @@ class ReadModelRefreshService(
             descriptor = dailyHistoryDescriptor,
             serializer = PortfolioDailyHistoryResponse.serializer()
         ) {
-            dailyHistory.toRefreshResponse()
+            dailyHistory.toResponse()
         }
         readModelCacheService.forceRefresh(
             descriptor = returnsDescriptor,
@@ -260,53 +257,6 @@ enum class ReadModelRefreshTrigger {
     SCHEDULED,
     STARTUP
 }
-
-private fun PortfolioDailyHistory.toRefreshResponse(): PortfolioDailyHistoryResponse = PortfolioDailyHistoryResponse(
-    scope = scope.name,
-    from = from.toString(),
-    until = until.toString(),
-    valuationState = valuationState.name,
-    instrumentHistoryIssueCount = instrumentHistoryIssueCount,
-    referenceSeriesIssueCount = referenceSeriesIssueCount,
-    benchmarkSeriesIssueCount = benchmarkSeriesIssueCount,
-    benchmarkStatuses = benchmarkStatuses.map { status ->
-        BenchmarkStatusResponse(
-            key = status.key,
-            label = status.label,
-            status = status.status.name,
-            issue = status.issue
-        )
-    },
-    missingFxTransactions = missingFxTransactions,
-    unsupportedCorrectionTransactions = unsupportedCorrectionTransactions,
-    points = points.map(PortfolioDailyHistoryPoint::toRefreshResponse)
-)
-
-private fun PortfolioDailyHistoryPoint.toRefreshResponse(): PortfolioDailyHistoryPointResponse = PortfolioDailyHistoryPointResponse(
-    date = date.toString(),
-    totalBookValuePln = totalBookValuePln.toPlainString(),
-    totalCurrentValuePln = totalCurrentValuePln.toPlainString(),
-    netContributionsPln = netContributionsPln.toPlainString(),
-    cashBalancePln = cashBalancePln.toPlainString(),
-    totalCurrentValueUsd = totalCurrentValueUsd?.toPlainString(),
-    netContributionsUsd = netContributionsUsd?.toPlainString(),
-    cashBalanceUsd = cashBalanceUsd?.toPlainString(),
-    totalCurrentValueAu = totalCurrentValueAu?.toPlainString(),
-    netContributionsAu = netContributionsAu?.toPlainString(),
-    cashBalanceAu = cashBalanceAu?.toPlainString(),
-    equityCurrentValuePln = equityCurrentValuePln.toPlainString(),
-    bondCurrentValuePln = bondCurrentValuePln.toPlainString(),
-    cashCurrentValuePln = cashCurrentValuePln.toPlainString(),
-    equityAllocationPct = equityAllocationPct.toPlainString(),
-    bondAllocationPct = bondAllocationPct.toPlainString(),
-    cashAllocationPct = cashAllocationPct.toPlainString(),
-    portfolioPerformanceIndex = portfolioPerformanceIndex?.toPlainString(),
-    portfolioPerformanceIndexUsd = portfolioPerformanceIndexUsd?.toPlainString(),
-    benchmarkIndicesUsd = benchmarkIndicesUsd.mapValues { (_, value) -> value.toPlainString() },
-    benchmarkIndices = benchmarkIndices.mapValues { (_, v) -> v.toPlainString() },
-    activeHoldingCount = activeHoldingCount,
-    valuedHoldingCount = valuedHoldingCount
-)
 
 private fun PortfolioReturns.toRefreshResponse(): PortfolioReturnsResponse = PortfolioReturnsResponse(
     scope = scope.name,

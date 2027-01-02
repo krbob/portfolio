@@ -126,7 +126,7 @@ for (const width of [393, 1920]) {
         await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
         const status = page.getByRole('button', { name: /^Aktualność danych/ })
         await expect(status).toBeVisible()
-        const card = page.getByText('Zmiana dzienna', { exact: true }).locator('..')
+        const card = page.locator('.balance summary')
         await expect(card).toBeVisible()
         const initialCard = (await card.boundingBox())!
         const initialStatus = (await status.boundingBox())!
@@ -246,6 +246,7 @@ async function mockDashboardApi(page: Page, transform?: (url: URL, body: unknown
       body = {
         from: '2026-07-12',
         until: '2026-07-13',
+        calendarDayResult: { from: '2026-07-12', until: '2026-07-13', status: 'AVAILABLE', amountPln: '1000.00', percent: '0.4785' },
         valuationState: 'MARK_TO_MARKET',
         instrumentHistoryIssueCount: 0,
         referenceSeriesIssueCount: 0,

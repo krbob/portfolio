@@ -1289,7 +1289,7 @@ class PortfolioHistoryService(
         if (instrument.kind == InstrumentKind.BOND_EDO) {
             edoLots
                 .filter { it.quantity.signum() > 0 }
-                .all { lot -> historyLoads.priceLookup(EdoLotKey(instrument.id, lot.purchaseDate)).floorEntry(date)?.value != null }
+                .all { lot -> historyLoads.priceLookup(EdoLotKey(instrument.id, lot.purchaseDate)).containsKey(date) }
         } else {
             historyLoads.priceLookup(instrument.id).floorEntry(date)?.value != null
         }

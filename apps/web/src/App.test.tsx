@@ -437,14 +437,14 @@ describe('App', () => {
 
     // Dashboard stat cards
     expect((await screen.findAllByText(/book value/i)).length).toBeGreaterThan(0)
-    expect(await screen.findByText(/daily change/i)).toBeInTheDocument()
-    expect(screen.getByText(/daily change unavailable/i)).toBeInTheDocument()
+    expect(await screen.findByText(/daily return unavailable/i)).toBeInTheDocument()
+    expect(screen.getByText(/previous close comparison is incomplete/i)).toBeInTheDocument()
     expect(await screen.findByText(/valuation basis/i)).toBeInTheDocument()
     expect(await screen.findByText(/within.*±5\.00 pp.*tolerance/i)).toBeInTheDocument()
     expect(await screen.findByText(/80% \/ 80%/)).toBeInTheDocument()
   })
 
-  it('computes daily change from previous close, unaffected by deposits', async () => {
+  it('keeps the previous close in details when an older API does not include daily returns', async () => {
     // Scenario: user deposited 50k today. Overview shows 150k (live, includes deposit).
     // previousCloseValuePln = 148k (same holdings at yesterday's close prices).
     // Daily change = 150k - 148k = +2k (pure price move), NOT +52k.
@@ -538,7 +538,7 @@ describe('App', () => {
     )
 
     // Daily change = 150k - 148k = +2000 (previousClose-based), NOT +52k (150k - 98k history)
-    const dailyChangeCard = await screen.findByText(/daily change/i)
+    const dailyChangeCard = await screen.findByText(/daily return unavailable/i)
     const cardContainer = dailyChangeCard.closest('[class*="rounded"]')!
     expect(cardContainer.textContent).toMatch(/2[,.\s\u00a0]?000/)
     expect(cardContainer.textContent).not.toMatch(/52[,.\s\u00a0]?000/)
@@ -547,7 +547,7 @@ describe('App', () => {
     expect((await screen.findAllByText(/150[,.\s\u00a0]?000/)).length).toBeGreaterThan(0)
   })
 
-  it('shows missing-data label when previousClose is absent from overview', async () => {
+  it('labels unavailable returns without assuming a zero', async () => {
     globalThis.fetch = vi.fn(async (input) => {
       const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
 
@@ -626,8 +626,7 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    // Without previousClose, daily change should show N/A or b/d, not a number
-    const dailyChangeCard = await screen.findByText(/daily change/i)
+    const dailyChangeCard = await screen.findByText(/daily return unavailable/i)
     const cardContainer = dailyChangeCard.closest('[class*="rounded"]')!
     expect(cardContainer.textContent).toMatch(/unavailable/i)
   })

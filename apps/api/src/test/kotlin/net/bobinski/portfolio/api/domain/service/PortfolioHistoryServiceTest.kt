@@ -44,6 +44,57 @@ import java.util.UUID
 class PortfolioHistoryServiceTest {
 
     @Test
+    fun `weekend result includes EDO accrual with the exchange closed and excludes external flows`() = runBlocking {
+        val fixture = historyFixture(Clock.fixed(Instant.parse("2026-03-08T12:00:00Z"), ZoneOffset.UTC))
+        val friday = LocalDate.parse("2026-03-06")
+        val sunday = friday.plusDays(2)
+        val etf = etfInstrument()
+        val edo = edoInstrument()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction(tradeDate = friday))
+        for (instrument in listOf(etf, edo)) {
+            fixture.instrumentRepository.save(instrument)
+            fixture.transactionRepository.save(buyTransaction(instrument.id, feeAmount = "0", tradeDate = friday))
+        }
+        fixture.transactionRepository.save(depositTransaction("500", tradeDate = sunday))
+        fixture.transactionRepository.save(depositTransaction("200", tradeDate = sunday).copy(type = TransactionType.WITHDRAWAL))
+        fixture.historyProvider.values[etf.id] = HistoricalInstrumentValuationResult.Success(
+            prices = listOf(pricePoint("2026-03-06", "100"))
+        )
+        val prices = listOf(pricePoint("2026-03-06", "100"), pricePoint("2026-03-07", "100"), pricePoint("2026-03-08", "100.02"))
+        fixture.edoLotValuationProvider.values[friday] = HistoricalInstrumentValuationResult.Success(prices = prices)
+        val history = fixture.service.dailyHistory()
+        assertEquals(
+            CalendarDayResult(sunday.minusDays(1), sunday, CalendarDayStatus.AVAILABLE, BigDecimal("0.20"), BigDecimal("0.010000")),
+            history.calendarDayResult()
+        )
+        fixture.edoLotValuationProvider.values[friday] = HistoricalInstrumentValuationResult.Success(prices = prices.dropLast(1))
+        assertEquals(CalendarDayStatus.INCOMPLETE_VALUATION, fixture.service.dailyHistory().calendarDayResult()?.status)
+    }
+
+    @Test
+    fun `calendar result distinguishes zero from unavailable and never bridges missing dates`() = runBlocking {
+        val fixture = historyFixture()
+        fixture.accountRepository.save(account())
+        fixture.transactionRepository.save(depositTransaction())
+        val history = fixture.service.dailyHistory()
+        val today = history.points.last()
+        val yesterday = history.points[1]
+        assertEquals(BigDecimal("0.00"), history.calendarDayResult()?.amountPln)
+        assertEquals(null, history.copy(scope = PortfolioPerformanceScope.BONDS).calendarDayResult())
+        val missing = history.copy(points = listOf(history.points.first(), today))
+        assertEquals(CalendarDayStatus.INSUFFICIENT_HISTORY, missing.calendarDayResult()?.status)
+        val zero = yesterday.copy(totalCurrentValuePln = BigDecimal.ZERO)
+        assertEquals(null, history.copy(points = listOf(zero, today)).calendarDayResult()?.percent)
+        assertEquals(CalendarDayStatus.MISSING_FX, history.copy(missingFxTransactions = 1).calendarDayResult()?.status)
+        assertEquals(CalendarDayStatus.UNSUPPORTED_CORRECTION, history.copy(unsupportedCorrectionTransactions = 1).calendarDayResult()?.status)
+        assertEquals(CalendarDayStatus.STALE, history.copy(valuationState = ValuationState.STALE).calendarDayResult()?.status)
+        val partial = history.copy(points = listOf(yesterday.copy(activeHoldingCount = 1), today))
+        assertEquals(CalendarDayStatus.INCOMPLETE_VALUATION, partial.calendarDayResult()?.status)
+        assertEquals(null, partial.calendarDayResult()?.amountPln)
+    }
+
+    @Test
     fun `USD index preserves FX precision beyond currency cents`() = runBlocking {
         val fixture = historyFixture()
         fixture.accountRepository.save(account())

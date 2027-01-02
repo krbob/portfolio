@@ -31,7 +31,7 @@
       "kind": "generated-openapi-client",
       "consumer": "portfolio-web",
       "path": "apps/web/src/api/generated/portfolio-api.d.ts",
-      "sha256": "524d9d403ab6aad8c489c35c9f1cae8e03b0573ff430e39c86c86df361682394"
+      "sha256": "2bd57c85bd4c08f4bdfd0c8df00e1a272c04f90c830fae18b7639c04e81c8dec"
     },
     {
       "id": "stock-analyst-v1",

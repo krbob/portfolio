@@ -63,6 +63,7 @@ describe('dashboard saved valuation', () => {
 
     await act(async () => finishOverview?.())
     expect(await screen.findByText(formatCurrencyPln('10550.00'), { normalizer: (value) => value })).toBeInTheDocument()
+    expect(screen.getByText('Pobieranie wyniku…')).toBeVisible()
     expect(screen.getByText(formatSignedCurrencyPln(150), { normalizer: (value) => value })).toBeInTheDocument()
     await waitFor(() => expect([...requestedAnalytics].sort()).toEqual([...analyticsPaths].sort()))
     expect(queryClient.getQueryData(['portfolio-daily-history'])).toBeUndefined()
@@ -78,11 +79,14 @@ describe('dashboard saved valuation', () => {
     const fallback = createAppFetchMock()
     globalThis.fetch = vi.fn(async input => {
       const response = await fallback(input)
-      if (!String(input).includes('/portfolio/overview')) return response
-      return Response.json({ ...await response.json(), previousCloseComplete: true, dailyChangePln: '-25.00', dailyChangePct: '-0.23' })
+      if (!String(input).includes('/portfolio/history/daily')) return response
+      return Response.json({ ...await response.json(), calendarDayResult: {
+        status: 'AVAILABLE', from: '2026-03-19', until: '2026-03-20', amountPln: '-25.00', percent: '-0.23',
+      } })
     })
     render(<MemoryRouter><I18nProvider><QueryClientProvider client={createTestQueryClient()}><App /></QueryClientProvider></I18nProvider></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'YTD' }))
+    expect(await screen.findByText(/Wynik za .*2026/)).toBeVisible()
     expect(screen.getByText(formatSignedCurrencyPln(-25), { normalizer: value => value })).toBeVisible()
     expect(screen.getByRole('link', { name: /Wyniki →/ })).toHaveAttribute('href', '/performance?period=YTD')
   })
