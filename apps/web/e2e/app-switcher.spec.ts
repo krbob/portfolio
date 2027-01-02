@@ -37,7 +37,8 @@ test('consumes a transient locale and exposes a keyboard-reachable Stock Analyst
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('portfolio:ui-locale'))).toBeNull()
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('en')
 
-  const switcher = page.locator('header').getByRole('link', { name: /stock analyst/i })
+  await page.getByRole('button', { name: 'More' }).click()
+  const switcher = page.getByRole('dialog').getByRole('link', { name: /stock analyst/i })
   await expect(switcher).toBeVisible()
   await expect(switcher).toHaveAttribute(
     'href',
@@ -53,6 +54,7 @@ test('consumes a transient locale and exposes a keyboard-reachable Stock Analyst
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   await page.reload()
+  await page.getByRole('button', { name: 'Więcej' }).click()
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('pl')
   await expect(switcher).toHaveAttribute(
     'href',

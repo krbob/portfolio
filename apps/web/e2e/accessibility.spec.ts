@@ -10,10 +10,10 @@ test.describe('keyboard accessibility', () => {
     await opener.click()
 
     const dialog = page.getByRole('dialog', { name: /navigation|nawigacja/i })
-    const close = dialog.getByRole('button', { name: /close navigation|zamknij nawigację/i })
+    const close = dialog.getByRole('button', { name: /^close$|^zamknij$/i })
     await expect(close).toBeFocused()
-    await expect(page.locator('main')).toHaveAttribute('inert', '')
-    await expect(page.locator('main')).toHaveAttribute('aria-hidden', 'true')
+    await expect(page.locator('#root')).toHaveAttribute('inert', '')
+    await expect(page.locator('#root')).toHaveAttribute('aria-hidden', 'true')
 
     await page.keyboard.press('Shift+Tab')
     await expect.poll(() => page.evaluate(() => (

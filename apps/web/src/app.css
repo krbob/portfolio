@@ -1,9 +1,10 @@
 @import "tailwindcss";
 @import "./styles/vendor/stock-ecosystem-ui/tokens.css";
 @import "./styles/portfolio-tokens.css";
+@import "./styles/workspace.css";
 
 @theme {
-  --animate-fade-in: fade-in 300ms ease-out both;
+  --animate-fade-in: fade-in 180ms ease-out both;
 }
 
 @keyframes fade-in {

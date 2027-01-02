@@ -9,7 +9,7 @@ export const cardHeader = 'border-b border-ui-border px-5 py-4'
 export const input =
   'w-full min-w-0 rounded-ui-field border border-ui-border-strong bg-ui-surface px-3 py-2 text-sm text-ui-text placeholder:text-ui-text-muted focus:border-ui-action focus:outline-none focus:ring-1 focus:ring-ui-action/30'
 export const filterInput =
-  'rounded-ui-field border border-ui-border-strong bg-ui-surface px-2.5 py-2 sm:py-1.5 text-sm text-ui-text focus:border-ui-action focus:outline-none'
+  'min-w-0 max-w-full rounded-ui-field border border-ui-border-strong bg-ui-surface px-2.5 py-2 sm:py-1.5 text-sm text-ui-text focus:border-ui-action focus:outline-none'
 export const inputError =
   'w-full min-w-0 rounded-ui-field border border-ui-danger/50 bg-ui-surface px-3 py-2 text-sm text-ui-text placeholder:text-ui-text-muted focus:border-ui-danger focus:outline-none focus:ring-1 focus:ring-ui-danger/30'
 export const label = 'block text-xs font-medium text-ui-text-muted mb-1.5'
@@ -25,11 +25,11 @@ export const btnDanger =
   'rounded-ui-control bg-ui-danger/15 px-3 py-2 sm:py-1.5 text-sm font-medium text-ui-danger hover:bg-ui-danger/25 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
 
 // Table
-export const th = 'px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-ui-text-muted'
-export const thRight = 'px-5 py-3 text-right text-xs font-medium uppercase tracking-wider text-ui-text-muted'
-export const td = 'px-5 py-3 text-sm'
-export const tdRight = 'px-5 py-3 text-sm text-right tabular-nums'
-export const tdMono = 'px-5 py-3 text-sm font-mono font-medium text-ui-text-secondary'
+export const th = 'px-4 py-3 text-left text-xs font-medium text-ui-text-muted'
+export const thRight = 'px-4 py-3 text-right text-xs font-medium text-ui-text-muted'
+export const td = 'px-4 py-3 text-sm'
+export const tdRight = 'px-4 py-3 text-sm text-right tabular-nums'
+export const tdMono = 'px-4 py-3 text-sm font-mono font-medium text-ui-text-secondary'
 export const tr = 'border-b border-ui-border/50 last:border-0'
 
 // Badge

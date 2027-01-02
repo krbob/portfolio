@@ -423,16 +423,14 @@ describe('App', () => {
 
     // Sidebar navigation links
     expect(await screen.findByRole('link', { name: /^dashboard$/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /^portfolio$/i })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /^portfolio$/i })[0]).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^strategy$/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^data$/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^system$/i })).toBeInTheDocument()
 
-    // Sidebar runtime status
-    expect(await screen.findByText(/runtime health/i)).toBeInTheDocument()
-    expect(await screen.findByText(/healthy/i)).toBeInTheDocument()
-    expect(await screen.findByText(/0 blockers · 1 notices/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /open health/i })).toHaveAttribute('href', '/system/diagnostics#readiness')
+    expect(screen.getByRole('link', { name: /skip to content/i })).toHaveAttribute('href', '#content')
+    expect(document.title).toBe('Dashboard · Portfolio')
+    expect(screen.queryByText(/runtime health/i)).toBeNull()
 
     // Dashboard page header
     expect(await screen.findByRole('heading', { name: /^dashboard$/i })).toBeInTheDocument()

@@ -8,14 +8,10 @@ import { EmptyState, ErrorState, LoadingState } from '../components/ui'
 import { usePortfolioDataQuality } from '../hooks/use-portfolio-data-quality'
 import { useStaleMarketDataAlert } from '../hooks/use-stale-market-data-alert'
 import { usePortfolioAlerts, usePortfolioAllocation, usePortfolioOverview, usePortfolioDailyHistory, usePortfolioReturns } from '../hooks/use-read-model'
-import { useI18n } from '../lib/i18n'
 import { t } from '../lib/messages'
-import { formatDateTime } from '../lib/format'
-import { labelPortfolioValuationBasis } from '../lib/portfolio-presentation'
 import { appRoutes } from '../lib/routes'
 import { isBookOnlyValuationState, isMarketValuationState } from '../lib/valuation'
 import { FadeIn } from '../components/ui'
-import { DashboardDataStatus } from './dashboard/DashboardDataStatus'
 import {
   DashboardAllocationBar,
   DashboardDataQualityCard,
@@ -83,7 +79,6 @@ function DashboardContent({ overview, overviewQuery }: {
   overview: PortfolioOverview
   overviewQuery: ReturnType<typeof usePortfolioOverview>
 }) {
-  const { language } = useI18n()
   const [range, setRange] = useState<DashboardRange>('1Y')
   const historyQuery = usePortfolioDailyHistory()
   const returnsQuery = usePortfolioReturns()
@@ -137,49 +132,8 @@ function DashboardContent({ overview, overviewQuery }: {
     [alertsQuery.data, staleAlert.alert],
   )
 
-  function handleRetry() {
-    void Promise.all([overviewQuery.refetch(), historyQuery.refetch()])
-  }
-
-  const valuationFailed = overviewQuery.isError || Boolean(overview.valuationSnapshot?.refreshFailed)
-  const valuationDescription = `${overview.valuationSnapshot
-    ? `${t('dashboard.valuationUpdatedAt')} ${formatDateTime(overview.valuationSnapshot.generatedAt)}`
-    : `${t('dashboard.asOf')} ${overview.asOf}`} · ${labelPortfolioValuationBasis(valuationState, language)}`
-
   return (
     <>
-      <PageHeader title={t('dashboard.title')}>
-        <DashboardDataStatus
-          valuationDate={overview.valuationSnapshot ? formatDateTime(overview.valuationSnapshot.generatedAt) : overview.asOf}
-          valuationDescription={valuationDescription}
-          items={[
-            {
-              label: t('dashboard.dataValuation'),
-              generatedAt: overview.valuationSnapshot?.generatedAt,
-              isFetching: overviewQuery.isFetching,
-              failed: valuationFailed,
-              description: valuationFailed
-                ? t(overview.valuationSnapshot?.fromCache || (overviewQuery.isError && !overview.valuationSnapshot?.refreshFailed)
-                  ? 'dashboard.savedValuationRefreshFailed' : 'dashboard.valuationRefreshFailed')
-                : overview.valuationSnapshot?.fromCache && overviewQuery.isFetching
-                  ? t('dashboard.refreshingSavedValuation') : undefined,
-              onRetry: handleRetry,
-            },
-            ...[
-              { label: t('dashboard.dataHistory'), query: historyQuery },
-              { label: t('dashboard.dataReturns'), query: returnsQuery },
-              { label: t('dashboard.dataAlerts'), query: alertsQuery },
-            ].map(({ label, query }) => ({
-              label,
-              generatedAt: query.snapshot?.generatedAt,
-              isFetching: query.isFetching,
-              failed: query.isError || Boolean(query.snapshot?.refreshFailed),
-              onRetry: () => void query.refetch(),
-            })),
-          ]}
-        />
-      </PageHeader>
-
       <StaleMarketDataAlert alert={staleAlert.alert} />
 
       <PortfolioAlertsPanel

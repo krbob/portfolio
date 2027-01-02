@@ -77,6 +77,7 @@ export function resolveRouteTitle(pathname: string, language: 'en' | 'pl') {
     return tFor('setup.pageTitle', language)
   }
 
+  if (pathname.startsWith(appRoutes.strategy.base)) return tFor('strategy.title', language)
   const item = [...investingNav, ...managementNav].find((entry) => matchesRoute(pathname, entry))
   return item?.label[language] ?? 'Portfolio'
 }

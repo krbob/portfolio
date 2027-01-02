@@ -74,3 +74,13 @@
   --radius-ui-card: var(--ui-radius-card);
   --radius-ui-pill: var(--ui-radius-pill);
 }
+
+:root[data-theme="dark"] {
+  --ui-color-action: #8ebaff;
+  --ui-color-on-action: #101c30;
+  --ui-color-positive: #6cd6a7;
+  --ui-color-negative: #ff858d;
+  --ui-color-highlight: #f3c271;
+  --ui-radius-field: 0.5rem;
+  --ui-radius-card: 0.875rem;
+}

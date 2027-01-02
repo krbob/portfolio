@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MARKET_DATA_SNAPSHOTS_QUERY_KEY, PORTFOLIO_OVERVIEW_QUERY_KEY } from '../hooks/use-read-model'
@@ -20,6 +20,8 @@ describe('MarketDataStatusBar', () => {
     }
     client.setQueryData(MARKET_DATA_SNAPSHOTS_QUERY_KEY, [quote])
     const view = render(<QueryClientProvider client={client}><MarketDataStatusBar /></QueryClientProvider>)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button'))
     const region = screen.getByRole('region', { name: /status danych rynkowych|market data status/i })
 
     expect(region).toHaveTextContent(/nieaktualne|stale/i)
@@ -36,7 +38,7 @@ describe('MarketDataStatusBar', () => {
     await act(async () => client.setQueryData(PORTFOLIO_OVERVIEW_QUERY_KEY, { valuationState: 'MARK_TO_MARKET' }))
     await waitFor(() => expect(region).toHaveTextContent(/świeże|fresh/i))
     expect(region).not.toHaveTextContent(/nieaktualne|stale/i)
-    expect(fetchSpy).not.toHaveBeenCalled()
+
     view.unmount()
     client.clear()
   })

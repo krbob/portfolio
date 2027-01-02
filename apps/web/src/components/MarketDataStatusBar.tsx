@@ -1,4 +1,10 @@
-import { useMemo, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useI18n } from '../lib/i18n'
+import { labelPortfolioValuationBasis } from '../lib/portfolio-presentation'
+import { Modal } from './ui/Modal'
+import { btnSecondary } from '../lib/styles'
+import { refetchActiveView, usePortfolioAlerts, usePortfolioDailyHistory, usePortfolioReturns } from '../hooks/use-read-model'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useLocalRefreshIndicator } from '../hooks/use-background-refreshing'
 import { useMarketDataSnapshots, usePortfolioOverview } from '../hooks/use-read-model'
 import { formatDate, formatDateTime, formatNumber } from '../lib/format'
@@ -22,9 +28,71 @@ export function MarketDataStatusBar() {
     ),
     [snapshotsQuery.data, overviewQuery.data?.valuationState],
   )
-  if (!summary) return null
+  const [open, setOpen] = useState(false)
+  const { localeTag } = useI18n()
+  const overview = overviewQuery.data
+  const snapshot = overview?.valuationSnapshot
+  const state = overview?.valuationState
+  const failed = overviewQuery.isError || snapshot?.refreshFailed || snapshotsQuery.isError
+  const status = failed ? t('dashboard.dataRefreshFailed')
+    : state === 'BOOK_ONLY' ? t('ui.book')
+    : state === 'PARTIALLY_VALUED' ? t('ui.partial')
+    : state === 'STALE' || snapshot?.refreshRequired ? t('ui.stale')
+    : summary && summary.status !== 'FRESH' ? statusLabel(summary.status)
+    : state === 'MARK_TO_MARKET' ? t('ui.market')
+    : summary ? statusLabel(summary.status) : t('dashboard.dataStatus')
+  const good = !failed && state === 'MARK_TO_MARKET' && !snapshot?.refreshRequired && (!summary || summary.status === 'FRESH')
+  const time = snapshot?.generatedAt
+    ? new Date(snapshot.generatedAt).toLocaleTimeString(localeTag, { hour: '2-digit', minute: '2-digit', hour12: false })
+    : overview?.asOf
 
-  return <MarketDataStatusBarContent summary={summary} isRefreshing={isRefreshing} />
+  return <>
+    <button className="freshness" type="button" aria-expanded={open} aria-haspopup="dialog"
+      aria-label={[t('dashboard.dataStatus'), status, time].filter(Boolean).join(' · ')} onClick={() => setOpen(true)}>
+      <span className={good ? 'text-ui-positive' : state || failed ? 'text-ui-highlight' : 'text-ui-text-muted'}>●</span>
+      {status}{time && <time dateTime={snapshot?.generatedAt ?? overview?.asOf}>{time}</time>}
+    </button>
+    {open && <Modal open onClose={() => setOpen(false)} title={t('dashboard.dataStatus')} size="xl">
+      <FreshnessDetails />
+      {summary && <MarketDataStatusBarContent summary={summary} isRefreshing={isRefreshing} />}
+    </Modal>}
+  </>
+}
+
+function FreshnessDetails() {
+  const { language } = useI18n()
+  const client = useQueryClient()
+  const overview = usePortfolioOverview()
+  const history = usePortfolioDailyHistory()
+  const returns = usePortfolioReturns()
+  const alerts = usePortfolioAlerts()
+  const snapshot = overview.data?.valuationSnapshot
+  const failed = overview.isError || snapshot?.refreshFailed
+  const items = [
+    { label: t('dashboard.dataValuation'), query: overview, snapshot },
+    { label: t('dashboard.dataHistory'), query: history, snapshot: history.snapshot },
+    { label: t('dashboard.dataReturns'), query: returns, snapshot: returns.snapshot },
+    { label: t('dashboard.dataAlerts'), query: alerts, snapshot: alerts.snapshot },
+  ]
+  return (
+    <div className="mb-4 space-y-3 text-sm">
+      {overview.data && <p>{t('dashboard.valuationUpdatedAt')} {snapshot ? formatDateTime(snapshot.generatedAt) : overview.data.asOf} · {labelPortfolioValuationBasis(overview.data.valuationState, language)}</p>}
+      {failed ? <p role="status" className="text-ui-highlight">{t(snapshot?.fromCache || overview.isError ? 'dashboard.savedValuationRefreshFailed' : 'dashboard.valuationRefreshFailed')}</p>
+        : snapshot?.fromCache && overview.isFetching && <p>{t('dashboard.refreshingSavedValuation')}</p>}
+      <dl>
+        {items.map(item => <div key={item.label} className="flex flex-wrap justify-between gap-2 py-2">
+          <dt>{item.label}</dt>
+          <dd className="text-ui-text-secondary">
+            {item.snapshot?.generatedAt && <time dateTime={item.snapshot.generatedAt}>{formatDateTime(item.snapshot.generatedAt)}</time>}
+            {item.query.isError || item.snapshot?.refreshFailed
+              ? <button className="ml-2 text-ui-highlight" onClick={() => void item.query.refetch()}>{t('common.retry')} · {item.label}</button>
+              : item.query.isFetching ? t('common.refreshing') : !item.snapshot?.generatedAt && t('dashboard.dataTimestampUnavailable')}
+          </dd>
+        </div>)}
+      </dl>
+      <button className={btnSecondary} onClick={() => void refetchActiveView(client)}>{t('ui.refresh')}</button>
+    </div>
+  )
 }
 
 export function MarketDataStatusBarContent({
@@ -81,7 +149,7 @@ export function MarketDataStatusBarContent({
 
 function DataPoint({ label, value, children }: { label: string; value?: string; children?: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-1 whitespace-nowrap">
+    <div className="flex flex-wrap items-baseline gap-1">
       <dt>{label}:</dt>
       <dd className="font-medium text-ui-text-secondary">{children ?? (value || t('marketStatus.notReported'))}</dd>
     </div>

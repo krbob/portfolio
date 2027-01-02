@@ -11,6 +11,7 @@ interface ModalProps {
   title: string
   children: ReactNode
   footer?: ReactNode
+  variant?: 'sheet' | 'editor'
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 }
 
@@ -22,7 +23,7 @@ const sizeClasses = {
   '2xl': 'max-w-2xl',
 } as const
 
-export function Modal({ open, onClose, title, children, footer, size = 'md' }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, variant, size = 'md' }: ModalProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement | null>(null)
   const [mounted, setMounted] = useState(false)
@@ -87,7 +88,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
   if (!mounted) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className={clsx("modal-root fixed inset-0 z-50 flex items-center justify-center p-4", variant)}>
       <div
         className={clsx(
           'fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200',
