@@ -175,7 +175,7 @@ describe('App', () => {
     )
 
     expect((await screen.findAllByRole('heading', { name: /^transactions$/i }, { timeout: 5000 })).length).toBeGreaterThan(0)
-    expect(await screen.findByText(/canonical transaction journal/i)).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument()
     expect(screen.queryByLabelText(/gross amount/i)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /new transaction/i }))
@@ -188,6 +188,11 @@ describe('App', () => {
 
     expect(screen.queryByLabelText(/^settlement date$/i)).not.toBeInTheDocument()
 
+    fireEvent.click(screen.getByText(/fees, taxes, settlement and notes/i))
+    const fee = screen.getByLabelText(/^fee amount$/i)
+    fireEvent.change(fee, { target: { value: '12' } })
+    fireEvent.change(fee, { target: { value: '' } })
+    expect(fee.closest('details')).toHaveAttribute('open')
     fireEvent.click(screen.getByRole('button', { name: /set another date/i }))
 
     const settlementDateInput = await screen.findByLabelText(/^settlement date$/i)
@@ -202,6 +207,17 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /use trade date/i }))
     expect(screen.queryByLabelText(/^settlement date$/i)).not.toBeInTheDocument()
+
+    const discard = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const unload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(unload)
+    expect(unload.defaultPrevented).toBe(true)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(tradeDateInput).toHaveValue('2026-04-03')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(discard).toHaveBeenCalledTimes(2)
+    discard.mockRestore()
   })
 
   it('normalizes decimal commas and auto-calculates gross amount when creating a transaction', async () => {
@@ -1892,12 +1908,9 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    // Wait for journal to load — the journal rows in view tile shows "2"
-    const rowCountTile = await screen.findByText(/journal rows in view|wiersze dziennika/i)
-    const tileContainer = rowCountTile.closest('article')!
-    await waitFor(() => {
-      expect(tileContainer.querySelector('strong')!.textContent).toBe('2')
-    })
+    const journal = await screen.findByRole('table')
+    expect(journal.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent('2 / 2')
   })
 
   it('includes portfolio-accounts in transaction-related query invalidation keys', async () => {

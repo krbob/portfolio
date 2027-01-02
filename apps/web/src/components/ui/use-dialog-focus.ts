@@ -14,6 +14,7 @@ const FOCUSABLE_SELECTOR = [
 function focusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
     (element) => {
+      if (element.tagName !== 'SUMMARY' && element.closest('details:not([open])')) return false
       let current: HTMLElement | null = element
       while (current && container.contains(current)) {
         if (current.hidden || current.getAttribute('aria-hidden') === 'true' || current.hasAttribute('inert')) {

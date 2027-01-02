@@ -219,3 +219,38 @@ select, input, textarea { max-width: 100%; }
   .investor-table td:nth-child(n+5) { grid-column: 2; text-align: right; }
   .investor-table td:is(:first-child,:nth-child(5)) { font-size: 15px; }
 }
+
+.journal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.journal-tools > label { flex: 1 1 240px; min-width: 0; }
+.journal-tools input { width: 100%; }
+.journal-tools .filters { display: contents; }
+.journal-tools .filter-panel { order: 2; padding-block: 8px; }
+.journal-tools > a { display: inline-flex; align-items: center; }
+.journal-list { width: 100%; table-layout: fixed; font-size: 14px; }
+.journal-list tr { border-bottom: 1px solid var(--ui-color-border); }
+.journal-list tbody tr { cursor: pointer; }
+.journal-list tbody tr:is(:hover, :focus-within) { background: var(--ui-color-surface-raised); }
+.journal-list :is(td, th) { padding: 8px; text-align: left; }
+.journal-list thead { position: sticky; top: 0; background: var(--ui-color-surface-raised); font-size: 13px; }
+.journal-list :is(td, th):nth-last-child(-n+2) { text-align: right; }
+.journal-list :is(td, th):last-child { width: 100px; }
+.journal-list td button { min-height: 44px; }
+.journal-list td:nth-child(5) { font-weight: 600; }
+@media (width < 768px) {
+  .journal-tools > label { flex-basis: 100%; }
+  .journal-tools > button:last-child { display: none; }
+  .journal-tools > [role=status] { margin-left: auto; }
+}
+@container workspace (width < 680px) {
+  .journal-list, .journal-list tbody { display: block; }
+  .journal-list thead, .journal-list td:last-child { display: none; }
+  .journal-list tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; padding: 10px 0; gap: 4px; }
+  .journal-list td { padding: 0; }
+  .journal-list td:first-child { grid-row: 2; grid-column: 2; text-align: right; font-size: 13px; color: var(--ui-color-text-secondary); }
+  .journal-list td:nth-child(5) { grid-row: 1; grid-column: 2; }
+  .journal-list td:nth-child(3) { grid-row: 2; align-self: center; }
+  .journal-list td[data-empty=true] { display: none; }
+  .journal-list td[data-empty=true] + td:nth-child(4) { grid-row: 2; grid-column: 1; }
+  .journal-tools > a { min-height: 44px; }
+  .journal-list td:nth-child(4) { grid-row: 3; grid-column: span 2; color: var(--ui-color-text-secondary); }
+}

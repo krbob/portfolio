@@ -50,6 +50,28 @@ export function Modal({ open, onClose, title, children, footer, variant, size = 
     }
   }, [open])
 
+  // The software keyboard can shrink the visual viewport without changing 100dvh.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const root = panelRef.current?.parentElement
+    if (!viewport || !root || !mounted || !open || variant !== 'editor') return
+    function fitEditor() {
+      if (!viewport || !root || viewport.scale !== 1) return
+      root.style.top = viewport.offsetTop + 'px'
+      root.style.height = viewport.height + 'px'
+      if (document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) {
+        document.activeElement.scrollIntoView?.({ block: 'nearest' })
+      }
+    }
+    fitEditor()
+    viewport.addEventListener('resize', fitEditor)
+    viewport.addEventListener('scroll', fitEditor)
+    return () => {
+      viewport.removeEventListener('resize', fitEditor)
+      viewport.removeEventListener('scroll', fitEditor)
+    }
+  }, [mounted, open, variant])
+
   function handleTransitionEnd() {
     if (!visible) setMounted(false)
   }

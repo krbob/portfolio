@@ -1,17 +1,16 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { DangerConfirmInline } from '../../../components/DangerConfirmInline'
-import { EmptyState, SectionHeader } from '../../../components/ui'
-import { formatCurrency, formatDate, formatNumber } from '../../../lib/format'
+import { Link } from 'react-router-dom'
+import { appRoutes } from '../../../lib/routes'
+import { EmptyState, FilterBar } from '../../../components/ui'
+import { formatCurrency, formatDate } from '../../../lib/format'
 import { labelTransactionType } from '../../../lib/labels'
 import { formatMessage, t } from '../../../lib/messages'
 import { usePortfolioDay } from '../../../lib/portfolio-day'
 import {
   badge,
   badgeVariants,
-  btnDanger,
-  btnGhost,
+  btnPrimary,
   btnSecondary,
-  card,
   filterInput,
   label as labelClass,
   txBadgeVariants,
@@ -30,17 +29,12 @@ interface TransactionJournalReviewProps {
   currencyOptions: string[]
   currentPage: number
   totalPages: number
-  pendingDeleteTransactionId: string | null
-  deletePending: boolean
-  deleteErrorMessage: string | null
   onUpdateJournalFilter: (name: keyof JournalFilters, value: string) => void
   onResetJournalFilters: () => void
   onSetCurrentPage: Dispatch<SetStateAction<number>>
   onOpenComposerForCreate: () => void
   onStartEditing: (transaction: Transaction) => void
-  onRequestDeleteTransaction: (transactionId: string) => void
-  onCancelDeleteTransaction: () => void
-  onConfirmDeleteTransaction: (transactionId: string) => void
+  onDetails: (id: string) => void
 }
 
 export function TransactionJournalReview({
@@ -54,41 +48,26 @@ export function TransactionJournalReview({
   currencyOptions,
   currentPage,
   totalPages,
-  pendingDeleteTransactionId,
-  deletePending,
-  deleteErrorMessage,
   onUpdateJournalFilter,
   onResetJournalFilters,
   onSetCurrentPage,
   onOpenComposerForCreate,
   onStartEditing,
-  onRequestDeleteTransaction,
-  onCancelDeleteTransaction,
-  onConfirmDeleteTransaction,
+  onDetails,
 }: TransactionJournalReviewProps) {
   const portfolioDay = usePortfolioDay()
-  const hasActiveJournalFilters =
-    journalFilters.search !== '' ||
-    journalFilters.accountId !== 'ALL' ||
-    journalFilters.instrumentId !== 'ALL' ||
-    journalFilters.type !== 'ALL' ||
-    journalFilters.currency !== 'ALL' ||
-    journalFilters.sort !== 'tradeDate-desc'
+  const count = [
+    journalFilters.accountId !== 'ALL', journalFilters.instrumentId !== 'ALL',
+    journalFilters.type !== 'ALL', journalFilters.currency !== 'ALL',
+    journalFilters.sort !== 'tradeDate-desc', !!journalFilters.search.trim(),
+  ].filter(Boolean).length
 
   return (
-    <div className="mt-4 space-y-4">
-      <section className={card}>
-        <SectionHeader
-          eyebrow={t('journal.reviewEyebrow')}
-          title={t('journal.reviewTitle')}
-          description={t('journal.reviewDescription')}
-          className="mb-4"
-        />
-
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end [&>*]:min-w-0 [&_input]:w-full [&_select]:w-full">
-          <label className="sm:min-w-[200px] sm:flex-1">
-            <span className={labelClass}>{t('journal.search')}</span>
-            <input
+    <div>
+      <div className="journal-tools">
+          <label>
+            <span className="sr-only">{t('journal.search')}</span>
+            <input type="search"
               className={filterInput}
               value={journalFilters.search}
               onChange={(event) => onUpdateJournalFilter('search', event.target.value)}
@@ -96,6 +75,7 @@ export function TransactionJournalReview({
             />
           </label>
 
+          <FilterBar collapsible activeCount={count} onClear={onResetJournalFilters}>
           <label>
             <span className={labelClass}>{t('journal.filterAccount')}</span>
             <select
@@ -106,7 +86,7 @@ export function TransactionJournalReview({
               <option value="ALL">{t('journal.allAccounts')}</option>
               {sortedAccountOptions.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name}
+                  {account.name}{sortedAccountOptions.some(a => a.id !== account.id && a.name === account.name) && ' · ' + account.id}
                 </option>
               ))}
             </select>
@@ -122,7 +102,7 @@ export function TransactionJournalReview({
               <option value="ALL">{t('journal.allInstruments')}</option>
               {sortedInstrumentOptions.map((instrument) => (
                 <option key={instrument.id} value={instrument.id}>
-                  {instrument.name}
+                  {instrument.name}{sortedInstrumentOptions.some(i => i.id !== instrument.id && i.name === instrument.name) && ' · ' + instrument.id}
                 </option>
               ))}
             </select>
@@ -177,18 +157,60 @@ export function TransactionJournalReview({
             </select>
           </label>
 
-          {hasActiveJournalFilters && (
-            <button type="button" className={btnGhost} onClick={onResetJournalFilters}>
-              {t('journal.resetFilters')}
-            </button>
-          )}
-        </div>
-
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-400">
-          <span>
-            {formatMessage(t('journal.showingRows'), { paged: pagedRows.length, sorted: sortedRows.length, total: journalRowsCount })}
-          </span>
-
+          </FilterBar>
+          <Link className={btnSecondary} to={appRoutes.data.import}>{t('transactionsOrch.import')}</Link>
+          <span className="text-sm text-ui-text-secondary" role="status">{sortedRows.length} / {journalRowsCount}</span>
+          <button type="button" className={btnPrimary} onClick={onOpenComposerForCreate}>+ {t('journal.newTransaction')}</button>
+      </div>
+      <div className="space-y-3">
+        {transactions.length === 0 && (
+          <EmptyState
+            title={t('journal.noTransactionsTitle')}
+            description={t('journal.noTransactionsDescription')}
+            action={{
+              label: t('journal.addTransaction'),
+              onClick: onOpenComposerForCreate,
+            }}
+          />
+        )}
+        {transactions.length !== 0 && pagedRows.length === 0 && (
+          <EmptyState
+            title={t('journal.noMatchesTitle')}
+            description={t('journal.noMatchesDescription')}
+            action={{
+              label: t('journal.resetFilters'),
+              onClick: onResetJournalFilters,
+            }}
+          />
+        )}
+        {pagedRows.length > 0 && <table className="journal-list">
+          <thead><tr>
+            <th>{t('journal.tradeDate')}</th><th>{t('journal.type')}</th>
+            <th>{t('journal.instrument')}</th><th>{t('journal.account')}</th>
+            <th>{t('journal.grossAmount')}</th><th><span className="sr-only">{t('journal.edit')}</span></th>
+          </tr></thead>
+          <tbody>
+            {pagedRows.map(({ transaction, accountName, instrumentName, instrumentSymbol }) => (
+              <tr key={transaction.id} onClick={() => onDetails(transaction.id)}>
+                <td><button type="button" aria-label={[t('ui.details'), formatDate(transaction.tradeDate), accountName, instrumentName].filter(Boolean).join(' · ')}>
+                  {formatDate(transaction.tradeDate)}
+                </button></td>
+                <td><span className={[badge, txBadgeVariants[transaction.type as keyof typeof txBadgeVariants]].join(' ')}>
+                  {labelTransactionType(transaction.type)}
+                </span>
+                {transaction.tradeDate > portfolioDay && <span className={[badge, badgeVariants.warning].join(' ')}>{t('journal.scheduled')}</span>}</td>
+                <td data-empty={!instrumentName && !instrumentSymbol}>{instrumentName ?? instrumentSymbol ?? '—'}</td>
+                <td>{accountName}</td>
+                <td>{formatCurrency(transaction.grossAmount, transaction.currency)}</td>
+                <td><button type="button" className={btnSecondary} onClick={event => {
+                  event.stopPropagation()
+                  onStartEditing(transaction)
+                }}>{t('journal.edit')}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>}
+        {journalRowsCount > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2">
               <span>{t('journal.rows')}</span>
@@ -221,124 +243,7 @@ export function TransactionJournalReview({
               {t('journal.next')}
             </button>
           </div>
-        </div>
-      </section>
-
-      <div className="space-y-3">
-        {transactions.length === 0 && (
-          <EmptyState
-            title={t('journal.noTransactionsTitle')}
-            description={t('journal.noTransactionsDescription')}
-            action={{
-              label: t('journal.addTransaction'),
-              onClick: onOpenComposerForCreate,
-            }}
-          />
         )}
-        {transactions.length !== 0 && pagedRows.length === 0 && (
-          <EmptyState
-            title={t('journal.noMatchesTitle')}
-            description={t('journal.noMatchesDescription')}
-            action={{
-              label: t('journal.resetFilters'),
-              onClick: onResetJournalFilters,
-            }}
-          />
-        )}
-        {pagedRows.map(({ transaction, accountName, instrumentName, instrumentSymbol }) => (
-          <article className="space-y-2 rounded-lg border border-zinc-800/50 bg-zinc-900 p-4" key={transaction.id}>
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`${badge} ${txBadgeVariants[transaction.type as keyof typeof txBadgeVariants] ?? ''}`}>
-                    {labelTransactionType(transaction.type)}
-                  </span>
-                  {transaction.tradeDate > portfolioDay && (
-                    <span className={`${badge} ${badgeVariants.warning}`}>{t('journal.scheduled')}</span>
-                  )}
-                  <strong className="text-sm font-medium text-zinc-100">{instrumentName ?? accountName}</strong>
-                </div>
-                <strong className="text-sm font-medium tabular-nums text-zinc-100">
-                  {formatCurrency(transaction.grossAmount, transaction.currency)}
-                </strong>
-              </div>
-
-              <p className="mt-1 text-sm text-zinc-400">
-                {accountName}
-                {instrumentSymbol ? ` · ${instrumentSymbol}` : ''}
-                {` · ${t('journal.tradePrefix')} ${formatDate(transaction.tradeDate)}`}
-                {transaction.settlementDate
-                  ? ` · ${t('journal.settlementPrefix')} ${formatDate(transaction.settlementDate)}`
-                  : ''}
-              </p>
-
-              {transaction.notes ? <p className="text-sm italic text-zinc-400">{transaction.notes}</p> : null}
-
-              <p className="text-xs text-zinc-400">
-                {t('journal.created')} {formatDate(transaction.createdAt)}
-              </p>
-
-              <div className="mt-1 flex flex-wrap gap-2">
-                {transaction.quantity ? (
-                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
-                    {t('journal.qtyBadge')} {formatNumber(transaction.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })}
-                  </span>
-                ) : null}
-                {transaction.unitPrice ? (
-                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
-                    {t('journal.pxBadge')} {formatCurrency(transaction.unitPrice, transaction.currency)}
-                  </span>
-                ) : null}
-                {Number(transaction.feeAmount) !== 0 ? (
-                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
-                    {t('journal.feeBadge')} {formatCurrency(transaction.feeAmount, transaction.currency)}
-                  </span>
-                ) : null}
-                {Number(transaction.taxAmount) !== 0 ? (
-                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
-                    {t('journal.taxBadge')} {formatCurrency(transaction.taxAmount, transaction.currency)}
-                  </span>
-                ) : null}
-                {transaction.fxRateToPln ? (
-                  <span className={`${badge} bg-zinc-800 text-zinc-400`}>
-                    fx {formatNumber(transaction.fxRateToPln, { maximumFractionDigits: 6, minimumFractionDigits: 0 })}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className={`${badge} bg-zinc-800 text-zinc-400`}>{transaction.id.slice(0, 8)}</span>
-              <button type="button" className={btnSecondary} onClick={() => onStartEditing(transaction)}>
-                {t('journal.edit')}
-              </button>
-              {pendingDeleteTransactionId !== transaction.id && (
-                <button
-                  type="button"
-                  className={btnDanger}
-                  onClick={() => onRequestDeleteTransaction(transaction.id)}
-                  disabled={deletePending}
-                >
-                  {t('journal.delete')}
-                </button>
-              )}
-            </div>
-
-            {pendingDeleteTransactionId === transaction.id && (
-              <DangerConfirmInline
-                title={formatMessage(t('journal.deleteConfirmTitle'), { type: labelTransactionType(transaction.type), date: transaction.tradeDate })}
-                description={t('journal.deleteDescription')}
-                confirmLabel={t('journal.deleteTransaction')}
-                confirmPendingLabel={t('journal.deleting')}
-                isPending={deletePending}
-                onCancel={onCancelDeleteTransaction}
-                onConfirm={() => onConfirmDeleteTransaction(transaction.id)}
-              />
-            )}
-          </article>
-        ))}
-
-        {deleteErrorMessage && <p className="text-sm text-red-400">{deleteErrorMessage}</p>}
       </div>
     </div>
   )
