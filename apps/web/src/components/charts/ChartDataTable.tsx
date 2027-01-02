@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { t } from '../../lib/messages'
-import { th, td } from '../../lib/styles'
+import { th, thRight, td, tdRight } from '../../lib/styles'
 
 export interface ChartDataRow {
   key: string
@@ -37,8 +37,8 @@ export function ChartDataTable({ caption, columns, rows, maxRows = 48 }: ChartDa
             <caption className="sr-only">{caption}</caption>
             <thead className="sticky top-0 bg-zinc-950">
               <tr>
-                {columns.map((column) => (
-                  <th key={column} scope="col" className={th}>{column}</th>
+                {columns.map((column, index) => (
+                  <th key={column} scope="col" className={index ? thRight : th}>{column}</th>
                 ))}
               </tr>
             </thead>
@@ -46,7 +46,7 @@ export function ChartDataTable({ caption, columns, rows, maxRows = 48 }: ChartDa
               {visible.map((row) => (
                 <tr key={row.key} className="border-b border-zinc-800/50 last:border-0">
                   {row.cells.map((cell, index) => (
-                    <td data-label={index ? columns[index] : undefined} key={`${row.key}:${columns[index] ?? index}`} className={`${td} whitespace-nowrap text-zinc-300`}>
+                    <td data-label={index ? columns[index] : undefined} key={`${row.key}:${columns[index] ?? index}`} className={`${index ? tdRight : td} whitespace-nowrap text-zinc-300`}>
                       {cell}
                     </td>
                   ))}

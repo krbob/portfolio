@@ -301,7 +301,7 @@ export function PortfolioStateSection() {
 export function StatePreview({ previewResult }: { previewResult: PreviewPortfolioStateImportResult }) {
   return (
     <div className="mt-4 rounded-lg border border-zinc-800/50 p-4 animate-fade-in">
-      <div className="flex items-center justify-between mb-3">
+      <div className="status-heading mb-3">
         <h5 className="text-sm font-semibold text-zinc-100">{t('state.previewSummary')}</h5>
         <span className={`${badge} ${previewResult.isValid ? badgeVariants.success : badgeVariants.error}`}>
           {previewResult.isValid
@@ -398,15 +398,15 @@ function PreviewMetricCard({
     <article className="rounded-lg border border-zinc-800/50 p-3">
       <span className="text-xs font-medium text-zinc-400">{label}</span>
       <dl className="mt-2 space-y-1 text-sm">
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <dt className="text-zinc-400">{t('state.snapshot')}</dt>
           <dd className="text-zinc-100 tabular-nums">{snapshotCount}</dd>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <dt className="text-zinc-400">{t('state.current')}</dt>
           <dd className="text-zinc-100 tabular-nums">{existingCount}</dd>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <dt className="text-zinc-400">{t('state.matchingIds')}</dt>
           <dd className="text-zinc-100 tabular-nums">{matchingCount}</dd>
         </div>
@@ -443,7 +443,7 @@ function PreviewChangeCard({
 
 function PreviewDiffRow({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex justify-between">
+    <div className="flex justify-between gap-2">
       <dt className="text-zinc-400">{label}</dt>
       <dd className="text-zinc-100 tabular-nums">{value}</dd>
     </div>

@@ -152,7 +152,7 @@ export function ReadModelCacheSection() {
         <div className="space-y-3">
           {snapshots.map((snapshot) => (
             <article key={snapshot.cacheKey} className="rounded-lg border border-zinc-800/50 p-4">
-              <div className="flex items-start justify-between">
+              <div className="status-heading">
                 <div>
                   <h4 className="text-sm font-semibold text-zinc-100">{snapshot.modelName}</h4>
                   <p className="text-sm text-zinc-400">

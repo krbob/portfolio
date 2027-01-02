@@ -139,7 +139,7 @@ export function PortfolioTargetsSection() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="badge-group">
           <Badge variant="info">
             {t('targets.band')} ±{formatPercent(toleranceBandInput || '0', { maximumFractionDigits: 2, suffix: ' pp' })}
           </Badge>
@@ -236,8 +236,8 @@ export function PortfolioTargetsSection() {
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
                 {allocation.buckets.map((bucket) => (
                   <article key={bucket.assetClass} className="rounded-lg border border-zinc-800/50 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="status-heading">
+                      <div>
                         <h4 className="text-sm font-semibold text-zinc-100">{labelAssetClass(bucket.assetClass)}</h4>
                         <p className="mt-1 text-sm text-zinc-400">
                           {t('targets.current')} {formatPercent(bucket.currentWeightPct, { maximumFractionDigits: 2 })} · {t('targets.target')} {formatPercent(bucket.targetWeightPct, { maximumFractionDigits: 2 })}
@@ -251,7 +251,7 @@ export function PortfolioTargetsSection() {
                       <span className={`${badge} ${statusVariant(bucket.status)}`}>{labelTargetStatus(bucket.status)}</span>
                     </div>
 
-                    <dl className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
+                    <dl className="summary-metrics mt-4 text-sm">
                       <div>
                         <dt className="text-zinc-400">{t('targets.currentValue')}</dt>
                         <dd className="text-zinc-100">{formatCurrencyPln(bucket.currentValuePln)}</dd>

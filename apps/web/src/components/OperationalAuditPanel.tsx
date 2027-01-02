@@ -145,14 +145,14 @@ export function OperationalAuditPanel({ limit = 30 }: OperationalAuditPanelProps
             const highImpact = isHighImpactAuditAction(event.action)
             return (
               <article className="rounded-lg border border-zinc-800/50 p-4" key={event.id}>
-                <div className="flex items-start justify-between">
+                <div className="status-heading">
                   <div>
                     <strong className="text-sm text-zinc-100">{formatAuditEventTitle(event.action)}</strong>
                     <p className="text-sm text-zinc-400">
                       {labelAuditCategory(event.category)} · {formatDateTime(event.occurredAt)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="badge-group">
                     {highImpact ? <span className={`${badge} ${badgeVariants.warning}`}>{t('audit.highImpactBadge')}</span> : null}
                     <span
                       className={`${badge} ${event.outcome === 'FAILURE' ? badgeVariants.error : badgeVariants.success}`}

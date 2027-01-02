@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { LineSeries, type IChartApi, type ISeriesApi, LineStyle } from 'lightweight-charts'
 import type { PortfolioDailyHistoryPoint } from '../../api/read-model'
 import { formatDate, formatNumber } from '../../lib/format'
+import { chartPriceFormat } from '../../lib/chart-theme'
 import { t } from '../../lib/messages'
 import { ChartContainer } from './ChartContainer'
 import { ChartDataTable } from './ChartDataTable'
@@ -25,7 +26,7 @@ interface PerformanceIndexChartProps {
   headerControl?: ReactNode
 }
 
-const performanceIndexPriceFormat = { type: 'price' as const, minMove: 0.01, precision: 2 }
+const performanceIndexPriceFormat = chartPriceFormat('index')
 
 export function PerformanceIndexChart({
   points,

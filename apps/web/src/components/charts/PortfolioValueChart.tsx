@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { AreaSeries, LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import type { PortfolioDailyHistoryPoint } from '../../api/read-model'
-import { chartPalette } from '../../lib/chart-theme'
+import { chartPalette, chartPriceFormat } from '../../lib/chart-theme'
 import { formatDate, formatNumber } from '../../lib/format'
 import { formatMessage, t } from '../../lib/messages'
 import { ChartContainer, ChartLegendItem } from './ChartContainer'
@@ -51,7 +51,7 @@ export function PortfolioValueChart({
   }
 
   const applySeriesOptions = useCallback(() => {
-    const priceFormat = priceFormatForUnit(stateRef.current.unit)
+    const priceFormat = chartPriceFormat(stateRef.current.unit)
     valueSeriesRef.current?.applyOptions({ priceFormat })
     contributionsSeriesRef.current?.applyOptions({ priceFormat })
   }, [])
@@ -78,13 +78,13 @@ export function PortfolioValueChart({
       topColor: chartPalette.portfolioFill,
       bottomColor: chartPalette.portfolioFade,
       lineWidth: 2,
-      priceFormat: priceFormatForUnit(stateRef.current.unit),
+      priceFormat: chartPriceFormat(stateRef.current.unit),
     })
     contributionsSeriesRef.current = chart.addSeries(LineSeries, {
       color: chartPalette.contributions,
       lineWidth: 2,
       lineStyle: 2,
-      priceFormat: priceFormatForUnit(stateRef.current.unit),
+      priceFormat: chartPriceFormat(stateRef.current.unit),
     })
 
     updateSeriesData()
@@ -142,11 +142,4 @@ export function PortfolioValueChart({
       onChartReady={onChartReady}
     />
   )
-}
-
-function priceFormatForUnit(unit: 'PLN' | 'USD' | 'AU') {
-  if (unit === 'AU') {
-    return { type: 'price' as const, minMove: 0.01, precision: 2 }
-  }
-  return { type: 'price' as const, minMove: 1, precision: 0 }
 }

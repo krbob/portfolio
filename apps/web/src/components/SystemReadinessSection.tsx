@@ -47,7 +47,7 @@ export function SystemReadinessSection() {
           <div className="space-y-3">
             {readiness.checks.map((check) => (
               <article className="rounded-lg border border-zinc-800/50 p-4" key={check.key}>
-                <div className="flex items-start justify-between">
+                <div className="status-heading">
                   <div>
                     <strong className="text-sm text-zinc-100">{formatCheckLabel(check.key, check.label, language)}</strong>
                     <p className="text-sm text-zinc-400">{check.key}</p>

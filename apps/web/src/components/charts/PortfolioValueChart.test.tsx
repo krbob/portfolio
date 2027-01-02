@@ -228,14 +228,14 @@ describe('PortfolioValueChart', () => {
       1,
       AreaSeriesToken,
       expect.objectContaining({
-        priceFormat: { type: 'price', minMove: 0.01, precision: 2 },
+        priceFormat: expect.objectContaining({ type: 'custom', minMove: 0.0001 }),
       }),
     )
     expect(chartAddSeriesMock).toHaveBeenNthCalledWith(
       2,
       LineSeriesToken,
       expect.objectContaining({
-        priceFormat: { type: 'price', minMove: 0.01, precision: 2 },
+        priceFormat: expect.objectContaining({ type: 'custom', minMove: 0.0001 }),
       }),
     )
 
@@ -249,10 +249,10 @@ describe('PortfolioValueChart', () => {
     )
 
     expect(valueSeries.applyOptions).toHaveBeenLastCalledWith({
-      priceFormat: { type: 'price', minMove: 1, precision: 0 },
+      priceFormat: expect.objectContaining({ type: 'custom', minMove: 0.01 }),
     })
     expect(contributionsSeries.applyOptions).toHaveBeenLastCalledWith({
-      priceFormat: { type: 'price', minMove: 1, precision: 0 },
+      priceFormat: expect.objectContaining({ type: 'custom', minMove: 0.01 }),
     })
   })
 })

@@ -27,7 +27,7 @@ export function PortfolioSetupGuideSection({
         />
       ) : null}
 
-      <div className="mb-5 flex flex-wrap gap-3">
+      <div className="badge-group mb-5">
         <span className={`${badge} ${badgeVariants.success}`}>
           {t('setup.done')} {doneCount}
         </span>

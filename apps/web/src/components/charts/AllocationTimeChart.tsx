@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AreaSeries, type IChartApi, type ISeriesApi, type MouseEventParams, type Time } from 'lightweight-charts'
 import type { PortfolioDailyHistoryPoint } from '../../api/read-model'
-import { chartPalette } from '../../lib/chart-theme'
+import { chartPalette, chartPriceFormat } from '../../lib/chart-theme'
 import { formatDate, formatPercent } from '../../lib/format'
 import { t } from '../../lib/messages'
 import { ChartContainer, ChartLegendItem } from './ChartContainer'
@@ -44,19 +44,23 @@ export function AllocationTimeChart({ points, height = 280 }: AllocationTimeChar
 
   const onChartReady = useCallback((chart: IChartApi) => {
     chartRef.current = chart
+    const priceFormat = chartPriceFormat('percent')
     equitySeriesRef.current = chart.addSeries(AreaSeries, {
+      priceFormat,
       lineColor: chartPalette.equities,
       topColor: chartPalette.equityFill,
       bottomColor: chartPalette.equityFade,
       lineWidth: 2,
     })
     bondSeriesRef.current = chart.addSeries(AreaSeries, {
+      priceFormat,
       lineColor: chartPalette.bonds,
       topColor: chartPalette.bondFill,
       bottomColor: chartPalette.bondFade,
       lineWidth: 2,
     })
     cashSeriesRef.current = chart.addSeries(AreaSeries, {
+      priceFormat,
       lineColor: chartPalette.cash,
       topColor: chartPalette.cashFill,
       bottomColor: chartPalette.cashFade,

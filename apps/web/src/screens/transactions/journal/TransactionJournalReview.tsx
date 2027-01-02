@@ -195,10 +195,14 @@ export function TransactionJournalReview({
                 <td><button type="button" aria-label={[t('ui.details'), formatDate(transaction.tradeDate), accountName, instrumentName].filter(Boolean).join(' · ')}>
                   {formatDate(transaction.tradeDate)}
                 </button></td>
-                <td><span className={[badge, txBadgeVariants[transaction.type as keyof typeof txBadgeVariants]].join(' ')}>
-                  {labelTransactionType(transaction.type)}
-                </span>
-                {transaction.tradeDate > portfolioDay && <span className={[badge, badgeVariants.warning].join(' ')}>{t('journal.scheduled')}</span>}</td>
+                <td>
+                  <div className="badge-group">
+                    <span className={[badge, txBadgeVariants[transaction.type as keyof typeof txBadgeVariants]].join(' ')}>
+                      {labelTransactionType(transaction.type)}
+                    </span>
+                    {transaction.tradeDate > portfolioDay && <span className={[badge, badgeVariants.warning].join(' ')}>{t('journal.scheduled')}</span>}
+                  </div>
+                </td>
                 <td data-empty={!instrumentName && !instrumentSymbol}>{instrumentName ?? instrumentSymbol ?? '—'}</td>
                 <td>{accountName}</td>
                 <td>{formatCurrency(transaction.grossAmount, transaction.currency)}</td>

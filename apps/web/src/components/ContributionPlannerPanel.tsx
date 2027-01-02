@@ -488,6 +488,6 @@ function buildProjectedMix(
 
 function formatMixSentence(mix: MixSegment[]) {
   return mix
-    .map((segment) => `${formatPercent(segment.weightPct, { maximumFractionDigits: 1 })} ${labelAssetClass(segment.assetClass).toLowerCase()}`)
+    .map((segment) => `${formatPercent(segment.weightPct)} ${labelAssetClass(segment.assetClass).toLowerCase()}`)
     .join(' · ')
 }

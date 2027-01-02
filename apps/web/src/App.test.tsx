@@ -441,7 +441,7 @@ describe('App', () => {
     expect(screen.getByText(/daily change unavailable/i)).toBeInTheDocument()
     expect(await screen.findByText(/valuation basis/i)).toBeInTheDocument()
     expect(await screen.findByText(/within.*±5\.00 pp.*tolerance/i)).toBeInTheDocument()
-    expect(await screen.findByText(/80% \/ 80%/)).toBeInTheDocument()
+    expect(await screen.findByText(/79\.52% \/ 80%/)).toHaveTextContent('-0.48 pp')
   })
 
   it('computes daily change from previous close, unaffected by deposits', async () => {

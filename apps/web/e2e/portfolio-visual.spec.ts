@@ -161,3 +161,86 @@ test.describe('Chart interaction', () => {
     await expect(page.locator('.analysis-panel input[type=range]')).toHaveAttribute('max', '730')
   })
 })
+
+// Exercise future entries separately so the documentation fixture remains stable.
+async function scheduledActivityFixture(page: Page) {
+  await page.clock.setFixedTime(new Date(asOf + 'T15:43:00Z'))
+  await fixture(page)
+  const future = [
+    { ...transactions[1], id: 'later', tradeDate: '2027-01-03', grossAmount: '1234567.89' },
+    { ...transactions[1], id: 'soon', type: 'TAX', tradeDate: '2026-12-19', grossAmount: '9.45' },
+    { ...transactions[0], id: 'next', tradeDate: '2026-12-20' },
+  ]
+  await page.route('**/api/v1/transactions', route => route.fulfill({ json: [...future, ...transactions] }))
+  await page.route('**/api/v1/accounts', route => route.fulfill({ json: [
+    { ...accounts[0], name: 'Rachunek inwestycyjny z bardzo długą nazwą' }, ...accounts.slice(1),
+  ] }))
+}
+
+for (const locale of ['pl-PL', 'en-GB']) {
+  test.describe('Activity layout · ' + locale, () => {
+    test.use({ locale })
+
+    test('recent trades and upcoming entries have independent, aligned columns', async ({ page }, info) => {
+      await scheduledActivityFixture(page)
+      await page.goto('/')
+      await expect(page.locator('.recent a').first()).toHaveAttribute('href', '/transactions?entry=tx-0')
+      await expect(page.locator('.upcoming time')).toHaveCount(3)
+      expect(await page.locator('.upcoming time').evaluateAll(times => times.map(time => time.getAttribute('datetime'))))
+        .toEqual(['2026-12-19', '2026-12-20', '2027-01-03'])
+      await expect(page.locator('.upcoming a').first()).toHaveAttribute('href', '/transactions?entry=soon')
+      await expect(page.locator('.upcoming a').first()).toContainText('Rachunek inwestycyjny')
+      await expect(page.locator('.trend canvas').first()).toBeVisible()
+      for (const width of [1920, 1440, 1280, 834, 768, 750, 390, 375]) {
+        await page.setViewportSize({ width, height: 1080 })
+        await expect(page.locator('.recent a:visible')).toHaveCount(width < 768 ? 3 : 5)
+        await expect(page.locator('.mobile-target')).toBeVisible({ visible: width < 768 })
+        for (const group of ['recent', 'upcoming']) {
+          const edges = await page.locator('.' + group + ' a:visible').evaluateAll(rows => rows.map(row =>
+            Array.from(row.children, cell => {
+              const box = cell.getBoundingClientRect()
+              return cell.tagName === 'STRONG' ? box.right : box.left
+            })))
+          for (const [index, first] of edges[0].entries()) {
+            for (const row of edges.slice(1)) {
+              expect(Math.abs(first - row[index]), group + ' column ' + index + ' at ' + width).toBeLessThanOrEqual(1)
+            }
+          }
+        }
+        const recent = await page.locator('.recent').boundingBox()
+        const allocation = await page.locator('.overview-side > .rounded-ui-card').boundingBox()
+        const statusGap = await page.locator('.overview-side .status-heading').evaluate(heading => {
+          const [title, badge] = Array.from(heading.children, item => item.getBoundingClientRect())
+          return Math.max(badge.left - title.right, badge.top - title.bottom)
+        })
+        expect(statusGap).toBeGreaterThanOrEqual(8)
+        if (width >= 1440) {
+          expect(Math.abs(recent!.x - allocation!.x)).toBeLessThanOrEqual(1)
+          expect(recent!.y).toBeGreaterThan(allocation!.y + allocation!.height)
+        } else if (width === 1280) {
+          expect(recent!.x + recent!.width).toBeLessThan(allocation!.x)
+        }
+        await expect.poll(() => page.locator('main').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+        if (width === 375) await page.locator('.upcoming').scrollIntoViewIfNeeded()
+        if ([1920, 1440, 375].includes(width)) await page.screenshot({ path: info.outputPath('activity-' + width + '.png') })
+      }
+    })
+
+    test('type and scheduled status keep space on one or two lines', async ({ page }, info) => {
+      await scheduledActivityFixture(page)
+      await page.goto('/transactions')
+      const groups = page.locator('.journal-list .badge-group:has(span + span)')
+      await expect(groups).toHaveCount(3)
+      for (const width of [1920, 1440, 1280, 834, 390, 375]) {
+        await page.setViewportSize({ width, height: 900 })
+        const gaps = await groups.evaluateAll(nodes => nodes.map(node => {
+          const [a, b] = Array.from(node.children, item => item.getBoundingClientRect())
+          return Math.max(b.left - a.right, b.top - a.bottom)
+        }))
+        for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(6)
+        await expect.poll(() => page.locator('main').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+        if ([1440, 375].includes(width)) await page.screenshot({ path: info.outputPath('journal-' + width + '.png') })
+      }
+    })
+  })
+}

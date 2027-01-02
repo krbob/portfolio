@@ -227,7 +227,7 @@ export function PortfolioBackupsSection() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="badge-group justify-end">
                   <span className={`${badge} ${badgeVariants.info}`}>
                     {labelBackupTrigger(backup.trigger, backup.retentionClass)}
                   </span>
@@ -242,7 +242,7 @@ export function PortfolioBackupsSection() {
                 </div>
               </div>
 
-              <dl className="mt-3 grid grid-cols-2 gap-2 text-sm lg:grid-cols-8">
+              <dl className="summary-metrics mt-3 text-sm">
                 <div>
                   <dt className="text-zinc-400">{t('backups.accounts')}</dt>
                   <dd className="text-zinc-100 tabular-nums">{backup.accountCount ?? missingDataLabel(language)}</dd>

@@ -413,7 +413,7 @@ export function HoldingsContent() {
               {selectedHolding.edoLots?.map((lot) => (
                 <div
                   key={`${lot.purchaseDate}-${lot.quantity}`}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/40 px-4 py-3"
+                  className="value-row rounded-xl border border-zinc-800 bg-zinc-950/40 px-4 py-3"
                 >
                   <div>
                     <p className="text-sm font-medium text-zinc-200">
@@ -542,7 +542,7 @@ function HoldingsValuationBanner({
                 : formatMessage(t('holdings.mixedBannerDetail'), { valued: valuedCount, total: totalCount })}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="badge-group">
           {staleCount > 0 ? (
             <span className={`${badge} ${badgeVariants.info}`}>
               {formatMessage(t('holdings.staleBadge'), { count: staleCount })}

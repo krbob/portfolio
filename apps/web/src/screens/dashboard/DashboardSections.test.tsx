@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PortfolioAllocationSummary, PortfolioContributionPlan } from '../../api/read-model'
 import { I18nProvider } from '../../lib/i18n'
 import { usePortfolioContributionPlan, usePortfolioManualContributionPreview } from '../../hooks/use-read-model'
-import { DashboardTargetDriftCard } from './DashboardSections'
+import { DashboardTargetDriftCard, TargetStatus } from './DashboardSections'
 
 vi.mock('../../hooks/use-read-model', async () => {
   const actual = await vi.importActual<typeof import('../../hooks/use-read-model')>('../../hooks/use-read-model')
@@ -225,7 +225,38 @@ const allocation = {
   ],
 } satisfies PortfolioAllocationSummary
 
+describe('TargetStatus', () => {
+  it('only reports alignment for configured, current market valuations', () => {
+    const renderStatus = (data?: PortfolioAllocationSummary) =>
+      <I18nProvider localeOverride="pl"><TargetStatus allocation={data} /></I18nProvider>
+    const { rerender } = render(renderStatus())
+    expect(screen.getByText('Cel · brak danych')).toBeVisible()
+    rerender(renderStatus({ ...allocation, configured: false }))
+    expect(screen.getByText('Brak celu')).toBeVisible()
+    for (const valuationState of ['PARTIALLY_VALUED', 'BOOK_ONLY', 'STALE']) {
+      rerender(renderStatus({ ...allocation, valuationState }))
+      expect(screen.getByText('Cel · brak danych')).toBeVisible()
+    }
+    rerender(renderStatus({ ...allocation, valuationState: 'MARK_TO_MARKET', breachedBucketCount: 0 }))
+    expect(screen.getByText('Alokacja w normie')).toBeVisible()
+    rerender(renderStatus({ ...allocation, valuationState: 'MARK_TO_MARKET', breachedBucketCount: 1 }))
+    expect(screen.getByText('Alokacja poza zakresem')).toBeVisible()
+  })
+})
+
 describe('DashboardTargetDriftCard', () => {
+  it('keeps fractional weights and percentage points consistent around the target', () => {
+    const bucket = { ...allocation.buckets[0], currentWeightPct: '79.95', targetWeightPct: '80', driftPctPoints: '-0.05' }
+    render(
+      <MemoryRouter>
+        <I18nProvider localeOverride="pl">
+          <DashboardTargetDriftCard allocation={{ ...allocation, buckets: [bucket] }} isLoading={false} isError={false} onRetry={vi.fn()} />
+        </I18nProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/79,95% \/ 80%/)).toHaveTextContent('-0,05 pp')
+  })
+
   it('opens the simplified planner and lets the user copy the suggested split into manual mode', async () => {
     setLanguage('en')
     const manualPreviewMutate = vi.fn()

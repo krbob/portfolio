@@ -639,7 +639,7 @@ export function TransactionJournal({
               {transaction.tradeDate > portfolioDay && <p className="text-ui-highlight">{t('journal.scheduled')} · {t('journal.scheduledHint')}</p>}
               {transaction.settlementDate && <p>{t('journal.settlementDate')} · {formatDate(transaction.settlementDate)}</p>}
               <strong>{formatCurrency(transaction.grossAmount, transaction.currency)}</strong>
-              <div className="mt-1 flex flex-wrap gap-2">
+              <div className="badge-group mt-1">
                 {transaction.quantity ? (
                   <span className={`${badge} bg-zinc-800 text-zinc-400`}>
                     {t('journal.qtyBadge')} {formatNumber(transaction.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })}

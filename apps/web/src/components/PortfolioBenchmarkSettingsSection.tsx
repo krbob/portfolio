@@ -301,7 +301,7 @@ export function PortfolioBenchmarkSettingsSection() {
             {t('benchmarks.pinnedHint')}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="badge-group">
             <span className={`${badge} ${badgeVariants.info}`}>
               {t('benchmarks.enabledCount')} {counts.enabledCount}
             </span>
