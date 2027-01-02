@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../../../lib/i18n'
-import { createInitialTransactionForm, transactionFormRules } from '../transactions-helpers'
+import { buildRedeemPreview, createInitialTransactionForm, transactionFormRules } from '../transactions-helpers'
 import { TransactionJournalComposer } from './TransactionJournalComposer'
 
 describe('TransactionJournalComposer disposal guards', () => {
@@ -64,14 +64,6 @@ describe('TransactionJournalComposer disposal guards', () => {
           valuationIssue: null,
         },
       ],
-      redeemPreview: {
-        requestedQuantity: 11,
-        totalAvailableQuantity: 10,
-        unmatchedQuantity: 1,
-        byPurchaseDate: new Map([
-          ['2025-01-01', { consumedQuantity: 10, remainingQuantity: 0 }],
-        ]),
-      },
       redeemableEdoHoldingsCount: 1,
       hasSelectedRedeemHolding: true,
     })
@@ -140,12 +132,7 @@ function renderComposer(overrides: Partial<ComposerProps> = {}) {
     grossAmountMode: 'manual' as const,
     showSettlementDateField: false,
     selectedRedeemLots: [],
-    redeemPreview: {
-      requestedQuantity: 0,
-      totalAvailableQuantity: 0,
-      unmatchedQuantity: 0,
-      byPurchaseDate: new Map(),
-    },
+    redeemPreview: buildRedeemPreview(overrides.selectedRedeemLots ?? [], overrides.form?.quantity ?? ''),
     isHoldingsLoading: false,
     holdingsErrorMessage: null,
     redeemableEdoHoldingsCount: 0,

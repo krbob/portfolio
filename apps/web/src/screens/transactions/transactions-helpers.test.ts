@@ -2,16 +2,48 @@ import { describe, expect, it } from 'vitest'
 import type { Transaction } from '../../api/write-model'
 import {
   buildInstrumentAvailabilityAsOf,
+  buildRedeemPreview,
   createInitialTransactionForm,
   formatTransactionSubmitError,
   isWholeQuantity,
   localDateInputValue,
   quantityExceedsAvailability,
+  transactionFormRules,
 } from './transactions-helpers'
 
 it('accepts whole units and never truncates a fractional or malformed input', () => {
   for (const invalid of ['1,5', '1.5', '-1', '0', '1e3', '2a', '0.00000001']) expect(isWholeQuantity(invalid)).toBe(false)
   for (const valid of ['1', '1.00000000', '10,0']) expect(isWholeQuantity(valid)).toBe(true)
+})
+
+describe('fractional EDO redemptions', () => {
+  it('consumes imported lots in FIFO order without floating-point shortfalls', () => {
+    const lots = [
+      { purchaseDate: '2025-01-01', quantity: '0.1' },
+      { purchaseDate: '2025-01-02', quantity: '0.2' },
+    ]
+    const exact = buildRedeemPreview(lots, '0,3')
+    expect(exact.totalAvailableQuantity).toBe('0.3')
+    expect(exact.hasShortfall).toBe(false)
+    expect(exact.byPurchaseDate.get('2025-01-02')).toEqual({ consumedQuantity: '0.2', remainingQuantity: '0' })
+    const partial = buildRedeemPreview(lots, '0.29999999')
+    expect(partial.byPurchaseDate.get('2025-01-02')).toEqual({ consumedQuantity: '0.19999999', remainingQuantity: '0.00000001' })
+    const excess = buildRedeemPreview(lots, '0.300000000000000001')
+    expect(excess.hasShortfall).toBe(true)
+    expect(excess.unmatchedQuantity).toBe('0.000000000000000001')
+  })
+
+  it('allows only an existing unchanged fractional redemption to retain its units', () => {
+    const original = transaction({ type: 'REDEEM', quantity: '1.5' })
+    const form = {
+      ...createInitialTransactionForm(), type: 'REDEEM', quantity: '1.5',
+      accountId: original.accountId, instrumentId: original.instrumentId!,
+    }
+    expect(transactionFormRules(form, original).valid).toBe(true)
+    expect(transactionFormRules(form, null).valid).toBe(false)
+    expect(transactionFormRules({ ...form, quantity: '1.6' }, original).valid).toBe(false)
+    expect(transactionFormRules({ ...form, quantity: '1' }, null).valid).toBe(true)
+  })
 })
 
 describe('transaction disposal availability', () => {

@@ -115,6 +115,55 @@ describe('TransactionJournal', () => {
     expect(scope.getByRole('button', { name: 'Save changes' })).toBeDisabled()
   })
 
+  it('previews the original fractional redemption and blocks direct submission after a fractional shortfall', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => {
+      const { tradeDate } = JSON.parse(String(init?.body))
+      return Response.json([
+        { instrumentId: 'bond', purchaseDate: '2026-03-01', quantity: tradeDate === '2026-03-03' ? '10' : '1.49999999' },
+      ])
+    })
+    const bond = { ...instrument('bond', 'EDO'), kind: 'BOND_EDO', assetClass: 'BONDS' }
+    const row = { ...buy('redemption', 'account-a', 'bond', '2026-03-03', '1.5'), type: 'REDEEM' }
+    const { update } = renderJournal([row], [bond])
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const scope = within(await screen.findByRole('dialog'))
+    expect(await scope.findByText('FIFO: 1.5 units')).toBeVisible()
+    expect(scope.getByText('FIFO preview leaves 8.5 units in this lot.')).toBeVisible()
+    const save = scope.getByRole('button', { name: 'Save changes' })
+    expect(save).toBeEnabled()
+    fireEvent.click(save)
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ quantity: '1.5' }), expect.anything())
+
+    fireEvent.change(scope.getByLabelText('Trade date'), { target: { value: '2026-03-02' } })
+    expect(await scope.findByText(/exceeds available lots by 0.00000001 units/)).toHaveAttribute('role', 'alert')
+    expect(save).toBeDisabled()
+    const quantity = scope.getByLabelText('Quantity')
+    fireEvent.submit(quantity.closest('form')!)
+    expect(update).toHaveBeenCalledTimes(1)
+    fireEvent.click(scope.getByRole('button', { name: 'Insert 1.49999999 units' }))
+    expect(quantity).toHaveValue('1.49999999')
+    expect(save).toBeDisabled()
+    fireEvent.change(quantity, { target: { value: '1' } })
+    expect(save).toBeEnabled()
+    fireEvent.click(scope.getByRole('button', { name: 'Redeem all' }))
+    expect(quantity).toHaveValue('1.49999999')
+    expect(save).toBeDisabled()
+  })
+
+  it('preserves imported scale when the lot and total shortcuts select the same fractional amount', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json([
+      { instrumentId: 'bond', purchaseDate: '2026-03-01', quantity: '1.50' },
+    ]))
+    const row = { ...buy('redemption', 'account-a', 'bond', '2026-03-03', '1.500'), type: 'REDEEM' }
+    renderJournal([row], [{ ...instrument('bond', 'EDO'), kind: 'BOND_EDO', assetClass: 'BONDS' }])
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const scope = within(await screen.findByRole('dialog'))
+    fireEvent.click(await scope.findByRole('button', { name: 'Insert 1.5 units' }))
+    fireEvent.click(scope.getByRole('button', { name: 'Redeem all' }))
+    expect(scope.getByLabelText('Quantity')).toHaveValue('1.500')
+    expect(scope.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  })
+
   it('keeps the selected EDO lot at midnight while holdings still reflect yesterday', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2027-01-02T23:59:59Z'))
@@ -264,7 +313,7 @@ describe('TransactionJournal', () => {
   })
 })
 
-function renderJournal(transactions: Transaction[]) {
+function renderJournal(transactions: Transaction[], instruments = [instrument('instrument-a', 'VWCE')]) {
   const create = vi.fn()
   const update = vi.fn()
   render(
@@ -273,7 +322,7 @@ function renderJournal(transactions: Transaction[]) {
         <I18nProvider>
           <TransactionJournal
             accounts={[account('account-a', 'Primary')]}
-            instruments={[instrument('instrument-a', 'VWCE')]}
+            instruments={instruments}
             transactions={transactions}
             holdingsQuery={queryStub()}
             createTransactionMutation={mutationStub(create)}

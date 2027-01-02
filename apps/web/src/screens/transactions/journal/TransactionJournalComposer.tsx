@@ -16,15 +16,10 @@ import {
 } from '../../../lib/styles'
 import {
   type transactionFormRules,
-  toWholeUnits,
+  type buildRedeemPreview,
   transactionTypes,
   type TransactionFormState,
 } from '../transactions-helpers'
-
-interface RedeemLotPreview {
-  consumedQuantity: number
-  remainingQuantity: number
-}
 
 interface TransactionJournalComposerProps {
   open: boolean
@@ -47,12 +42,7 @@ interface TransactionJournalComposerProps {
     unrealizedGainPln?: string | null
     valuationIssue?: string | null
   }>
-  redeemPreview: {
-    requestedQuantity: number
-    totalAvailableQuantity: number
-    unmatchedQuantity: number
-    byPurchaseDate: Map<string, RedeemLotPreview>
-  }
+  redeemPreview: ReturnType<typeof buildRedeemPreview>
   isHoldingsLoading: boolean
   refreshingLots?: boolean
   holdingsErrorMessage: string | null
@@ -135,7 +125,16 @@ export function TransactionJournalComposer({
     !!(Number(form.feeAmount) || Number(form.taxAmount) || (!requiresNote && form.notes) || showSettlementDateField),
   )
   const scheduled = form.tradeDate > portfolioDay
-  const redeemQuantityExceedsAvailable = form.type === 'REDEEM' && redeemPreview.unmatchedQuantity > 0
+  function displayUnits(quantity: string) {
+    const [whole, fraction] = quantity.split('.')
+    const digits = fraction?.replace(/0+$/, '')
+    return digits ? whole + decimalSeparator + digits : whole
+  }
+  function selectUnits(quantity: string) {
+    // Preserve the imported representation, e.g. 1.500, when a shortcut selects the same quantity.
+    if (!keepsFraction || displayUnits(quantity) !== displayUnits(form.quantity)) onQuantityChange(quantity)
+  }
+  const redeemQuantityExceedsAvailable = form.type === 'REDEEM' && redeemPreview.hasShortfall
   const canSubmit =
     rules.valid &&
     (form.type !== 'SELL' || selectedSellAvailableQuantity != null) &&
@@ -294,7 +293,7 @@ export function TransactionJournalComposer({
                   <button
                     type="button"
                     className={btnGhost}
-                    onClick={() => onQuantityChange(String(redeemPreview.totalAvailableQuantity))}
+                    onClick={() => selectUnits(redeemPreview.totalAvailableQuantity)}
                   >
                     {t('journal.redeemAll')}
                   </button>
@@ -319,19 +318,19 @@ export function TransactionJournalComposer({
                     <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
                       <p className="text-xs uppercase tracking-wider text-zinc-400">{t('journal.availableUnits')}</p>
                       <p className="mt-2 text-lg font-semibold text-zinc-100">
-                        {formatNumber(redeemPreview.totalAvailableQuantity, { maximumFractionDigits: 0 })}
+                        {displayUnits(redeemPreview.totalAvailableQuantity)}
                       </p>
                     </div>
                     <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
                       <p className="text-xs uppercase tracking-wider text-zinc-400">{t('journal.selectedForRedemption')}</p>
                       <p className="mt-2 text-lg font-semibold text-zinc-100">
-                        {formatNumber(redeemPreview.requestedQuantity, { maximumFractionDigits: 0 })}
+                        {displayUnits(redeemPreview.requestedQuantity)}
                       </p>
                     </div>
                     <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
                       <p className="text-xs uppercase tracking-wider text-zinc-400">{t('journal.previewShortfall')}</p>
                       <p className="mt-2 text-lg font-semibold text-zinc-100">
-                        {formatNumber(redeemPreview.unmatchedQuantity, { maximumFractionDigits: 0 })}
+                        {displayUnits(redeemPreview.unmatchedQuantity)}
                       </p>
                     </div>
                   </div>
@@ -341,8 +340,8 @@ export function TransactionJournalComposer({
                       const lotPreview = redeemPreview.byPurchaseDate.get(lot.purchaseDate)
                       const fullyConsumed =
                         lotPreview != null &&
-                        lotPreview.consumedQuantity > 0 &&
-                        lotPreview.remainingQuantity === 0
+                        lotPreview.consumedQuantity !== '0' &&
+                        lotPreview.remainingQuantity === '0'
 
                       return (
                         <div key={lot.purchaseDate} className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
@@ -350,7 +349,7 @@ export function TransactionJournalComposer({
                             <div>
                               <p className="text-sm font-medium text-zinc-100">{formatDate(lot.purchaseDate)}</p>
                               <p className="mt-1 text-sm text-zinc-400">
-                                {`${formatNumber(lot.quantity, { maximumFractionDigits: 0 })} ${t('journal.lotUnits')}`}
+                                {`${displayUnits(lot.quantity)} ${t('journal.lotUnits')}`}
                                 {lot.costBasisPln != null && ` · ${t('journal.lotCost')} ${formatCurrency(lot.costBasisPln, 'PLN')}`}
                               </p>
                               {lot.costBasisPln != null && (
@@ -363,26 +362,26 @@ export function TransactionJournalComposer({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
-                              {lotPreview != null && lotPreview.consumedQuantity > 0 && (
+                              {lotPreview != null && lotPreview.consumedQuantity !== '0' && (
                                 <span className={badge}>
                                   {fullyConsumed
                                     ? t('journal.fullyConsumedFifo')
-                                    : formatMessage(t('journal.fifoUnits'), { count: formatNumber(lotPreview.consumedQuantity, { maximumFractionDigits: 0 }) })}
+                                    : formatMessage(t('journal.fifoUnits'), { count: displayUnits(lotPreview.consumedQuantity) })}
                                 </span>
                               )}
                               <button
                                 type="button"
                                 className={btnGhost}
-                                onClick={() => onQuantityChange(String(toWholeUnits(lot.quantity)))}
+                                onClick={() => selectUnits(lot.quantity)}
                               >
-                                {formatMessage(t('journal.redeemThisLot'), { count: formatNumber(lot.quantity) })}
+                                {formatMessage(t('journal.redeemThisLot'), { count: displayUnits(lot.quantity) })}
                               </button>
                             </div>
                           </div>
 
-                          {lotPreview != null && lotPreview.consumedQuantity > 0 && (
+                          {lotPreview != null && lotPreview.consumedQuantity !== '0' && (
                             <p className="mt-3 text-sm text-zinc-400">
-                              {formatMessage(t('journal.fifoRemainder'), { count: formatNumber(lotPreview.remainingQuantity, { maximumFractionDigits: 0 }) })}
+                              {formatMessage(t('journal.fifoRemainder'), { count: displayUnits(lotPreview.remainingQuantity) })}
                             </p>
                           )}
                         </div>
@@ -390,9 +389,9 @@ export function TransactionJournalComposer({
                     })}
                   </div>
 
-                  {redeemPreview.unmatchedQuantity > 0 && (
+                  {redeemPreview.hasShortfall && (
                     <p className="text-sm text-red-400" role="alert">
-                      {formatMessage(t('journal.quantityExceedsLots'), { count: formatNumber(redeemPreview.unmatchedQuantity, { maximumFractionDigits: 0 }) })}
+                      {formatMessage(t('journal.quantityExceedsLots'), { count: displayUnits(redeemPreview.unmatchedQuantity) })}
                     </p>
                   )}
                 </div>

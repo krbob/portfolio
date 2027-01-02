@@ -400,7 +400,7 @@ export function TransactionJournal({
       !rules.valid || createTransactionMutation.isPending || updateTransactionMutation.isPending ||
       (form.type === 'SELL' &&
         (selectedSellAvailableQuantity == null || sellQuantityExceedsAvailable)) ||
-      (form.type === 'REDEEM' && (!selectedRedeemLots.length || lotsQuery.isError || lotsQuery.isFetching || redeemPreview.unmatchedQuantity > 0))
+      (form.type === 'REDEEM' && (!selectedRedeemLots.length || lotsQuery.isError || lotsQuery.isFetching || redeemPreview.hasShortfall))
     ) {
       return
     }
