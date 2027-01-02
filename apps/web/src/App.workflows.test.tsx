@@ -365,7 +365,10 @@ describe('App', () => {
     fireEvent.change(dialogScope.getByLabelText(/^instrument$/i), { target: { value: 'ins-1' } })
     const quantityInput = dialogScope.getByLabelText(/^quantity$/i)
     fireEvent.change(quantityInput, { target: { value: '2,5' } })
-    expect(quantityInput).toHaveValue('2')
+    expect(quantityInput).toHaveValue('2,5')
+    expect(quantityInput).toHaveAttribute('aria-invalid', 'true')
+    expect(dialogScope.getByText(/positive whole number/i)).toBeInTheDocument()
+    fireEvent.change(quantityInput, { target: { value: '2' } })
     fireEvent.change(dialogScope.getByLabelText(/^unit price$/i), { target: { value: '123,45' } })
     const grossAmountInput = dialogScope.getByPlaceholderText('246.90')
 
@@ -602,7 +605,7 @@ describe('App', () => {
     fireEvent.change(instrumentSelect, { target: { value: 'ins-2' } })
 
     expect(await dialogScope.findByText(/active edo lots/i)).toBeInTheDocument()
-    expect(dialogScope.getAllByRole('button', { name: /redeem this lot/i })).toHaveLength(2)
+    expect(dialogScope.getAllByRole('button', { name: /insert \d+ units/i })).toHaveLength(2)
     expect(dialogScope.getByText(/70 units .*cost/i)).toBeInTheDocument()
     expect(dialogScope.getByText(/30 units .*cost/i)).toBeInTheDocument()
     expect(dialogScope.getByText(/available units/i)).toBeInTheDocument()
@@ -612,7 +615,7 @@ describe('App', () => {
     expect(await dialogScope.findByText(/fully consumed in fifo/i)).toBeInTheDocument()
     expect(dialogScope.getByText(/fifo: 10 units/i)).toBeInTheDocument()
 
-    fireEvent.click(dialogScope.getAllByRole('button', { name: /redeem this lot/i })[0])
+    fireEvent.click(dialogScope.getAllByRole('button', { name: /insert \d+ units/i })[0])
     expect(dialogScope.getByLabelText(/^quantity$/i)).toHaveValue('70')
 
     fireEvent.click(dialogScope.getByRole('button', { name: /redeem all/i }))

@@ -7,7 +7,10 @@ import { transactionMessages } from './messages/transactions'
 import type { MessageCatalog, MessageEntry } from './messages/types'
 import { withdrawalMessages } from './messages/withdrawals'
 
+import { investingMessages } from './messages/investing'
+
 const messages = {
+  ...investingMessages,
   ...appMessages,
   ...portfolioMessages,
   ...settingsMessages,

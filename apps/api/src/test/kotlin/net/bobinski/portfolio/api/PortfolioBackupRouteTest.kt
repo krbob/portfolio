@@ -79,6 +79,18 @@ class PortfolioBackupRouteTest {
 
             val listResponse = client.get("/v1/portfolio/backups")
             val downloadResponse = client.get("/v1/portfolio/backups/download?fileName=$backupFileName")
+            val preview = client.post("/v1/portfolio/backups/preview") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"fileName":"$backupFileName","mode":"REPLACE"}""")
+            }
+            assertEquals(HttpStatusCode.OK, preview.status)
+            val digest = Json.parseToJsonElement(preview.bodyAsText()).jsonObject.getValue("sha256").jsonPrimitive.content
+            val changed = client.post("/v1/portfolio/backups/restore") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"fileName":"$backupFileName","mode":"REPLACE","confirmation":"REPLACE","expectedSha256":"old"}""")
+            }
+            assertEquals(HttpStatusCode.BadRequest, changed.status)
+            assertTrue(client.get("/v1/accounts").bodyAsText().contains("Secondary"))
             val restoreResponse = client.post("/v1/portfolio/backups/restore") {
                 contentType(ContentType.Application.Json)
                 setBody(
@@ -86,6 +98,7 @@ class PortfolioBackupRouteTest {
                     {
                       "fileName": "$backupFileName",
                       "mode": "REPLACE",
+                      "expectedSha256": "$digest",
                       "confirmation": "REPLACE"
                     }
                     """.trimIndent()

@@ -151,6 +151,17 @@ internal fun Route.registerPortfolioBackupRoutes(
         tag = "Portfolio"
     )
 
+    post("/backups/preview") {
+        val request = call.receive<RestorePortfolioBackupRequest>()
+        val result = portfolioBackupService.previewRestore(request.toDomain())
+        call.respond(PortfolioBackupPreviewResponse(result.sha256, result.preview.toResponse()))
+    }.documented(
+        operationId = "previewPortfolioBackup",
+        summary = "Preview a stored portfolio backup",
+        description = "Validates the selected file without importing it. Pass sha256 as expectedSha256 on restore.",
+        tag = "Portfolio"
+    )
+
     post("/backups/restore") {
         val request = call.receive<RestorePortfolioBackupRequest>()
         requireReplaceConfirmation(mode = request.mode, confirmation = request.confirmation)

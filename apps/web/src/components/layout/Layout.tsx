@@ -103,6 +103,17 @@ export function Layout({ children }: { children: ReactNode }) {
     }
   }, [location.pathname, location.search, location.hash])
 
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth >= 1024) {
+        closeMobileNav()
+        setIsMobileNavMounted(false)
+      }
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
   useDialogFocus(mobileNavRef, isMobileNavVisible, closeMobileNav)
 
   useEffect(() => {

@@ -125,17 +125,7 @@ export function formatHoldingGainPreview(value: string | number | null | undefin
 }
 
 export function formatHoldingQuantity(value: string | number) {
-  const amount = typeof value === 'number' ? value : Number(value)
-
-  if (!Number.isFinite(amount)) {
-    return formatNumber(value, { maximumFractionDigits: 2 })
-  }
-
-  if (Number.isInteger(amount)) {
-    return formatNumber(amount, { maximumFractionDigits: 0 })
-  }
-
-  return formatNumber(amount, { maximumFractionDigits: 2 })
+  return formatNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 8 })
 }
 
 export function labelPortfolioValuationState(valuationState: string, language: UiLanguage) {

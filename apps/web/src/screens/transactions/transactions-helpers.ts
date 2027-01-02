@@ -499,10 +499,8 @@ export function normalizeDecimalInput(value: string): string {
   return value.trim().replace(',', '.')
 }
 
-export function normalizeIntegerInput(value: string): string {
-  const normalized = value.trim().replace(',', '.')
-  const match = normalized.match(/^\d+/)
-  return match?.[0] ?? ''
+export function isWholeQuantity(value: string) {
+  return /^\d+(?:[.,]0+)?$/.test(value.trim()) && /[1-9]/.test(value)
 }
 
 export function normalizeDecimalForPayload(value: string): string {
@@ -648,7 +646,7 @@ export function toWholeUnits(value: string | number | null | undefined) {
     return 0
   }
 
-  return Math.trunc(amount)
+  return Number.isSafeInteger(amount) ? amount : 0
 }
 
 export function parseDecimalParts(value: string): { unscaled: bigint; scale: number } | null {

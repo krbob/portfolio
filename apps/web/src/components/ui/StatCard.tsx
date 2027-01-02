@@ -37,7 +37,7 @@ export function StatCard({ label, value, numericValue, subtitle, change, dot, he
       </div>
       <div
         className={clsx(
-          'mt-2 max-w-full overflow-hidden text-ellipsis font-bold leading-tight tabular-nums',
+          'mt-2 max-w-full [overflow-wrap:anywhere] font-bold leading-tight tabular-nums',
           loading && 'animate-pulse',
           hero
             ? [

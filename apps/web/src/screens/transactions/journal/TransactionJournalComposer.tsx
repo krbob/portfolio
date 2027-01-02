@@ -15,6 +15,7 @@ import {
   label as labelClass,
 } from '../../../lib/styles'
 import {
+  isWholeQuantity,
   toWholeUnits,
   transactionTypes,
   type TransactionFormState,
@@ -131,7 +132,7 @@ export function TransactionJournalComposer({
   const redeemQuantityExceedsAvailable = form.type === 'REDEEM' && redeemPreview.unmatchedQuantity > 0
   const canSubmit =
     form.accountId !== '' &&
-    (!requiresInstrument || form.instrumentId !== '') &&
+    (!requiresInstrument || (form.instrumentId !== '' && isWholeQuantity(form.quantity))) &&
     (form.type !== 'SELL' || selectedSellAvailableQuantity != null) &&
     (form.type !== 'REDEEM' || hasSelectedRedeemHolding) &&
     !sellQuantityExceedsAvailable &&
@@ -229,6 +230,7 @@ export function TransactionJournalComposer({
                 <input
                   className={input}
                   inputMode="numeric"
+                  aria-invalid={!!form.quantity && !isWholeQuantity(form.quantity)}
                   value={form.quantity}
                   onChange={(event) => onQuantityChange(event.target.value)}
                   placeholder="10"
@@ -236,6 +238,7 @@ export function TransactionJournalComposer({
                 />
               </label>
               <p className="mt-1 text-xs text-zinc-400">{t('journal.wholeUnitsOnly')}</p>
+              {form.quantity && !isWholeQuantity(form.quantity) && <p role="alert" className="text-sm text-ui-negative">{t('ui.whole')}</p>}
               {form.type === 'SELL' && selectedSellAvailableQuantity != null && (
                 <p
                   className={`mt-1 text-xs ${sellQuantityExceedsAvailable ? 'text-red-400' : 'text-zinc-400'}`}
@@ -244,7 +247,7 @@ export function TransactionJournalComposer({
                 >
                   {formatMessage(t('journal.sellAvailability'), {
                     date: formatDate(form.tradeDate),
-                    quantity: formatNumber(selectedSellAvailableQuantity),
+                    quantity: formatNumber(selectedSellAvailableQuantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 }),
                   })}
                   {sellQuantityExceedsAvailable ? ` ${t('journal.sellQuantityExceeded')}` : ''}
                 </p>
@@ -345,7 +348,7 @@ export function TransactionJournalComposer({
                                 className={btnGhost}
                                 onClick={() => onQuantityChange(String(toWholeUnits(lot.quantity)))}
                               >
-                                {t('journal.redeemThisLot')}
+                                {formatMessage(t('journal.redeemThisLot'), { count: formatNumber(lot.quantity) })}
                               </button>
                             </div>
                           </div>

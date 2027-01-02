@@ -23,14 +23,14 @@ class RemoteEdoLotValuationProvider(
 
         return try {
             val value = edoCalculatorClient.unitValueInPln(terms = lotTerms)
-            val yesterday = LocalDate.now().minusDays(1)
+            val yesterday = value.asOf.minusDays(1)
             val previousCloseValue = previousCloseValue(lotTerms, yesterday)
             val valuation = InstrumentValuation(
                 pricePerUnitPln = value.totalValue,
                 pricePerUnitNative = value.totalValue,
                 valuedAt = value.asOf,
                 currentRatePercent = value.currentRatePercent,
-                previousClosePln = previousCloseValue?.totalValue
+                previousClosePln = previousCloseValue?.takeIf { it.asOf == yesterday }?.totalValue
             )
             snapshotCacheService.putQuote(identity = edoQuoteIdentity(lotTerms), valuation = valuation)
             InstrumentValuationResult.Success(valuation = valuation)

@@ -784,6 +784,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/portfolio/backups/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a stored portfolio backup
+         * @description Validates the selected file without importing it. Pass sha256 as expectedSha256 on restore.
+         */
+        post: operations["previewPortfolioBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/portfolio/backups/restore": {
         parameters: {
             query?: never;
@@ -1319,6 +1339,9 @@ export interface components {
             missingFxTransactions: number;
             unsupportedCorrectionTransactions: number;
             totalPreviousCloseValuePln?: string | null;
+            previousCloseComplete?: boolean | null;
+            dailyChangePln?: string | null;
+            dailyChangePct?: string | null;
             valuationSnapshot?: components["schemas"]["ValuationSnapshotResponse"];
         };
         /** HoldingEdoLotResponse */
@@ -1985,9 +2008,67 @@ export interface components {
         };
         /** RestorePortfolioBackupRequest */
         RestorePortfolioBackupRequest: {
+            expectedSha256?: string | null;
             fileName: string;
             mode?: string;
             confirmation?: string | null;
+        };
+        /** PortfolioImportEntityDiffResponse */
+        PortfolioImportEntityDiffResponse: {
+            createdCount: number;
+            updatedCount: number;
+            unchangedCount: number;
+            preservedCount: number;
+            deletedCount: number;
+            sectionSkipped: boolean;
+        };
+        /** PortfolioImportDiffResponse */
+        PortfolioImportDiffResponse: {
+            accounts: components["schemas"]["PortfolioImportEntityDiffResponse"];
+            appPreferences: components["schemas"]["PortfolioImportEntityDiffResponse"];
+            instruments: components["schemas"]["PortfolioImportEntityDiffResponse"];
+            targets: components["schemas"]["PortfolioImportEntityDiffResponse"];
+            transactions: components["schemas"]["PortfolioImportEntityDiffResponse"];
+            importProfiles: components["schemas"]["PortfolioImportEntityDiffResponse"];
+        };
+        /** PortfolioImportIssueResponse */
+        PortfolioImportIssueResponse: {
+            severity: string;
+            code: string;
+            message: string;
+        };
+        /** PortfolioImportPreviewResponse */
+        PortfolioImportPreviewResponse: {
+            mode: string;
+            schemaVersion: number;
+            isValid: boolean;
+            snapshotAccountCount: number;
+            snapshotAppPreferenceCount: number;
+            snapshotInstrumentCount: number;
+            snapshotTargetCount: number;
+            snapshotTransactionCount: number;
+            snapshotImportProfileCount: number;
+            existingAccountCount: number;
+            existingAppPreferenceCount: number;
+            existingInstrumentCount: number;
+            existingTargetCount: number;
+            existingTransactionCount: number;
+            existingImportProfileCount: number;
+            matchingAccountCount: number;
+            matchingAppPreferenceCount: number;
+            matchingInstrumentCount: number;
+            matchingTargetCount: number;
+            matchingTransactionCount: number;
+            matchingImportProfileCount: number;
+            blockingIssueCount: number;
+            warningCount: number;
+            diff: components["schemas"]["PortfolioImportDiffResponse"];
+            issues: components["schemas"]["PortfolioImportIssueResponse"][];
+        };
+        /** PortfolioBackupPreviewResponse */
+        PortfolioBackupPreviewResponse: {
+            sha256: string;
+            preview: components["schemas"]["PortfolioImportPreviewResponse"];
         };
         /** PortfolioBackupRestoreResultResponse */
         PortfolioBackupRestoreResultResponse: {
@@ -2126,58 +2207,6 @@ export interface components {
             mode?: string;
             confirmation?: string | null;
             snapshot: components["schemas"]["PortfolioSnapshotResponse"];
-        };
-        /** PortfolioImportEntityDiffResponse */
-        PortfolioImportEntityDiffResponse: {
-            createdCount: number;
-            updatedCount: number;
-            unchangedCount: number;
-            preservedCount: number;
-            deletedCount: number;
-            sectionSkipped: boolean;
-        };
-        /** PortfolioImportDiffResponse */
-        PortfolioImportDiffResponse: {
-            accounts: components["schemas"]["PortfolioImportEntityDiffResponse"];
-            appPreferences: components["schemas"]["PortfolioImportEntityDiffResponse"];
-            instruments: components["schemas"]["PortfolioImportEntityDiffResponse"];
-            targets: components["schemas"]["PortfolioImportEntityDiffResponse"];
-            transactions: components["schemas"]["PortfolioImportEntityDiffResponse"];
-            importProfiles: components["schemas"]["PortfolioImportEntityDiffResponse"];
-        };
-        /** PortfolioImportIssueResponse */
-        PortfolioImportIssueResponse: {
-            severity: string;
-            code: string;
-            message: string;
-        };
-        /** PortfolioImportPreviewResponse */
-        PortfolioImportPreviewResponse: {
-            mode: string;
-            schemaVersion: number;
-            isValid: boolean;
-            snapshotAccountCount: number;
-            snapshotAppPreferenceCount: number;
-            snapshotInstrumentCount: number;
-            snapshotTargetCount: number;
-            snapshotTransactionCount: number;
-            snapshotImportProfileCount: number;
-            existingAccountCount: number;
-            existingAppPreferenceCount: number;
-            existingInstrumentCount: number;
-            existingTargetCount: number;
-            existingTransactionCount: number;
-            existingImportProfileCount: number;
-            matchingAccountCount: number;
-            matchingAppPreferenceCount: number;
-            matchingInstrumentCount: number;
-            matchingTargetCount: number;
-            matchingTransactionCount: number;
-            matchingImportProfileCount: number;
-            blockingIssueCount: number;
-            warningCount: number;
-            diff: components["schemas"]["PortfolioImportDiffResponse"];
-            issues: components["schemas"]["PortfolioImportIssueResponse"][];
         };
         /** PortfolioImportResultResponse */
         PortfolioImportResultResponse: {
@@ -3370,6 +3399,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortfolioBackupRecordResponse"];
+                };
+            };
+        };
+    };
+    previewPortfolioBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RestorePortfolioBackupRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioBackupPreviewResponse"];
                 };
             };
         };

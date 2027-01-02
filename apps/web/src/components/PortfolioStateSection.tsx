@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Card, SectionHeader } from './ui'
 import {
   useAccounts,
@@ -24,6 +24,8 @@ export function PortfolioStateSection() {
   const previewMutation = usePreviewPortfolioStateImport()
   const importMutation = useImportPortfolioState()
 
+  const fileRevision = useRef(0)
+  const previewRevision = useRef(0)
   const [importMode, setImportMode] = useState<'MERGE' | 'REPLACE'>('MERGE')
   const [replaceConfirmation, setReplaceConfirmation] = useState('')
   const [selectedFileName, setSelectedFileName] = useState<string>('')
@@ -62,6 +64,9 @@ export function PortfolioStateSection() {
     setImportFeedback(null)
     setImportError(null)
 
+    const token = ++previewRevision.current
+    setPreviewResult(null)
+    setReplaceConfirmation('')
     if (selectedFileContent.trim() === '') {
       setImportError(t('state.chooseFileFirst'))
       setPreviewResult(null)
@@ -74,6 +79,7 @@ export function PortfolioStateSection() {
         mode: importMode,
         snapshot,
       })
+      if (token !== previewRevision.current) return
       setPreviewResult(result)
       setImportFeedback(
         result.isValid
@@ -81,6 +87,7 @@ export function PortfolioStateSection() {
           : t('state.previewValidBlocked'),
       )
     } catch (error) {
+      if (token !== previewRevision.current) return
       setPreviewResult(null)
       setImportError(error instanceof Error ? error.message : t('state.previewFailed'))
     }
@@ -88,18 +95,21 @@ export function PortfolioStateSection() {
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    if (!file) {
-      setSelectedFileName('')
-      setSelectedFileContent('')
-      setPreviewResult(null)
-      return
-    }
-
-    setSelectedFileName(file.name)
-    setSelectedFileContent(await file.text())
+    previewRevision.current++
+    const token = ++fileRevision.current
+    setSelectedFileName(file?.name ?? '')
+    setSelectedFileContent('')
     setPreviewResult(null)
+    setReplaceConfirmation('')
     setImportFeedback(null)
     setImportError(null)
+    if (!file) return
+    try {
+      const content = await file.text()
+      if (token === fileRevision.current) setSelectedFileContent(content)
+    } catch {
+      if (token === fileRevision.current) setImportError(t('state.previewFailed'))
+    }
   }
 
   async function handleImportSubmit(event: FormEvent<HTMLFormElement>) {
@@ -117,6 +127,7 @@ export function PortfolioStateSection() {
       return
     }
 
+    if (importMode === 'REPLACE' && replaceConfirmation !== 'REPLACE') return
     if (!previewResult.isValid) {
       setImportError(t('state.hasBlockingIssues'))
       return
@@ -124,6 +135,8 @@ export function PortfolioStateSection() {
 
     try {
       const snapshot = parseSelectedSnapshot(selectedFileContent)
+      setPreviewResult(null)
+      setReplaceConfirmation('')
       const result = await importMutation.mutateAsync({
         mode: importMode,
         confirmation: importMode === 'REPLACE' ? replaceConfirmation : undefined,
@@ -182,7 +195,7 @@ export function PortfolioStateSection() {
         </article>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_2fr]">
         <div className="rounded-lg border border-zinc-800/50 p-4">
           <div className="mb-3">
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t('state.exportLabel')}</p>
@@ -215,11 +228,21 @@ export function PortfolioStateSection() {
 
           <div className="space-y-3">
             <div>
+              <span className={labelClass}>{t('state.snapshotFile')}</span>
+              <input
+                type="file" disabled={importMutation.isPending} aria-label={t('state.snapshotFile')}
+                accept="application/json,.json"
+                onChange={handleFileChange}
+                className="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-800 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-300 hover:file:bg-zinc-700"
+              />
+            </div>
+            <div>
               <span className={labelClass}>{t('state.importMode')}</span>
               <select
                 className={input}
-                value={importMode}
+                value={importMode} disabled={importMutation.isPending} aria-label={t('state.importMode')}
                 onChange={(event) => {
+                  previewRevision.current++
                   setImportMode(event.target.value as 'MERGE' | 'REPLACE')
                   setReplaceConfirmation('')
                   setPreviewResult(null)
@@ -227,33 +250,11 @@ export function PortfolioStateSection() {
                   setImportError(null)
                 }}
               >
-                <option value="MERGE">MERGE</option>
-                <option value="REPLACE">REPLACE</option>
+                <option value="MERGE">{t('ui.merge')}</option>
+                <option value="REPLACE">{t('ui.replace')}</option>
               </select>
             </div>
 
-            {importMode === 'REPLACE' && (
-              <div>
-                <span className={labelClass}>{t('state.typeReplace')}</span>
-                <input
-                  className={input}
-                  type="text"
-                  value={replaceConfirmation}
-                  onChange={(event) => setReplaceConfirmation(event.target.value)}
-                  placeholder="REPLACE"
-                />
-              </div>
-            )}
-
-            <div>
-              <span className={labelClass}>{t('state.snapshotFile')}</span>
-              <input
-                type="file"
-                accept="application/json,.json"
-                onChange={handleFileChange}
-                className="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-800 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-300 hover:file:bg-zinc-700"
-              />
-            </div>
           </div>
 
           <p className="text-sm text-zinc-400 mt-2">
@@ -262,91 +263,22 @@ export function PortfolioStateSection() {
               : t('state.noFileSelected')}
           </p>
 
-          {previewResult && (
-            <div className="mt-4 rounded-lg border border-zinc-800/50 p-4 animate-fade-in">
-              <div className="flex items-center justify-between mb-3">
-                <h5 className="text-sm font-semibold text-zinc-100">{t('state.previewSummary')}</h5>
-                <span className={`${badge} ${previewResult.isValid ? badgeVariants.success : badgeVariants.error}`}>
-                  {previewResult.isValid
-                    ? t('state.valid')
-                    : t('state.blocked')}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
-                <PreviewMetricCard
-                  label={t('state.accounts')}
-                  snapshotCount={previewResult.snapshotAccountCount}
-                  existingCount={previewResult.existingAccountCount}
-                  matchingCount={previewResult.matchingAccountCount}
-                />
-                <PreviewMetricCard
-                  label={t('state.appSettings')}
-                  snapshotCount={previewResult.snapshotAppPreferenceCount}
-                  existingCount={previewResult.existingAppPreferenceCount}
-                  matchingCount={previewResult.matchingAppPreferenceCount}
-                />
-                <PreviewMetricCard
-                  label={t('state.instruments')}
-                  snapshotCount={previewResult.snapshotInstrumentCount}
-                  existingCount={previewResult.existingInstrumentCount}
-                  matchingCount={previewResult.matchingInstrumentCount}
-                />
-                <PreviewMetricCard
-                  label={t('state.targets')}
-                  snapshotCount={previewResult.snapshotTargetCount}
-                  existingCount={previewResult.existingTargetCount}
-                  matchingCount={previewResult.matchingTargetCount}
-                />
-                <PreviewMetricCard
-                  label={t('state.transactions')}
-                  snapshotCount={previewResult.snapshotTransactionCount}
-                  existingCount={previewResult.existingTransactionCount}
-                  matchingCount={previewResult.matchingTransactionCount}
-                />
-                <PreviewMetricCard
-                  label={t('state.importProfiles')}
-                  snapshotCount={previewResult.snapshotImportProfileCount}
-                  existingCount={previewResult.existingImportProfileCount}
-                  matchingCount={previewResult.matchingImportProfileCount}
+          {previewResult && <StatePreview previewResult={previewResult} />}
+            {previewResult?.isValid && importMode === 'REPLACE' && (
+              <div>
+                <span className={labelClass}>{t('state.typeReplace')}</span>
+                <input
+                  className={input}
+                  type="text" aria-label={t('state.typeReplace')} autoComplete="off"
+                  value={replaceConfirmation}
+                  onChange={(event) => setReplaceConfirmation(event.target.value)}
+                  placeholder="REPLACE"
                 />
               </div>
+            )}
 
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                <PreviewChangeCard label={t('state.accounts')} diff={previewResult.diff.accounts} />
-                <PreviewChangeCard label={t('state.appSettings')} diff={previewResult.diff.appPreferences} />
-                <PreviewChangeCard label={t('state.instruments')} diff={previewResult.diff.instruments} />
-                <PreviewChangeCard label={t('state.targets')} diff={previewResult.diff.targets} />
-                <PreviewChangeCard label={t('state.transactions')} diff={previewResult.diff.transactions} />
-                <PreviewChangeCard label={t('state.importProfiles')} diff={previewResult.diff.importProfiles} />
-              </div>
-
-              <p className="text-sm text-zinc-400 mt-3">
-                {describePreviewMode(previewResult)}
-              </p>
-
-              <p className="text-sm text-zinc-400 mt-2">
-                {describeTargetDiff(previewResult)}
-              </p>
-
-              {previewResult.issues.length > 0 && (
-                <ul className="mt-3 space-y-2">
-                  {previewResult.issues.map((issue) => (
-                    <li
-                      key={`${issue.code}:${issue.message}`}
-                      className={`rounded-lg px-3 py-2 text-sm ${issue.severity === 'ERROR' ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400'}`}
-                    >
-                      <strong>{issue.code}</strong>
-                      <span className="ml-2">{issue.message}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          <div className="flex items-center gap-3 mt-3">
-            <button className={btnSecondary} type="button" onClick={handlePreviewClick} disabled={previewMutation.isPending || selectedFileContent.trim() === ''}>
+          <div className="flex flex-wrap items-center gap-3 mt-3">
+            <button className={btnSecondary} type="button" onClick={handlePreviewClick} disabled={importMutation.isPending || previewMutation.isPending || selectedFileContent.trim() === ''}>
               {previewMutation.isPending
                 ? t('state.previewing')
                 : t('state.previewSnapshot')}
@@ -360,7 +292,7 @@ export function PortfolioStateSection() {
                 selectedFileContent.trim() === '' ||
                 previewResult == null ||
                 !previewResult.isValid ||
-                (importMode === 'REPLACE' && replaceConfirmation.trim().toUpperCase() !== 'REPLACE')
+                (importMode === 'REPLACE' && replaceConfirmation !== 'REPLACE')
               }
             >
               {importMutation.isPending
@@ -371,17 +303,102 @@ export function PortfolioStateSection() {
         </form>
       </div>
 
-      {(importFeedback || importError || exportMutation.error || previewMutation.error || importMutation.error) && (
+      {(importFeedback || importError || exportMutation.error || importMutation.error) && (
         <div className="mt-4 space-y-1">
           {importFeedback && <p className="text-sm text-zinc-400">{importFeedback}</p>}
-          {(importError || exportMutation.error || previewMutation.error || importMutation.error) && (
+          {(importError || exportMutation.error || importMutation.error) && (
             <p className="text-sm text-red-400">
-              {importError ?? exportMutation.error?.message ?? previewMutation.error?.message ?? importMutation.error?.message}
+              {importError ?? exportMutation.error?.message ?? importMutation.error?.message}
             </p>
           )}
         </div>
       )}
     </Card>
+  )
+}
+
+export function StatePreview({ previewResult }: { previewResult: PreviewPortfolioStateImportResult }) {
+  return (
+    <div className="mt-4 rounded-lg border border-zinc-800/50 p-4 animate-fade-in">
+      <div className="flex items-center justify-between mb-3">
+        <h5 className="text-sm font-semibold text-zinc-100">{t('state.previewSummary')}</h5>
+        <span className={`${badge} ${previewResult.isValid ? badgeVariants.success : badgeVariants.error}`}>
+          {previewResult.isValid
+            ? t('state.valid')
+            : t('state.blocked')}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <PreviewMetricCard
+          label={t('state.accounts')}
+          snapshotCount={previewResult.snapshotAccountCount}
+          existingCount={previewResult.existingAccountCount}
+          matchingCount={previewResult.matchingAccountCount}
+        />
+        <PreviewMetricCard
+          label={t('state.appSettings')}
+          snapshotCount={previewResult.snapshotAppPreferenceCount}
+          existingCount={previewResult.existingAppPreferenceCount}
+          matchingCount={previewResult.matchingAppPreferenceCount}
+        />
+        <PreviewMetricCard
+          label={t('state.instruments')}
+          snapshotCount={previewResult.snapshotInstrumentCount}
+          existingCount={previewResult.existingInstrumentCount}
+          matchingCount={previewResult.matchingInstrumentCount}
+        />
+        <PreviewMetricCard
+          label={t('state.targets')}
+          snapshotCount={previewResult.snapshotTargetCount}
+          existingCount={previewResult.existingTargetCount}
+          matchingCount={previewResult.matchingTargetCount}
+        />
+        <PreviewMetricCard
+          label={t('state.transactions')}
+          snapshotCount={previewResult.snapshotTransactionCount}
+          existingCount={previewResult.existingTransactionCount}
+          matchingCount={previewResult.matchingTransactionCount}
+        />
+        <PreviewMetricCard
+          label={t('state.importProfiles')}
+          snapshotCount={previewResult.snapshotImportProfileCount}
+          existingCount={previewResult.existingImportProfileCount}
+          matchingCount={previewResult.matchingImportProfileCount}
+        />
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <PreviewChangeCard label={t('state.accounts')} diff={previewResult.diff.accounts} />
+        <PreviewChangeCard label={t('state.appSettings')} diff={previewResult.diff.appPreferences} />
+        <PreviewChangeCard label={t('state.instruments')} diff={previewResult.diff.instruments} />
+        <PreviewChangeCard label={t('state.targets')} diff={previewResult.diff.targets} />
+        <PreviewChangeCard label={t('state.transactions')} diff={previewResult.diff.transactions} />
+        <PreviewChangeCard label={t('state.importProfiles')} diff={previewResult.diff.importProfiles} />
+      </div>
+
+      <p className="text-sm text-zinc-400 mt-3">
+        {describePreviewMode(previewResult)}
+      </p>
+
+      <p className="text-sm text-zinc-400 mt-2">
+        {describeTargetDiff(previewResult)}
+      </p>
+
+      {previewResult.issues.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {previewResult.issues.map((issue) => (
+            <li
+              key={`${issue.code}:${issue.message}`}
+              className={`rounded-lg px-3 py-2 text-sm ${issue.severity === 'ERROR' ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400'}`}
+            >
+              <strong>{issue.code}</strong>
+              <span className="ml-2">{issue.message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

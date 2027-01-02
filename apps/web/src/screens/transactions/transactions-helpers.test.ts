@@ -4,9 +4,15 @@ import {
   buildInstrumentAvailabilityAsOf,
   createInitialTransactionForm,
   formatTransactionSubmitError,
+  isWholeQuantity,
   localDateInputValue,
   quantityExceedsAvailability,
 } from './transactions-helpers'
+
+it('accepts whole units and never truncates a fractional or malformed input', () => {
+  for (const invalid of ['1,5', '1.5', '-1', '0', '1e3', '2a', '0.00000001']) expect(isWholeQuantity(invalid)).toBe(false)
+  for (const valid of ['1', '1.00000000', '10,0']) expect(isWholeQuantity(valid)).toBe(true)
+})
 
 describe('transaction disposal availability', () => {
   it('replays only the selected account through the selected trade date', () => {

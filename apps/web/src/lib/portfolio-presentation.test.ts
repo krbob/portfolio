@@ -18,7 +18,9 @@ describe('portfolio-presentation', () => {
 
   it('formats holding quantities without forcing four decimal places', () => {
     expect(formatHoldingQuantity('12')).toBe('12')
-    expect(formatHoldingQuantity('12.3456')).toBe('12.35')
+    expect(formatHoldingQuantity('12.3456')).toBe('12.3456')
+    expect(formatHoldingQuantity('0.00000001')).toBe('0.00000001')
+    expect(formatHoldingQuantity('2.50000000')).toBe('2.5')
   })
 
   it('uses explicit fallback labels when gain preview is unavailable', () => {

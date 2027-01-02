@@ -119,9 +119,19 @@ class PortfolioReadModelService(
         val cashBookValuePln = snapshot.cashBalancePln
         val totalBookValuePln = investedBookValuePln.add(cashBookValuePln, MONEY_CONTEXT)
         val totalCurrentValuePln = investedCurrentValuePln.add(cashBookValuePln, MONEY_CONTEXT)
-        val totalPreviousCloseValuePln = snapshot.holdings
-            .sumOf { it.previousCloseValuePln() }
-            .add(cashBookValuePln, MONEY_CONTEXT)
+        // Reprice today's inventory only. Cash is held constant, including on trade days.
+        val complete = snapshot.valuationState == ValuationState.MARK_TO_MARKET &&
+            snapshot.unsupportedCorrectionTransactions == 0 &&
+            snapshot.holdings.all { it.previousCloseValuePln != null }
+        val previous = if (complete) {
+            snapshot.holdings.sumOf { requireNotNull(it.previousCloseValuePln) }.add(cashBookValuePln).money()
+        } else {
+            null
+        }
+        val change = previous?.let { totalCurrentValuePln.money().subtract(it) }
+        val changePct = previous?.takeIf { it.signum() > 0 }?.let {
+            requireNotNull(change).movePointRight(2).divide(it, 6, RoundingMode.HALF_UP)
+        }
 
         return PortfolioOverview(
             asOf = LocalDate.now(clock),
@@ -149,7 +159,10 @@ class PortfolioReadModelService(
             valuationIssueCount = snapshot.holdings.count { it.valuationIssue != null },
             missingFxTransactions = snapshot.missingFxTransactions,
             unsupportedCorrectionTransactions = snapshot.unsupportedCorrectionTransactions,
-            totalPreviousCloseValuePln = totalPreviousCloseValuePln.money()
+            totalPreviousCloseValuePln = previous,
+            previousCloseComplete = complete,
+            dailyChangePln = change,
+            dailyChangePct = changePct
         )
     }
 
@@ -645,15 +658,10 @@ class PortfolioReadModelService(
             HoldingValuationStatus.VALUED
         }
 
-        val previousCloseValuePln = successfulResults.fold(BigDecimal.ZERO) { total, (lot, result) ->
-            val prevPricePln = result.valuation.previousClosePln ?: result.valuation.pricePerUnitPln
-            total.add(prevPricePln.multiply(lot.quantity, MONEY_CONTEXT), MONEY_CONTEXT)
-        }.money()
-        val previousClosePricePln = if (holding.quantity.signum() == 0) {
-            null
-        } else {
-            previousCloseValuePln.divide(holding.quantity, 8, RoundingMode.HALF_UP).money()
-        }
+        val previousCloseValuePln = successfulResults
+            .takeIf { lots -> lots.all { (_, result) -> result.valuation.previousClosePln != null } }
+            ?.sumOf { (lot, result) -> requireNotNull(result.valuation.previousClosePln).multiply(lot.quantity) }
+            ?.money()
 
         return ValuedHolding(
             account = holding.account,
@@ -671,7 +679,7 @@ class PortfolioReadModelService(
                 .mapNotNull { result -> holdingValuationFreshnessSupport.issueFor(result, holding.instrument.symbol) }
                 .firstOrNull()),
             transactionCount = holding.transactionCount,
-            previousClosePln = previousClosePricePln,
+            previousCloseValuePln = previousCloseValuePln,
             edoLots = successfulResults.map { (lot, result) ->
                 val valuation = result.valuation
                 val lotCurrentValue = valuation.pricePerUnitPln.multiply(lot.quantity, MONEY_CONTEXT).money()
@@ -745,7 +753,7 @@ class PortfolioReadModelService(
                 holdingValuationFreshnessSupport.issueFor(result, instrument.symbol)
             ),
             transactionCount = transactionCount,
-            previousClosePln = valuation.previousClosePln?.money()
+            previousCloseValuePln = valuation.previousClosePln?.multiply(quantity)?.money()
         )
     }
 
@@ -919,12 +927,9 @@ class PortfolioReadModelService(
         val valuationIssue: String?,
         val transactionCount: Int,
         val edoLots: List<EdoLotSnapshot> = emptyList(),
-        val previousClosePln: BigDecimal? = null
+        val previousCloseValuePln: BigDecimal? = null
     ) {
         fun effectiveCurrentValuePln(): BigDecimal = currentValuePln ?: costBasisPln
-        fun previousCloseValuePln(): BigDecimal = previousClosePln?.multiply(quantity)
-            ?.setScale(2, java.math.RoundingMode.HALF_UP)
-            ?: effectiveCurrentValuePln()
     }
 
     private data class PortfolioLedgerSnapshot(
@@ -1004,7 +1009,10 @@ data class PortfolioOverview(
     val valuationIssueCount: Int,
     val missingFxTransactions: Int,
     val unsupportedCorrectionTransactions: Int,
-    val totalPreviousCloseValuePln: BigDecimal? = null
+    val totalPreviousCloseValuePln: BigDecimal? = null,
+    val previousCloseComplete: Boolean? = null,
+    val dailyChangePln: BigDecimal? = null,
+    val dailyChangePct: BigDecimal? = null
 )
 
 data class HoldingSnapshot(

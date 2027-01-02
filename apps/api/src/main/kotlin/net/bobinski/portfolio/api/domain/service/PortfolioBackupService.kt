@@ -163,8 +163,19 @@ class PortfolioBackupService(
         }
     }
 
+    suspend fun previewRestore(request: PortfolioBackupRestoreRequest): PortfolioBackupPreview =
+        operationMutex.withLock {
+            val file = readHashedBackupSnapshot(request.fileName)
+            val preview = transferService.previewImport(PortfolioImportRequest(request.mode, file.snapshot.toDomain()))
+            PortfolioBackupPreview(file.sha256, preview)
+        }
+
     suspend fun restoreBackup(request: PortfolioBackupRestoreRequest): PortfolioBackupRestoreResult =
         operationMutex.withLock {
+            val file = readHashedBackupSnapshot(request.fileName)
+            require(request.expectedSha256 == null || request.expectedSha256 == file.sha256) {
+                "Backup changed. Preview the selected backup again."
+            }
             val safetyBackup = if (request.mode == ImportMode.REPLACE) {
                 createBackupUnlocked(
                     trigger = BackupTrigger.PRE_RESTORE_REPLACE,
@@ -173,12 +184,7 @@ class PortfolioBackupService(
             } else {
                 null
             }
-            val record = inspectBackupFile(resolveBackupFile(request.fileName))
-            require(record.isReadable) {
-                "Backup ${request.fileName} is not readable and cannot be restored."
-            }
-
-            val snapshot = readBackupSnapshot(request.fileName).toDomain()
+            val snapshot = file.snapshot.toDomain()
             val result = transferService.importState(
                 PortfolioImportRequest(
                     mode = request.mode,
@@ -590,9 +596,12 @@ data class PortfolioBackupRecord(
     val errorMessage: String?
 )
 
+data class PortfolioBackupPreview(val sha256: String, val preview: PortfolioImportPreview)
+
 data class PortfolioBackupRestoreRequest(
     val fileName: String,
-    val mode: ImportMode
+    val mode: ImportMode,
+    val expectedSha256: String? = null
 )
 
 data class PortfolioBackupRestoreResult(

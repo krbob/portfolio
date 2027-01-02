@@ -26,6 +26,9 @@ describe('dashboard saved valuation', () => {
     const fallback = createAppFetchMock()
     const overview = await (await fallback('/api/v1/portfolio/overview')).json()
     overview.totalPreviousCloseValuePln = '10400.00'
+    overview.previousCloseComplete = true
+    overview.dailyChangePln = '150.00'
+    overview.dailyChangePct = '1.442308'
     overview.valuationSnapshot = {
       generatedAt: '2026-09-09T10:00:00Z', fromCache: savedPreview, refreshRequired: savedPreview,
     }

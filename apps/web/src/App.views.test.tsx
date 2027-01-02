@@ -740,7 +740,7 @@ describe('App', () => {
     expect(within(holdingCard as HTMLElement).getByText(/10 units/i)).toBeInTheDocument()
   })
 
-  it('sorts instrument rows and rounds displayed quantities', async () => {
+  it('sorts instrument rows and preserves fractional quantities', async () => {
     globalThis.fetch = vi.fn(async (input) => {
       const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
 
@@ -892,7 +892,7 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('10.13')).toBeInTheDocument()
+    expect(await screen.findByText('10.125')).toBeInTheDocument()
     expect(screen.queryByText('10.1250')).not.toBeInTheDocument()
 
     const quantityToggle = screen.getAllByRole('button', { name: /^quantity/i })[0]!
