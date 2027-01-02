@@ -384,6 +384,14 @@ export const portfolioMessages = {
   'accountDetails.holdingsCount': { pl: '{count} pozycji', en: '{count} holdings' },
   'performanceSections.chartTitle': { pl: 'Wartość portfela ({unit})', en: 'Portfolio Value ({unit})' },
   'performanceSections.annualizedPln': { pl: 'PLN rocznie', en: 'PLN annualized' },
+  'performanceSections.realThroughCpi': {
+    pl: 'Wyniki realne obejmują okres do ostatniego miesiąca z opublikowaną inflacją. Daty dla PLN i USD mogą się różnić.',
+    en: 'Real returns end in the latest month with published inflation data. Dates may differ for PLN and USD.',
+  },
+  'performanceSections.partialYear': {
+    pl: 'Niepełny rok · {months} mies.',
+    en: 'Partial year · {months} mo.',
+  },
   'performanceSections.usCpiMissingMonth': {
     pl: 'Brak CPI USA za {month}.',
     en: 'US CPI is missing for {month}.',

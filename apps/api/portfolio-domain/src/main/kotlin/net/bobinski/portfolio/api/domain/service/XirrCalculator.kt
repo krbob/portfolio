@@ -6,11 +6,13 @@ import java.time.temporal.ChronoUnit
 
 internal object XirrCalculator {
     fun calculate(cashFlows: List<MoneyWeightedCashFlow>): Double? {
-        if (cashFlows.size < 2) {
+        // A zero opening balance does not start the investment clock.
+        val nonZeroFlows = cashFlows.filter { it.amount.signum() != 0 }
+        if (nonZeroFlows.isEmpty() || nonZeroFlows.all { it.date == nonZeroFlows.first().date }) {
             return null
         }
 
-        val problem = XirrProblem.from(cashFlows)
+        val problem = XirrProblem.from(nonZeroFlows)
         if (!problem.hasPositiveAndNegativeAmounts()) {
             return null
         }

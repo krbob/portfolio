@@ -32,6 +32,21 @@ function renderReturns(override: Partial<PortfolioReturnPeriod> = {}, extraPerio
 describe('real USD returns', () => {
   afterEach(cleanup)
 
+  it('marks a shorter real year separately for each currency only in real mode', () => {
+    renderReturns({
+      key: 'ONE_YEAR', label: '1Y', from: '2026-01-01', until: '2027-01-01',
+      inflationFrom: '2026-01', inflationUntil: '2026-12',
+      usdInflationFrom: '2026-01', usdInflationUntil: '2027-01',
+    })
+    expect(screen.queryByText(/Partial year/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Real (inflation-adjusted)' }))
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText('Partial year · 11 mo.')).toBeInTheDocument()
+    expect(table.getByText('January 2026 – November 2026')).toBeInTheDocument()
+    expect(table.getByText('January 2026 – December 2026')).toBeInTheDocument()
+    expect(table.queryByText('Partial year · 12 mo.')).not.toBeInTheDocument()
+  })
+
   it('switches both currencies to real returns and shows independent inclusive coverage', () => {
     renderReturns()
     expect(screen.getByText('+15.00%')).toBeInTheDocument()

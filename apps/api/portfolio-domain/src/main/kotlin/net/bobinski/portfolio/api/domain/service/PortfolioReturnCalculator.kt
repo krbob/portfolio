@@ -22,14 +22,14 @@ internal object PortfolioReturnCalculator {
         end: LocalDate,
         values: List<ValuationPoint>,
         cashFlows: List<MoneyWeightedCashFlow>,
-        fundedStarts: Boolean = false
+        fundedStarts: Boolean = false,
+        sinceInception: Boolean = values.none { it.date < start }
     ): ReturnMetric? {
         if (values.isEmpty()) {
             return null
         }
 
         val endValue = values.valueOnOrBefore(end) ?: return null
-        val sinceInception = values.none { it.date < start }
         val periodCashFlows = buildPeriodCashFlows(
             start = start,
             end = end,
@@ -46,7 +46,8 @@ internal object PortfolioReturnCalculator {
             end = end,
             values = values,
             cashFlows = cashFlows,
-            fundedStarts = fundedStarts
+            fundedStarts = fundedStarts,
+            includeStartingFlow = fundedStarts && sinceInception
         )
 
         return ReturnMetric(
@@ -143,7 +144,8 @@ internal object PortfolioReturnCalculator {
         end: LocalDate,
         values: List<ValuationPoint>,
         cashFlows: List<MoneyWeightedCashFlow>,
-        fundedStarts: Boolean = false
+        fundedStarts: Boolean = false,
+        includeStartingFlow: Boolean = false
     ): TimeWeightedMetric? {
         val orderedValues = values.sortedBy(ValuationPoint::date)
         val startValue = orderedValues.valueOnOrBefore(start) ?: return null
@@ -158,7 +160,7 @@ internal object PortfolioReturnCalculator {
                 startValue = startValue,
                 valuations = periodValuations,
                 cashFlows = cashFlows,
-                includeStartingFlow = fundedStarts && values.none { it.date < start }
+                includeStartingFlow = includeStartingFlow
             ),
             fundedStarts = fundedStarts
         ) ?: return null
@@ -209,11 +211,8 @@ internal object PortfolioReturnCalculator {
     private fun ValuationPoint.isWithinPeriod(start: LocalDate, end: LocalDate): Boolean =
         date.isAfter(start) && !date.isAfter(end)
 
-    private fun Double.toPeriodReturn(dayCount: Long): Double = if (dayCount <= 0) {
-        this
-    } else {
+    private fun Double.toPeriodReturn(dayCount: Long): Double =
         (1.0 + this).pow(dayCount.toDouble() / 365.0) - 1.0
-    }
 
     private fun annualize(totalReturn: Double, dayCount: Long): Double = if (dayCount <= 0) {
         totalReturn

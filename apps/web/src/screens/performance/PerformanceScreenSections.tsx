@@ -262,6 +262,10 @@ export function ReturnsTab({
         />
       </div>
 
+      {isReal && (
+        <p className="text-sm text-zinc-400">{t('performanceSections.realThroughCpi')}</p>
+      )}
+
       <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
       <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900">
         <table className="w-full">
@@ -303,14 +307,14 @@ export function ReturnsTab({
                   </td>
                   <td className={tdRight}>
                     <ReturnValue value={pln?.moneyWeightedReturn} available={returnsDisplayAvailable} />
-                    {isReal && <RealReturnCoverage from={p.inflationFrom} until={p.inflationUntil} />}
+                    {isReal && <RealReturnCoverage periodKey={p.key} from={p.inflationFrom} until={p.inflationUntil} />}
                   </td>
                   <td className={tdRight}>
                     <ReturnValue value={pln?.timeWeightedReturn} available={returnsDisplayAvailable} />
                   </td>
                   <td className={tdRight}>
                     <ReturnValue value={usd?.moneyWeightedReturn} available={returnsDisplayAvailable} />
-                    {isReal && <RealReturnCoverage from={p.usdInflationFrom} until={p.usdInflationUntil} />}
+                    {isReal && <RealReturnCoverage periodKey={p.key} from={p.usdInflationFrom} until={p.usdInflationUntil} />}
                     {isReal && returnsDisplayAvailable && !usd && (
                       <p className="mt-1 text-xs text-zinc-400">
                         {p.usdInflationMissingMonth
@@ -368,7 +372,7 @@ export function filterByPeriod(points: PortfolioDailyHistoryPoint[], period: Per
   if (period === 'MAX' || points.length === 0) return points
   const latest = new Date(points.at(-1)!.date)
   if (period === 'YTD') {
-    const cutoff = `${latest.getUTCFullYear()}-01-01`
+    const cutoff = `${latest.getUTCFullYear() - 1}-12-31`
     return points.filter((p) => p.date >= cutoff)
   }
   const months = period === '1Y' ? 12 : period === '3Y' ? 36 : 60
@@ -906,28 +910,26 @@ function returnColor(value: string | null | undefined, available = true) {
   return 'text-zinc-400'
 }
 
-function RealReturnCoverage({ from, until }: { from?: string | null; until?: string | null }) {
-  const lastMonth = lastCoveredMonth(until)
-  if (!from || !lastMonth) return null
-  return <p className="whitespace-nowrap text-xs text-zinc-400">{formatYearMonth(from)} – {lastMonth}</p>
+function RealReturnCoverage({ periodKey, from, until }: {
+  periodKey: PortfolioReturnPeriod['key']
+  from?: string | null
+  until?: string | null
+}) {
+  const start = parseMonth(from)
+  const end = parseMonth(until)
+  if (!start || !end || end <= start) return null
+  const months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth()
+  const lastMonth = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 1, 1))
+  return (
+    <div className="text-xs text-zinc-400">
+      <p className="whitespace-nowrap">{formatYearMonth(from)} – {formatYearMonth(lastMonth.toISOString().slice(0, 7))}</p>
+      {periodKey === 'ONE_YEAR' && months < 12 && (
+        <p className="font-medium text-zinc-300">{formatMessage(t('performanceSections.partialYear'), { months })}</p>
+      )}
+    </div>
+  )
 }
 
-function lastCoveredMonth(exclusiveCoverageMonth?: string | null) {
-  if (!exclusiveCoverageMonth) {
-    return null
-  }
-
-  const match = /^(\d{4})-(\d{2})$/.exec(exclusiveCoverageMonth)
-  if (!match) {
-    return null
-  }
-
-  const year = Number(match[1])
-  const month = Number(match[2])
-  if (Number.isNaN(year) || Number.isNaN(month)) {
-    return null
-  }
-
-  const coverageDate = new Date(Date.UTC(year, month - 2, 1))
-  return formatYearMonth(`${coverageDate.getUTCFullYear()}-${String(coverageDate.getUTCMonth() + 1).padStart(2, '0')}`)
+function parseMonth(value?: string | null) {
+  return value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? new Date(`${value}-01T00:00:00Z`) : null
 }
