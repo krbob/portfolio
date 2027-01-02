@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import type { CatalogEditorProps } from './CatalogActions'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { Instrument } from '../api/write-model'
 import { useCreateInstrument, useUpdateInstrument } from '../hooks/use-write-model'
 import { useEdoSeriesCatalog } from '../hooks/use-edo-series-catalog'
@@ -45,7 +46,7 @@ function supportedValuationSource(kind: string) {
   return kind === 'BOND_EDO' ? 'EDO_CALCULATOR' : 'STOCK_ANALYST'
 }
 
-export function InstrumentsSection({ instrument, onClose }: { instrument?: Instrument; onClose: () => void }) {
+export function InstrumentsSection({ instrument, onClose, onCancel, onDirty }: CatalogEditorProps & { instrument?: Instrument }) {
   const language = getActiveUiLanguage()
   const createInstrumentMutation = useCreateInstrument()
   const updateInstrumentMutation = useUpdateInstrument()
@@ -79,6 +80,9 @@ export function InstrumentsSection({ instrument, onClose }: { instrument?: Instr
         marginBps: String(selectedSeries.marginBps),
       }
     : form
+  const [original] = useState(form)
+  const dirty = JSON.stringify(effectiveForm) !== JSON.stringify(original)
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty])
   const catalogSelectionMissing = usesCatalog && !selectedSeries
   const formatRate = (bps: number) => (bps / 100).toLocaleString(language, {
     minimumFractionDigits: 2,
@@ -427,7 +431,7 @@ export function InstrumentsSection({ instrument, onClose }: { instrument?: Instr
                 : t('instruments.addInstrument')}
           </button>
           {isEditing && (
-            <button className={btnSecondary} type="button" onClick={onClose}>
+            <button className={btnSecondary} type="button" onClick={onCancel ?? onClose}>
               {t('common.cancel')}
             </button>
           )}

@@ -1,5 +1,6 @@
+import { useRowDetails } from '../hooks/use-row-details'
 import { InvestorTable, SelectionDetails } from '../components/ui/InvestorTable'
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo } from 'react'
 import { PerformanceContributors } from './performance/PerformanceContributors'
 import { useNavigate } from 'react-router-dom'
 import type { PortfolioHolding } from '../api/read-model'
@@ -71,7 +72,7 @@ export function HoldingsContent() {
   const [assetClassFilter, setAssetClassFilter] = usePersistentState(HOLDINGS_PREFERENCE_KEYS.assetClassFilter, 'ALL', { validate: isStringValue })
   const [statusFilter, setStatusFilter] = usePersistentState(HOLDINGS_PREFERENCE_KEYS.statusFilter, 'ALL', { validate: isStringValue })
   const [searchQuery, setSearchQuery] = usePersistentState(HOLDINGS_PREFERENCE_KEYS.searchQuery, '', { validate: isStringValue })
-  const [selectedHoldingKey, setSelectedHoldingKey] = useState<string | null>(null)
+  const [selectedHoldingKey, setSelectedHoldingKey] = useRowDetails()
   const [sortState, setSortState] = usePersistentState<HoldingsSortState>(HOLDINGS_PREFERENCE_KEYS.sortState, defaultSort, { validate: isSortState })
   const deferredSearch = useDeferredValue(searchQuery.trim().toLowerCase())
 

@@ -1,3 +1,4 @@
+import { useRowDetails } from '../hooks/use-row-details'
 import { InvestorTable, SelectionDetails } from '../components/ui/InvestorTable'
 import { CatalogActions, CatalogFallback } from '../components/CatalogActions'
 import { useEffect, useMemo, useState } from 'react'
@@ -75,9 +76,9 @@ export function InstrumentsManagement() {
   const catalog = useMemo(() => instrumentsQuery.data ?? [], [instrumentsQuery.data])
   const holdings = useMemo(() => holdingsQuery.data ?? [], [holdingsQuery.data])
   const rows = useMemo(() => buildInstrumentRows(catalog, holdings), [catalog, holdings])
-  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [detailKey, showDetails] = useRowDetails()
   const [sortState, setSortState] = usePersistentState<SortState>(INSTRUMENTS_PREFERENCE_KEYS.sortState, defaultSort, { validate: isSortState })
-  const [selectedInstrumentId, setSelectedInstrumentId] = useState<string | null>(null)
+  const [selectedInstrumentId, setSelectedInstrumentId] = useState<string | null>(detailKey)
   const sortedRows = useMemo(() => [...rows].sort((left, right) => compareRows(left, right, sortState)), [rows, sortState])
 
   const selectedRow = sortedRows.find((row) => row.instrument.id === selectedInstrumentId) ?? sortedRows[0] ?? null
@@ -96,6 +97,7 @@ export function InstrumentsManagement() {
   )
 
   useEffect(() => {
+    if (instrumentsQuery.isLoading) return
     if (sortedRows.length === 0) {
       setSelectedInstrumentId(null)
       return
@@ -104,10 +106,10 @@ export function InstrumentsManagement() {
     if (!selectedInstrumentId || !sortedRows.some((row) => row.instrument.id === selectedInstrumentId)) {
       setSelectedInstrumentId(sortedRows[0]?.instrument.id ?? null)
     }
-  }, [sortedRows, selectedInstrumentId])
+  }, [sortedRows, selectedInstrumentId, instrumentsQuery.isLoading])
 
   const actions = <CatalogActions selected={selectedRow?.instrument.id} add={t('instruments.addInstrument')} edit={t('instruments.editInstrument')}
-    render={(id, close) => <InstrumentsSection instrument={catalog.find(item => item.id === id)} onClose={close} />} />
+    render={(id, editor) => <InstrumentsSection instrument={catalog.find(item => item.id === id)} {...editor} />} />
   if (holdingsQuery.isError && instrumentsQuery.data) {
     return <CatalogFallback retry={() => void holdingsQuery.refetch()}>
       {actions}
@@ -180,11 +182,11 @@ export function InstrumentsManagement() {
                           className={`${tr} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400 ${isSelected ? 'bg-blue-500/10 ring-1 ring-inset ring-blue-500/30' : ''}`}
                           key={row.instrument.id}
                           aria-selected={isSelected}
-                          onClick={() => { setDetailsOpen(true); setSelectedInstrumentId(row.instrument.id) }}
+                          onClick={() => { showDetails(row.instrument.id); setSelectedInstrumentId(row.instrument.id) }}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault()
-                              setDetailsOpen(true)
+                              showDetails(row.instrument.id)
                               setSelectedInstrumentId(row.instrument.id)
                             }
                           }}
@@ -266,7 +268,7 @@ export function InstrumentsManagement() {
             )}
           </Card>
 
-          <SelectionDetails open={detailsOpen} onClose={() => setDetailsOpen(false)} token={selectedRow?.instrument.id}>
+          <SelectionDetails open={detailKey != null && detailKey === selectedInstrumentId} onClose={() => showDetails(null)} token={selectedRow?.instrument.id}>
             {selectedRow && (
               <div>
                 <InstrumentDetailsCard
