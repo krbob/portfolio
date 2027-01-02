@@ -89,6 +89,7 @@ describe('incomplete conversions', () => {
     renderPage('/portfolio/accounts', undefined, true)
     const row = await screen.findByRole('row', { name: /Interactive Brokers/ })
     expect(within(row).getByText('Zainwestowane Niedostępne')).toBeVisible()
+    await userEvent.click(row)
     expect(screen.getByText('Zainwestowane').nextElementSibling).toHaveTextContent('Niedostępne')
   })
 
