@@ -53,7 +53,6 @@ export function ReadModelCacheSection() {
   return (
     <Card>
       <SectionHeader
-        eyebrow={t('cache.eyebrow')}
         title={t('cache.title')}
         description={t('cache.description')}
         actions={(

@@ -167,38 +167,20 @@ export function PortfolioStateSection() {
   return (
     <Card>
       <SectionHeader
-        eyebrow={t('state.eyebrow')}
         title={t('state.title')}
         description={t('state.description')}
       />
 
-      <div className="grid grid-cols-1 gap-4 mb-4 sm:grid-cols-2 xl:grid-cols-5">
-        <article className="rounded-lg border border-zinc-800/50 p-4">
-          <span className="text-xs text-zinc-400">{t('state.accounts')}</span>
-          <strong className="mt-1 block text-sm text-zinc-100">{accountsQuery.data?.length ?? '...'}</strong>
-        </article>
-        <article className="rounded-lg border border-zinc-800/50 p-4">
-          <span className="text-xs text-zinc-400">{t('state.instruments')}</span>
-          <strong className="mt-1 block text-sm text-zinc-100">{instrumentsQuery.data?.length ?? '...'}</strong>
-        </article>
-        <article className="rounded-lg border border-zinc-800/50 p-4">
-          <span className="text-xs text-zinc-400">{t('state.targets')}</span>
-          <strong className="mt-1 block text-sm text-zinc-100">{targetsQuery.data?.length ?? '...'}</strong>
-        </article>
-        <article className="rounded-lg border border-zinc-800/50 p-4">
-          <span className="text-xs text-zinc-400">{t('state.transactions')}</span>
-          <strong className="mt-1 block text-sm text-zinc-100">{transactionsQuery.data?.length ?? '...'}</strong>
-        </article>
-        <article className="rounded-lg border border-zinc-800/50 p-4">
-          <span className="text-xs text-zinc-400">{t('state.importProfiles')}</span>
-          <strong className="mt-1 block text-sm text-zinc-100">{importProfilesQuery.data?.length ?? '...'}</strong>
-        </article>
-      </div>
-
+      <p className="mb-5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ui-text-secondary">
+        <span>{t('state.accounts')} · {accountsQuery.data?.length ?? '…'}</span>
+        <span>{t('state.instruments')} · {instrumentsQuery.data?.length ?? '…'}</span>
+        <span>{t('state.targets')} · {targetsQuery.data?.length ?? '…'}</span>
+        <span>{t('state.transactions')} · {transactionsQuery.data?.length ?? '…'}</span>
+        <span>{t('state.importProfiles')} · {importProfilesQuery.data?.length ?? '…'}</span>
+      </p>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_2fr]">
         <div className="rounded-lg border border-zinc-800/50 p-4">
           <div className="mb-3">
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t('state.exportLabel')}</p>
             <h4 className="mt-1 text-base font-semibold text-zinc-100">{t('state.exportTitle')}</h4>
             <p className="mt-1 text-sm text-zinc-400">
               {t('state.exportDescription')}
@@ -216,7 +198,6 @@ export function PortfolioStateSection() {
 
         <form className="rounded-lg border border-zinc-800/50 p-4" onSubmit={handleImportSubmit}>
           <div className="mb-3">
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t('state.importLabel')}</p>
             <h4 className="mt-1 text-base font-semibold text-zinc-100">{t('state.importTitle')}</h4>
             <p className="mt-1 text-sm text-zinc-400">
               {t('state.importDescriptionMerge')}

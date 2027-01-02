@@ -2,7 +2,7 @@ import type { MessageCatalog } from './types'
 
 export const transactionMessages = {
   'journal.eyebrow': { pl: 'Dziennik', en: 'Journal' },
-  'journal.title': { pl: 'Kanoniczny dziennik transakcji', en: 'Canonical transaction journal' },
+  'journal.title': { pl: 'Transakcje', en: 'Transactions' },
   'journal.description': {
     pl: 'Najpierw przeglądaj i filtruj zdarzenia, a formularz otwieraj dopiero wtedy, gdy chcesz dodać lub poprawić konkretny wiersz.',
     en: 'Review and filter events first, then open the composer only when you need to add or correct a row.',
@@ -206,7 +206,7 @@ export const transactionMessages = {
   'import.recentImports': { pl: 'Ostatnie importy', en: 'Recent imports' },
   'import.recentImportsDescription': { pl: 'Używaj tego jako szybkiego śladu audytowego po operacjach batch.', en: 'Use this as a quick audit trail after batch operations.' },
   'importProfiles.eyebrow': { pl: 'Profile importu', en: 'Import profiles' },
-  'importProfiles.title': { pl: 'Zapisane reguły parsowania CSV', en: 'Saved CSV parsing rules' },
+  'importProfiles.title': { pl: 'Profile importu CSV', en: 'CSV import profiles' },
   'importProfiles.description': {
     pl: 'Utrzymuj jeden profil na brokera albo format eksportu. Podgląd i import zawsze użyją ostatniej zapisanej wersji wybranego profilu.',
     en: 'Keep one profile per broker or export format. Preview and import will always use the last saved version of the selected profile.',
@@ -260,7 +260,6 @@ export const transactionMessages = {
     en: 'Create your brokerage or bond account in Portfolio → Accounts before recording transactions.',
   },
   'transactionsOrch.goToAccounts': { pl: 'Przejdź do Kont', en: 'Go to Accounts' },
-  'transactionsOrch.eyebrow': { pl: 'Model zapisu', en: 'Write model' },
   'transactionsOrch.title': { pl: 'Transakcje', en: 'Transactions' },
   'transactionsOrch.description': {
     pl: 'Prowadź jeden rejestr transakcji, ale pracuj osobno na dzienniku, imporcie i profilach.',

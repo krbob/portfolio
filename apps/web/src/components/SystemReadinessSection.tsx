@@ -14,7 +14,6 @@ export function SystemReadinessSection() {
   return (
     <Card as="section" id="readiness">
       <SectionHeader
-        eyebrow={t('readiness.eyebrow')}
         title={t('readiness.title')}
         description={t('readiness.description')}
       />

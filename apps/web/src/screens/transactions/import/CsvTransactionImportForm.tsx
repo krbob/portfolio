@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import type { ImportTransactionsPreviewResult, TransactionImportProfile } from '../../../api/write-model'
 import { t } from '../../../lib/messages'
-import { badge, btnPrimary, btnSecondary, filterInput, label as labelClass } from '../../../lib/styles'
+import { btnPrimary, btnSecondary, filterInput, label as labelClass } from '../../../lib/styles'
 import { ImportPreviewPanel } from './ImportPreviewPanel'
 import type { ImportPreviewStatusFilter } from '../transactions-helpers'
 
@@ -62,27 +62,22 @@ export function CsvTransactionImportForm({
       id="transactions-import-mode-panel-csv"
       aria-labelledby="transactions-import-mode-tab-csv"
     >
-      <div>
-        <span className={`${badge} bg-zinc-800 text-zinc-400`}>
-          {selectedImportProfile ? selectedImportProfile.name : t('import.noProfileSelected')}
-        </span>
-        {importProfileBlockingReason && <p className="mt-1 text-sm text-zinc-400">{importProfileBlockingReason}</p>}
-      </div>
+      {importProfileBlockingReason && <p className="mt-1 text-sm text-zinc-400">{importProfileBlockingReason}</p>}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="min-w-[200px] flex-1">
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="min-w-0">
           <span className={labelClass}>{t('import.sourceFile')}</span>
           <input
-            className={filterInput}
+            className={[filterInput, 'w-full'].join(' ')}
             value={importSourceFileName}
             onChange={(event) => onSourceFileNameChange(event.target.value)}
             placeholder="ibkr-activity-2026-03.csv"
           />
         </label>
-        <label className="min-w-[200px] flex-1">
+        <label className="min-w-0">
           <span className={labelClass}>{t('import.sourceLabel')}</span>
           <input
-            className={filterInput}
+            className={[filterInput, 'w-full'].join(' ')}
             value={importSourceLabel}
             onChange={(event) => onSourceLabelChange(event.target.value)}
             placeholder={t('import.sourceLabelPlaceholder')}
@@ -90,7 +85,7 @@ export function CsvTransactionImportForm({
         </label>
       </div>
 
-      <textarea
+      <textarea aria-label={t('import.csvWithProfile')}
         className="min-h-[200px] w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30"
         value={importCsv}
         onChange={(event) => onImportCsvChange(event.target.value)}
@@ -108,7 +103,7 @@ export function CsvTransactionImportForm({
         <span>{t('import.skipDuplicates')}</span>
       </label>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           className={btnSecondary}
@@ -116,13 +111,6 @@ export function CsvTransactionImportForm({
           disabled={previewPending || importCsv.trim() === '' || importProfileBlockingReason !== null}
         >
           {previewPending ? t('import.previewing') : t('import.previewImport')}
-        </button>
-        <button
-          className={btnPrimary}
-          type="submit"
-          disabled={importPending || previewPending || importCsv.trim() === '' || importBlockedByPreview || importProfileBlockingReason !== null}
-        >
-          {importPending ? t('import.importing') : t('import.importCsv')}
         </button>
       </div>
 
@@ -136,8 +124,15 @@ export function CsvTransactionImportForm({
         />
       )}
 
-      {importFeedback && <p className="text-sm text-zinc-400">{importFeedback}</p>}
-      {importErrorMessage && <p className="text-sm text-red-400">{importErrorMessage}</p>}
+        <button
+          className={btnPrimary}
+          type="submit"
+          disabled={importPending || previewPending || importCsv.trim() === '' || importBlockedByPreview || importProfileBlockingReason !== null}
+        >
+          {importPending ? t('import.importing') : t('import.importCsv')}
+        </button>
+      {importFeedback && <p role="status" className="text-sm text-zinc-400">{importFeedback}</p>}
+      {importErrorMessage && <p role="alert" className="text-sm text-red-400">{importErrorMessage}</p>}
     </form>
   )
 }

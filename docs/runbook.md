@@ -109,6 +109,15 @@ complete from green container states alone.
 
 ## Import and restore workflow
 
+For a transaction batch, open Data → Transactions. Select a CSV file or paste text, then
+choose a saved profile. Edit mappings under Import profiles. Structured JSON accepts transaction
+rows directly. Review the current preview before importing. Changing the input, profile, duplicate
+policy or format invalidates the preview, including a response still in flight.
+
+Use Data → Portfolio JSON for complete exports and imports. For server backups, select the
+specific backup under Data → Backups. A replacement confirmation applies only to the current
+preview of that file. Changing the file or mode requires a new preview and confirmation.
+
 For any non-trivial state change:
 
 1. Export current canonical state or verify a recent server backup.

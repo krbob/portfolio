@@ -53,7 +53,7 @@ export function StructuredTransactionImportForm({
         <p className="text-sm text-zinc-400">{t('import.structuredJsonBypass')}</p>
       </div>
 
-      <textarea
+      <textarea aria-label={t('import.structuredJson')}
         className="min-h-[220px] w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30"
         value={structuredImportJson}
         onChange={(event) => onStructuredImportJsonChange(event.target.value)}
@@ -70,7 +70,7 @@ export function StructuredTransactionImportForm({
         <span>{t('import.skipDuplicates')}</span>
       </label>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           className={btnSecondary}
@@ -78,13 +78,6 @@ export function StructuredTransactionImportForm({
           disabled={previewPending || structuredImportJson.trim() === ''}
         >
           {previewPending ? t('import.previewing') : t('import.previewImport')}
-        </button>
-        <button
-          className={btnPrimary}
-          type="submit"
-          disabled={importPending || previewPending || structuredImportJson.trim() === '' || structuredImportBlockedByPreview}
-        >
-          {importPending ? t('import.importing') : t('import.importJsonBatch')}
         </button>
       </div>
 
@@ -98,8 +91,15 @@ export function StructuredTransactionImportForm({
         />
       )}
 
-      {structuredImportFeedback && <p className="text-sm text-zinc-400">{structuredImportFeedback}</p>}
-      {structuredImportErrorMessage && <p className="text-sm text-red-400">{structuredImportErrorMessage}</p>}
+        <button
+          className={btnPrimary}
+          type="submit"
+          disabled={importPending || previewPending || structuredImportJson.trim() === '' || structuredImportBlockedByPreview}
+        >
+          {importPending ? t('import.importing') : t('import.importJsonBatch')}
+        </button>
+      {structuredImportFeedback && <p role="status" className="text-sm text-zinc-400">{structuredImportFeedback}</p>}
+      {structuredImportErrorMessage && <p role="alert" className="text-sm text-red-400">{structuredImportErrorMessage}</p>}
     </form>
   )
 }

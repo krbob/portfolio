@@ -8,7 +8,9 @@ import type {
 } from '../../api/write-model'
 import { getActiveUiLanguage } from '../../lib/i18n'
 import { formatMessage, t } from '../../lib/messages'
-import { card } from '../../lib/styles'
+import { btnSecondary, filterInput, label as labelClass } from '../../lib/styles'
+import { Modal } from '../../components/ui/Modal'
+import { useUnsavedChanges } from '../../lib/unsaved-changes'
 import {
   buildImportProfilePayload,
   buildImportProfileTemplate,
@@ -57,6 +59,7 @@ export function TransactionImportProfiles({
   onDirtyChange,
   onTemplateChange,
 }: TransactionImportProfilesProps) {
+  const [open, setOpen] = useState(false)
   const [importProfileForm, setImportProfileForm] = useState<ImportProfileFormState>(createInitialImportProfileForm)
   const [importProfileFeedback, setImportProfileFeedback] = useState<string | null>(null)
   const [pendingDeleteImportProfileId, setPendingDeleteImportProfileId] = useState<string | null>(null)
@@ -81,6 +84,7 @@ export function TransactionImportProfiles({
     }
     return serializeImportProfilePayload(importProfilePayload) !== serializeImportProfilePayload(selectedImportProfilePayload)
   }, [importProfilePayload, selectedImportProfileId, selectedImportProfilePayload])
+  useUnsavedChanges(importProfileDirty && open)
   const importProfileTemplate = useMemo(() => buildImportProfileTemplate(importProfileForm), [importProfileForm])
 
   useEffect(() => {
@@ -145,6 +149,8 @@ export function TransactionImportProfiles({
   }
 
   function handleCreateNewImportProfile() {
+    if (importProfileDirty && !window.confirm(t('ui.discard'))) return
+    setImportProfileForm(createInitialImportProfileForm())
     setImportProfileFeedback(null)
     setPendingDeleteImportProfileId(null)
     setPendingSavedImportProfile(null)
@@ -223,18 +229,25 @@ export function TransactionImportProfiles({
     null
 
   return (
-    <section
-      className={card}
-      role="tabpanel"
-      id="transactions-workspace-panel-profiles"
-      aria-labelledby="transactions-workspace-tab-profiles"
-    >
-      <div className="mb-4">
-        <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t('importProfiles.eyebrow')}</p>
-        <h4 className="mt-1 text-lg font-semibold text-zinc-100">{t('importProfiles.title')}</h4>
-        <p className="mt-1 text-sm text-zinc-400">{t('importProfiles.description')}</p>
+    <>
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+        <label className="min-w-0 flex-auto">
+          <span className={labelClass}>{t('importProfiles.savedProfile')}</span>
+          <select className={[filterInput, 'w-full'].join(' ')} value={selectedImportProfileId ?? ''}
+            onChange={event => setSelectedImportProfileId(event.target.value)}>
+            {importProfiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+            <option value={NEW_IMPORT_PROFILE_ID}>{t('importProfiles.newProfile')}</option>
+          </select>
+        </label>
+        <button type="button" className={btnSecondary} onClick={() => setOpen(true)}>{t('importProfiles.eyebrow')}</button>
       </div>
-
+      {open && <Modal open onClose={() => {
+        if (createImportProfileMutation.isPending || updateImportProfileMutation.isPending || deleteImportProfileMutation.isPending) return
+        if (importProfileDirty && !window.confirm(t('ui.discard'))) return
+        setImportProfileForm(selectedImportProfile ? importProfileToForm(selectedImportProfile) : createInitialImportProfileForm())
+        setPendingDeleteImportProfileId(null)
+        setOpen(false)
+      }} variant="editor" title={t('importProfiles.title')} size="2xl">
       <TransactionImportProfileSelector
         importProfiles={importProfiles}
         selectedImportProfileId={selectedImportProfileId}
@@ -242,6 +255,7 @@ export function TransactionImportProfiles({
         pendingDeleteImportProfileId={pendingDeleteImportProfileId}
         deletePending={deleteImportProfileMutation.isPending}
         onSelectImportProfile={(id) => {
+          if (importProfileDirty && !window.confirm(t('ui.discard'))) return
           setImportProfileFeedback(null)
           setPendingDeleteImportProfileId(null)
           setSelectedImportProfileId(id)
@@ -266,6 +280,7 @@ export function TransactionImportProfiles({
         onUpdateImportProfileMapping={updateImportProfileMapping}
         onUpdateImportProfileDefault={updateImportProfileDefault}
       />
-    </section>
+      </Modal>}
+    </>
   )
 }

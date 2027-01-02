@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { TabBar } from '../../components/ui'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import type { UseMutationResult } from '@tanstack/react-query'
 import { ImportAuditPanel } from '../../components/ImportAuditPanel'
 import type {
@@ -20,6 +21,7 @@ import { CsvTransactionImportForm } from './import/CsvTransactionImportForm'
 import { StructuredTransactionImportForm } from './import/StructuredTransactionImportForm'
 
 export interface TransactionImportProps {
+  profileControls: ReactNode
   selectedImportProfile: TransactionImportProfile | null
   importProfileBlockingReason: string | null
   importProfileTemplate: string
@@ -38,6 +40,7 @@ export interface TransactionImportProps {
 }
 
 export function TransactionImport({
+  profileControls,
   selectedImportProfile,
   importProfileBlockingReason,
   importProfileTemplate,
@@ -63,23 +66,60 @@ export function TransactionImport({
   const [structuredImportPreviewStatusFilter, setStructuredImportPreviewStatusFilter] =
     useState<ImportPreviewStatusFilter>('ALL')
 
-  const profileSyncKey = `${selectedImportProfile?.id}:${selectedImportProfile?.skipDuplicatesByDefault}`
-  const [prevProfileSyncKey, setPrevProfileSyncKey] = useState(profileSyncKey)
-  if (prevProfileSyncKey !== profileSyncKey) {
-    setPrevProfileSyncKey(profileSyncKey)
-    const nextDefault = selectedImportProfile?.skipDuplicatesByDefault ?? true
-    if (importSkipDuplicates !== nextDefault) setImportSkipDuplicates(nextDefault)
+  const profileSyncKey = JSON.stringify(selectedImportProfile)
+  const [fileError, setFileError] = useState(false)
+  const [reading, setReading] = useState(false)
+  const fileRequest = useRef(0)
+  const previewRequest = useRef(0)
+  const saving = importTransactionsCsvMutation.isPending || importTransactionsMutation.isPending
+  const importBlockedByPreview = !importPreview || importPreview.invalidRowCount > 0 ||
+    (!importSkipDuplicates && importPreview.duplicateRowCount > 0)
+  const structuredImportBlockedByPreview = !structuredImportPreview || structuredImportPreview.invalidRowCount > 0 ||
+    (!structuredImportSkipDuplicates && structuredImportPreview.duplicateRowCount > 0)
+
+  useLayoutEffect(() => {
+    setImportSkipDuplicates(selectedImportProfile?.skipDuplicatesByDefault ?? true)
+  }, [profileSyncKey, selectedImportProfile?.skipDuplicatesByDefault])
+
+  useLayoutEffect(() => {
+    previewRequest.current++
+    setImportPreview(null)
+    setStructuredImportPreview(null)
+    setImportError(null)
+    setStructuredImportError(null)
+    setImportPreviewStatusFilter('ALL')
+    setStructuredImportPreviewStatusFilter('ALL')
+  }, [importBatchMode, profileSyncKey, importProfileBlockingReason, importCsv, importSkipDuplicates,
+    importSourceFileName, importSourceLabel, structuredImportJson, structuredImportSkipDuplicates])
+
+  function changeCsv(text: string) {
+    fileRequest.current++
+    setFileError(false)
+    setReading(false)
+    setImportCsv(text)
+    setImportError(null)
+    setImportFeedback(null)
   }
 
-  const importBlockedByPreview = Boolean(
-    importPreview &&
-      (importPreview.invalidRowCount > 0 || (!importSkipDuplicates && importPreview.duplicateRowCount > 0)),
-  )
-  const structuredImportBlockedByPreview = Boolean(
-    structuredImportPreview &&
-      (structuredImportPreview.invalidRowCount > 0 ||
-        (!structuredImportSkipDuplicates && structuredImportPreview.duplicateRowCount > 0)),
-  )
+  async function loadCsv(file: File) {
+    const request = ++fileRequest.current
+    previewRequest.current++
+    setFileError(false)
+    setReading(true)
+    setImportError(null)
+    setImportPreview(null)
+    setImportCsv('')
+    setImportFeedback(null)
+    setImportSourceFileName(file.name)
+    try {
+      const text = await file.text()
+      if (request === fileRequest.current) setImportCsv(text)
+    } catch {
+      if (request === fileRequest.current) setFileError(true)
+    } finally {
+      if (request === fileRequest.current) setReading(false)
+    }
+  }
 
   const visibleImportPreviewRows = useMemo(() => {
     if (importPreview == null || importPreviewStatusFilter === 'ALL') {
@@ -97,28 +137,10 @@ export function TransactionImport({
     return structuredImportPreview.rows.filter((row) => row.status === structuredImportPreviewStatusFilter)
   }, [structuredImportPreview, structuredImportPreviewStatusFilter])
 
-  const csvResetKey = `${importCsv}|${importSkipDuplicates}|${importSourceFileName}|${importSourceLabel}|${selectedImportProfile?.id}|${importProfileBlockingReason}`
-  const structuredResetKey = `${structuredImportJson}|${structuredImportSkipDuplicates}`
-
-  const [prevCsvResetKey, setPrevCsvResetKey] = useState(csvResetKey)
-  if (prevCsvResetKey !== csvResetKey) {
-    setPrevCsvResetKey(csvResetKey)
-    if (importFeedback !== null) setImportFeedback(null)
-    if (importError !== null) setImportError(null)
-    if (importPreview !== null) setImportPreview(null)
-    if (importPreviewStatusFilter !== 'ALL') setImportPreviewStatusFilter('ALL')
-  }
-
-  const [prevStructuredResetKey, setPrevStructuredResetKey] = useState(structuredResetKey)
-  if (prevStructuredResetKey !== structuredResetKey) {
-    setPrevStructuredResetKey(structuredResetKey)
-    if (structuredImportFeedback !== null) setStructuredImportFeedback(null)
-    if (structuredImportError !== null) setStructuredImportError(null)
-    if (structuredImportPreview !== null) setStructuredImportPreview(null)
-    if (structuredImportPreviewStatusFilter !== 'ALL') setStructuredImportPreviewStatusFilter('ALL')
-  }
-
   function handleImportPreview() {
+    if (reading || saving || importProfileBlockingReason || !importCsv.trim()) return
+    const request = ++previewRequest.current
+    setImportPreview(null)
     setImportFeedback(null)
     setImportError(null)
 
@@ -138,11 +160,10 @@ export function TransactionImport({
       },
       {
         onSuccess: (result) => {
-          setImportPreview(result)
+          if (request === previewRequest.current) setImportPreview(result)
         },
         onError: (error) => {
-          setImportPreview(null)
-          setImportError(error.message)
+          if (request === previewRequest.current) setImportError(error.message)
         },
       },
     )
@@ -150,6 +171,8 @@ export function TransactionImport({
 
   function handleImportSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (reading || saving || importBlockedByPreview || importProfileBlockingReason || previewTransactionsCsvImportMutation.isPending) return
+    setImportPreview(null)
     setImportFeedback(null)
     setImportError(null)
 
@@ -180,6 +203,9 @@ export function TransactionImport({
   }
 
   function handleStructuredImportPreview() {
+    if (saving || !structuredImportJson.trim()) return
+    const request = ++previewRequest.current
+    setStructuredImportPreview(null)
     setStructuredImportFeedback(null)
     setStructuredImportError(null)
 
@@ -187,11 +213,10 @@ export function TransactionImport({
       const payload = parseStructuredImportPayload(structuredImportJson, structuredImportSkipDuplicates)
       previewTransactionsImportMutation.mutate(payload, {
         onSuccess: (result) => {
-          setStructuredImportPreview(result)
+          if (request === previewRequest.current) setStructuredImportPreview(result)
         },
         onError: (error) => {
-          setStructuredImportPreview(null)
-          setStructuredImportError(error.message)
+          if (request === previewRequest.current) setStructuredImportError(error.message)
         },
       })
     } catch (error) {
@@ -202,6 +227,8 @@ export function TransactionImport({
 
   function handleStructuredImportSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (saving || structuredImportBlockedByPreview || previewTransactionsImportMutation.isPending) return
+    setStructuredImportPreview(null)
     setStructuredImportFeedback(null)
     setStructuredImportError(null)
 
@@ -222,53 +249,34 @@ export function TransactionImport({
     }
   }
 
-  const importErrorMessage =
-    importError ?? previewTransactionsCsvImportMutation.error?.message ?? importTransactionsCsvMutation.error?.message ?? null
-  const structuredImportErrorMessage =
-    structuredImportError ??
-    previewTransactionsImportMutation.error?.message ??
-    importTransactionsMutation.error?.message ??
-    null
-
   return (
     <>
-      <section
-        className={card}
-        role="tabpanel"
-        id="transactions-workspace-panel-import"
-        aria-labelledby="transactions-workspace-tab-import"
-      >
-        <div className="mb-4">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t('import.batchImportEyebrow')}</p>
-          <h4 className="mt-1 text-lg font-semibold text-zinc-100">{t('import.batchImportTitle')}</h4>
-          <p className="mt-1 text-sm text-zinc-400">{t('import.batchImportDescription')}</p>
-        </div>
-
-        <div className="mb-4 flex gap-1 rounded-lg border border-zinc-800 bg-zinc-900/80 p-1" role="tablist" aria-label={t('import.batchModeLabel')}>
-          {(
-            [
-              ['csv', t('import.csvWithProfile')],
-              ['structured', t('import.structuredJson')],
-            ] as const
-          ).map(([mode, modeLabel]) => (
-            <button
-              key={mode}
-              id={`transactions-import-mode-tab-${mode}`}
-              type="button"
-              role="tab"
-              aria-selected={mode === importBatchMode}
-              aria-controls={`transactions-import-mode-panel-${mode}`}
-              tabIndex={mode === importBatchMode ? 0 : -1}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                mode === importBatchMode ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400'
-              }`}
-              onClick={() => setImportBatchMode(mode)}
-            >
-              {modeLabel}
-            </button>
-          ))}
-        </div>
-
+      <section className={card}>
+        <fieldset disabled={saving} className="min-w-0 space-y-4">
+          <TabBar<ImportBatchMode> idBase="transactions-import-mode" ariaLabel={t('import.batchModeLabel')}
+            value={importBatchMode} tabs={[
+              { value: 'csv', label: t('import.csvWithProfile') },
+              { value: 'structured', label: t('import.structuredJson') },
+            ]} onChange={mode => {
+              if (mode === importBatchMode || saving) return
+              fileRequest.current++
+              setFileError(false)
+              setReading(false)
+              setImportBatchMode(mode)
+              setImportFeedback(null)
+              setStructuredImportFeedback(null)
+            }} />
+        {importBatchMode === 'csv' && <>
+          <label className="block cursor-pointer rounded-ui-control focus-within:ring-2 focus-within:ring-ui-action">
+            <span className="inline-flex min-h-11 items-center rounded-ui-control border border-ui-border-strong px-4 text-sm text-ui-action">{t('ui.csv')}</span>
+            <input className="sr-only" type="file" accept=".csv,text/csv,text/plain" onChange={event => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void loadCsv(file)
+            }} />
+          </label>
+          {profileControls}
+        </>}
         {importBatchMode === 'csv' ? (
           <CsvTransactionImportForm
             selectedImportProfile={selectedImportProfile}
@@ -283,12 +291,12 @@ export function TransactionImport({
             importPreviewStatusFilter={importPreviewStatusFilter}
             visibleImportPreviewRows={visibleImportPreviewRows}
             importFeedback={importFeedback}
-            importErrorMessage={importErrorMessage}
-            previewPending={previewTransactionsCsvImportMutation.isPending}
+            importErrorMessage={fileError ? t('ui.csvReadError') : importError}
+            previewPending={reading || previewTransactionsCsvImportMutation.isPending}
             importPending={importTransactionsCsvMutation.isPending}
             onSubmit={handleImportSubmit}
             onPreview={handleImportPreview}
-            onImportCsvChange={setImportCsv}
+            onImportCsvChange={changeCsv}
             onSkipDuplicatesChange={setImportSkipDuplicates}
             onSourceFileNameChange={setImportSourceFileName}
             onSourceLabelChange={setImportSourceLabel}
@@ -303,16 +311,17 @@ export function TransactionImport({
             structuredImportPreviewStatusFilter={structuredImportPreviewStatusFilter}
             visibleStructuredImportPreviewRows={visibleStructuredImportPreviewRows}
             structuredImportFeedback={structuredImportFeedback}
-            structuredImportErrorMessage={structuredImportErrorMessage}
+            structuredImportErrorMessage={structuredImportError}
             previewPending={previewTransactionsImportMutation.isPending}
             importPending={importTransactionsMutation.isPending}
             onSubmit={handleStructuredImportSubmit}
             onPreview={handleStructuredImportPreview}
-            onStructuredImportJsonChange={setStructuredImportJson}
+            onStructuredImportJsonChange={text => { setStructuredImportFeedback(null); setStructuredImportJson(text) }}
             onSkipDuplicatesChange={setStructuredImportSkipDuplicates}
             onPreviewStatusFilterChange={setStructuredImportPreviewStatusFilter}
           />
         )}
+        </fieldset>
       </section>
 
       <section className={card}>

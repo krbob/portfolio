@@ -15,7 +15,6 @@ export function PortfolioDataQualitySection() {
   return (
     <Card as="section" id="data-quality">
       <SectionHeader
-        eyebrow={t('dataQuality.eyebrow')}
         title={t('dataQuality.title')}
         description={t('dataQuality.description')}
       />

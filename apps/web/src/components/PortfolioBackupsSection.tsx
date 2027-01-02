@@ -119,13 +119,12 @@ export function PortfolioBackupsSection() {
   return (
     <Card>
       <SectionHeader
-        eyebrow={t('backups.eyebrow')}
         title={t('backups.title')}
         description={t('backups.description')}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 lg:grid-cols-5">
-        <article className="rounded-lg border border-zinc-800/50 p-4">
+      <div className="mb-4 flex flex-wrap items-start gap-3 text-sm">
+        <article className="min-w-0 flex-auto py-1">
           <span className="text-xs text-zinc-400">{t('backups.protection')}</span>
           <strong className="mt-1 block text-sm text-zinc-100">
             {backupStatus ? (
@@ -133,7 +132,7 @@ export function PortfolioBackupsSection() {
             ) : '...'}
           </strong>
         </article>
-        <article className="rounded-lg border border-zinc-800/50 p-4">
+        <article className="min-w-0 flex-auto py-1">
           <span className="text-xs text-zinc-400">{t('backups.scheduler')}</span>
           <strong className="mt-1 block text-sm text-zinc-100">
             {backupStatus
@@ -146,7 +145,7 @@ export function PortfolioBackupsSection() {
             </span>
           )}
         </article>
-        <article className="rounded-lg border border-zinc-800/50 p-4">
+        <article className="min-w-0 flex-auto py-1">
           <span className="text-xs text-zinc-400">{t('backups.postChange')}</span>
           <strong className="mt-1 block text-sm text-zinc-100">
             {backupStatus
@@ -155,11 +154,11 @@ export function PortfolioBackupsSection() {
           </strong>
           {postChangeTiming && <span className="mt-1 block text-xs text-zinc-400">{postChangeTiming}</span>}
         </article>
-        <article className="rounded-lg border border-zinc-800/50 p-4">
+        <article className="min-w-0 flex-auto py-1">
           <span className="text-xs text-zinc-400">{t('backups.retention')}</span>
           <strong className="mt-1 block text-sm text-zinc-100">{retentionSummary}</strong>
         </article>
-        <article className="rounded-lg border border-zinc-800/50 p-4">
+        <article className="min-w-0 flex-auto py-1">
           <span className="text-xs text-zinc-400">{t('backups.storedBackups')}</span>
           <strong className="mt-1 block text-sm text-zinc-100">{backupStatus ? backups.length : '...'}</strong>
         </article>

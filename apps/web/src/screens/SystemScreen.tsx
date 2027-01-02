@@ -95,7 +95,6 @@ function AuditContent() {
   return (
     <Card>
       <SectionHeader
-        eyebrow={t('settings.auditEyebrow')}
         title={t('settings.auditTitle')}
         description={t('settings.auditDescription')}
       />

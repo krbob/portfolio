@@ -21,7 +21,7 @@ export function ImportPreviewPanel({
 }: ImportPreviewPanelProps) {
   return (
     <div className="mt-6">
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <article className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
           <span className="text-xs text-zinc-400">{t('import.totalRows')}</span>
           <strong className="mt-1 block text-xl font-bold tabular-nums text-zinc-100">{preview.totalRowCount}</strong>
@@ -54,7 +54,7 @@ export function ImportPreviewPanel({
 
       <div className="mb-4 flex items-center gap-3">
         <div
-          className="flex gap-1 rounded-lg border border-zinc-800 bg-zinc-900/80 p-1"
+          className="flex flex-wrap gap-1 rounded-lg border border-zinc-800 bg-zinc-900/80 p-1"
           role="group"
           aria-label={t('import.previewRowsLabel')}
         >
@@ -85,7 +85,7 @@ export function ImportPreviewPanel({
       <div className="space-y-2">
         {rows.map((row) => (
           <article
-            className="flex items-center justify-between rounded-lg border border-zinc-800/50 px-4 py-3"
+            className="flex flex-wrap items-center justify-between rounded-lg border border-zinc-800/50 px-4 py-3"
             key={`${row.rowNumber}-${row.status}`}
           >
             <div>

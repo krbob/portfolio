@@ -1,7 +1,6 @@
 import type { MessageCatalog } from './types'
 
 export const portfolioMessages = {
-  'accounts.eyebrow': { pl: 'Model zapisu', en: 'Write model' },
   'accounts.title': { pl: 'Konta', en: 'Accounts' },
   'accounts.description': { pl: 'Zapisz miejsca przechowywania aktywów, zanim nałożysz na nie analitykę portfela.', en: 'Capture where assets are held before layering portfolio analytics on top.' },
   'accounts.name': { pl: 'Nazwa', en: 'Name' },
@@ -11,7 +10,6 @@ export const portfolioMessages = {
   'accounts.addAccount': { pl: 'Dodaj konto', en: 'Add account' },
   'accounts.loading': { pl: 'Ładowanie kont...', en: 'Loading accounts...' },
   'accounts.empty': { pl: 'Brak kont.', en: 'No accounts yet.' },
-  'instruments.eyebrow': { pl: 'Model zapisu', en: 'Write model' },
   'instruments.title': { pl: 'Instrumenty', en: 'Instruments' },
   'instruments.description': { pl: 'Trzymaj ETF-y, akcje i miesięczne serie EDO w jednym katalogu instrumentów.', en: 'Keep ETFs, stocks, and monthly EDO series in one canonical catalog.' },
   'instruments.editInstrument': { pl: 'Edytuj instrument', en: 'Edit instrument' },
@@ -127,7 +125,7 @@ export const portfolioMessages = {
   'accountsScreen.degradedAccounts': { pl: 'Konta bez pełnej wyceny', en: 'Degraded accounts' },
   'accountsScreen.fullValuation': { pl: 'Pełna wycena na wszystkich rachunkach', en: 'Full valuation on every account' },
   'accountsScreen.staleFallback': { pl: 'Część rachunków korzysta z wyceny opóźnionej lub księgowej', en: 'Some accounts use stale or book valuation' },
-  'accountsScreen.readModel': { pl: 'Model odczytowy', en: 'Read model' },
+  'accountsScreen.readModel': { pl: 'Podsumowanie', en: 'Summary' },
   'accountsScreen.accountOverview': { pl: 'Przegląd rachunków', en: 'Account overview' },
   'accountsScreen.overviewDescription': { pl: 'Wartość, gotówka i status wyceny w podziale na rachunki.', en: 'Value, cash and valuation status split by account.' },
   'accountsScreen.noAccountsTitle': { pl: 'Brak kont', en: 'No accounts yet' },
@@ -166,7 +164,7 @@ export const portfolioMessages = {
   'instrumentsScreen.unrealizedPL': { pl: 'Niezrealizowany wynik pozycji', en: 'Unrealized holdings P/L' },
   'instrumentsScreen.degradedInstruments': { pl: 'Instrumenty bez pełnej wyceny', en: 'Degraded instruments' },
   'instrumentsScreen.freshValuation': { pl: 'Każdy aktywny instrument ma świeżą wycenę rynkową', en: 'Every active instrument has fresh market valuation' },
-  'instrumentsScreen.readModel': { pl: 'Model odczytowy', en: 'Read model' },
+  'instrumentsScreen.readModel': { pl: 'Podsumowanie', en: 'Summary' },
   'instrumentsScreen.instrumentOverview': { pl: 'Przegląd instrumentów', en: 'Instrument overview' },
   'instrumentsScreen.overviewDescription': { pl: 'Pozycje zebrane ponad wszystkimi rachunkami, z zachowaniem pełnego katalogu instrumentów także bez aktywnych transakcji.', en: 'Positions aggregated across accounts while still exposing the canonical instrument catalog.' },
   'instrumentsScreen.noInstrumentsTitle': { pl: 'Brak instrumentów', en: 'No instruments yet' },
