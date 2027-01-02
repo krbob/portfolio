@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
 
 test('@smoke pulling from the top refreshes fresh data in place and offers a new build', async ({ page }) => {
   let reads = 0
@@ -94,11 +94,21 @@ for (const path of ['/portfolio/holdings', '/performance']) {
 }
 
 async function pullDown(page: Page) {
-  const box = (await page.locator('main h1').first().boundingBox())!
-  const session = await page.context().newCDPSession(page)
+  const heading = page.locator('main h1').first()
+  const box = (await heading.boundingBox())!
   const point = (dy: number) => ({ x: box.x + 12, y: box.y + 10 + dy })
+  const moves = [20, 45, 70, 110]
+  // WebKit exposes touch events but has no Chrome DevTools session.
+  if (page.context().browser()?.browserType().name() === 'webkit') {
+    const touches = (dy: number) => [{ identifier: 1, clientX: point(dy).x, clientY: point(dy).y }]
+    await heading.dispatchEvent('touchstart', { touches: touches(0) })
+    for (const dy of moves) await heading.dispatchEvent('touchmove', { touches: touches(dy), cancelable: true })
+    await expect(page.getByText('Puść, aby odświeżyć')).toBeVisible()
+    return () => heading.dispatchEvent('touchend', { touches: [] })
+  }
+  const session = await page.context().newCDPSession(page)
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0)] })
-  for (const dy of [20, 45, 70, 110]) {
+  for (const dy of moves) {
     await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(dy)] })
   }
   await expect(page.getByText('Puść, aby odświeżyć')).toBeVisible()
