@@ -1,3 +1,8 @@
+import { Modal } from '../../components/ui/Modal'
+import { formatCurrency, formatDate, formatDateTime } from '../../lib/format'
+import { labelTransactionType } from '../../lib/labels'
+import { t } from '../../lib/messages'
+import { btnPrimary } from '../../lib/styles'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, type UseMutationResult } from '@tanstack/react-query'
@@ -197,6 +202,14 @@ export function TransactionJournal({
       }
     })
   }, [transactions, accountNameById, instrumentById])
+
+  const entry = new URLSearchParams(location.search).get('entry')
+  const selected = entry ? journalRows.find(row => row.transaction.id === entry) : undefined
+  function closeDetails() {
+    const params = new URLSearchParams(location.search)
+    params.delete('entry')
+    navigate({ search: params.toString() }, { replace: true })
+  }
 
   const currencyOptions = useMemo(() => {
     return Array.from(new Set(journalRows.map((row) => row.transaction.currency))).sort()
@@ -659,6 +672,22 @@ export function TransactionJournal({
         id="transactions-workspace-panel-journal"
         aria-labelledby="transactions-workspace-tab-journal"
       >
+        {selected && !composerOpen && (
+          <Modal open onClose={closeDetails} title={t('ui.details')}>
+            <div className="space-y-3">
+              <h3>{labelTransactionType(selected.transaction.type)} · {formatDate(selected.transaction.tradeDate)}</h3>
+              <p>{selected.accountName} · {selected.instrumentName}</p>
+              <strong>{formatCurrency(selected.transaction.grossAmount, selected.transaction.currency)}</strong>
+              <p>{selected.transaction.notes}</p>
+              <p className="text-sm text-ui-text-secondary">{t('journal.created')} {formatDateTime(selected.transaction.createdAt)}</p>
+              <p className="text-xs text-ui-text-muted">{selected.transaction.id}</p>
+              <button type="button" className={btnPrimary} onClick={() => {
+                closeDetails()
+                startEditing(selected.transaction)
+              }}>{t('journal.editTransaction')}</button>
+            </div>
+          </Modal>
+        )}
         <TransactionJournalSummary
           hasActiveJournalFilters={hasActiveJournalFilters}
           sortedRowCount={sortedRows.length}

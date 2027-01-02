@@ -13,7 +13,7 @@ test('dashboard history fills the wider card after an iPad rotates to portrait @
   }))
   await page.goto('/')
 
-  const canvas = page.locator('a [data-no-pull] canvas').first()
+  const canvas = page.locator('[data-no-pull] canvas').first()
   // The dotted price line spans even an empty chart. Look for the filled area near the left edge.
   const leftCoverage = () => canvas.evaluate((el: HTMLCanvasElement) => {
     const column = el.getContext('2d')!.getImageData(Math.floor(el.width * 0.1), 0, 1, el.height)
@@ -27,57 +27,35 @@ test('dashboard history fills the wider card after an iPad rotates to portrait @
   await expect.poll(leftCoverage).toBeGreaterThan(0.1)
 })
 
-test('iPad header stays opaque during scroll and both drawer actions can be tapped @smoke', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 1180 })
+test('navigation closes on rotation and the chart works with the keyboard @smoke', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await mockDashboardApi(page, async (url, body) => ({
-    body: url.pathname.endsWith('/meta')
-      ? { ...(body as object), stockAnalystUiUrl: 'https://stocks.example/' }
-      : body,
+    body: url.pathname.endsWith('/portfolio/history/daily') ? { ...(body as object), points: [
+      { date: '2026-07-12', totalCurrentValuePln: '209000', netContributionsPln: '200000' },
+      { date: '2026-07-13', totalCurrentValuePln: '210000', netContributionsPln: '200000' },
+    ] } : body,
   }))
   await page.goto('/')
-  const header = page.locator('header').filter({ has: page.getByRole('button', { name: /otwórz nawigację/i }) })
-  await expect(header.getByRole('link', { name: /stock analyst/i })).toBeVisible()
-  await expect(page.getByText('YTD TWRR')).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  const before = await header.screenshot()
-  await page.mouse.move(410, 850)
-  await page.mouse.wheel(0, 720)
-  await expect.poll(() => page.evaluate(() => Math.max(window.scrollY, document.querySelector('main')!.scrollTop))).toBeGreaterThan(100)
-  expect(await header.screenshot()).toEqual(before)
-
-  await header.getByRole('button', { name: /otwórz nawigację/i }).click()
-  const drawer = page.getByRole('dialog', { name: /nawigacja/i })
-  const charts = drawer.getByRole('link', { name: /stock analyst/i })
-  const close = drawer.getByRole('button', { name: /zamknij nawigację/i })
-  await expect(close).toBeFocused()
-  await charts.click({ trial: true })
-  const chartsBox = (await charts.boundingBox())!
-  const closeBox = (await close.boundingBox())!
-  expect(closeBox.x).toBeGreaterThanOrEqual(chartsBox.x + chartsBox.width)
-  await close.click()
-  await expect(drawer).toBeHidden()
+  const canvas = page.locator('[data-no-pull] canvas').first()
+  await expect(canvas).toBeVisible()
+  expect((await canvas.boundingBox())!.y).toBeLessThanOrEqual(380)
+  await page.getByRole('button', { name: 'Więcej' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.setViewportSize({ width: 834, height: 1194 })
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.locator('#root')).not.toHaveAttribute('inert')
+  await page.getByRole('slider').press('ArrowLeft')
+  await expect(page.locator('output')).toContainText('209')
+  await page.getByRole('button', { name: 'MAX' }).click()
+  await expect(page.getByRole('link', { name: /Wyniki →/ })).toHaveAttribute('href', '/performance?period=MAX')
 })
 
-test('dashboard keeps attention-panel spacing and the neutral dark palette @smoke', async ({ page }) => {
+test('dashboard keeps actionable alerts and the dark palette @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 })
   await mockDashboardApi(page)
-
   await page.goto('/')
-
-  const alerts = page.getByRole('heading', { name: 'Aktywne alerty' }).locator('xpath=ancestor::section[1]')
-  const checklist = page.getByRole('heading', {
-    name: 'Są otwarte punkty konfiguracji lub zaufania do danych',
-  }).locator('xpath=ancestor::section[1]')
-  await expect(alerts).toBeVisible()
-  await expect(checklist).toBeVisible()
-
-  const alertsBox = await alerts.boundingBox()
-  const checklistBox = await checklist.boundingBox()
-  expect(alertsBox).not.toBeNull()
-  expect(checklistBox).not.toBeNull()
-  const gap = checklistBox!.y - (alertsBox!.y + alertsBox!.height)
-  expect(gap).toBeGreaterThanOrEqual(16)
-
+  await expect(page.getByRole('heading', { name: 'Aktywne alerty' })).toBeVisible()
+  await page.getByRole('button', { name: 'YTD' }).click()
   const palette = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement)
     const raisedSurface = document.querySelector<HTMLElement>('.bg-ui-surface-raised')
@@ -97,7 +75,7 @@ test('dashboard keeps attention-panel spacing and the neutral dark palette @smok
     raisedSurface: 'rgb(24, 24, 27)',
   })
 
-  const twrCard = page.getByText('YTD TWRR').locator('xpath=ancestor::*[self::a or self::div][1]')
+  const twrCard = page.locator('.wide-twr')
   await expect(twrCard).toContainText('+13,59%')
   const twrBox = await twrCard.boundingBox()
   expect(twrBox).not.toBeNull()
@@ -148,7 +126,6 @@ for (const width of [393, 1920]) {
         await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
         const status = page.getByRole('button', { name: /^Aktualność danych/ })
         await expect(status).toBeVisible()
-        await expect(page.getByRole('heading', { name: 'Są otwarte punkty konfiguracji lub zaufania do danych' })).toBeVisible()
         const card = page.getByText('Zmiana dzienna', { exact: true }).locator('..')
         await expect(card).toBeVisible()
         const initialCard = (await card.boundingBox())!
@@ -160,7 +137,7 @@ for (const width of [393, 1920]) {
           const currentStatus = (await status.boundingBox())!
           expect(currentCard.y).toBeCloseTo(initialCard.y, 1)
           expect(currentStatus.height).toBe(initialStatus.height)
-          expect(currentStatus.width).toBe(initialStatus.width)
+          expect(currentStatus.x + currentStatus.width).toBeLessThanOrEqual(width)
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
         }
 
@@ -189,7 +166,7 @@ for (const width of [393, 1920]) {
         await expect(dialog.locator('time')).toHaveCount(4)
         for (const label of ['Wycena', 'Historia', 'Zwroty', 'Alerty']) {
           await expect(dialog.getByText(label, { exact: true })).toBeVisible()
-          if (refreshFailed) await expect(dialog.getByRole('button', { name: `Ponów: ${label}`, exact: true })).toBeVisible()
+          if (refreshFailed) await expect(dialog.getByRole('button', { name: `Ponów · ${label}`, exact: true })).toBeVisible()
         }
         await page.screenshot({ path: testInfo.outputPath('dashboard-status-details.png') })
         await page.keyboard.press('Escape')
@@ -255,7 +232,7 @@ async function mockDashboardApi(page: Page, transform?: (url: URL, body: unknown
         cashBookValuePln: '20000.00',
         cashCurrentValuePln: '20000.00',
         totalUnrealizedGainPln: '10000.00',
-        totalPreviousCloseValuePln: '209000.00',
+        totalPreviousCloseValuePln: '209000.00', previousCloseComplete: true, dailyChangePln: '1000.00', dailyChangePct: '0.4785',
         accountCount: 2,
         instrumentCount: 3,
         activeHoldingCount: 3,

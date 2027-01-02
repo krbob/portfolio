@@ -13,6 +13,7 @@ interface PortfolioValueChartProps {
   contributionsKey: 'netContributionsPln' | 'netContributionsUsd' | 'netContributionsAu'
   unit: 'PLN' | 'USD' | 'AU'
   height?: number
+  compact?: boolean
   contributionsLabel?: string
   subtitle?: string
   title?: string
@@ -25,6 +26,7 @@ export function PortfolioValueChart({
   contributionsKey,
   unit,
   height = 320,
+  compact,
   title = 'Portfolio Value',
   headerControl,
   contributionsLabel = t('portfolioValue.contributions'),
@@ -108,6 +110,7 @@ export function PortfolioValueChart({
 
   return (
     <ChartContainer
+      compact={compact}
       height={height}
       title={resolvedTitle}
       subtitle={subtitle ?? formatMessage(t('portfolioValue.subtitle'), { unit })}
@@ -130,8 +133,8 @@ export function PortfolioValueChart({
             key: point.date,
             cells: [
               formatDate(point.date),
-              formatNumber(point[valueKey], { maximumFractionDigits: unit === 'AU' ? 2 : 0 }),
-              formatNumber(point[contributionsKey], { maximumFractionDigits: unit === 'AU' ? 2 : 0 }),
+              formatNumber(point[valueKey], { maximumFractionDigits: unit === 'AU' ? 4 : 2 }),
+              formatNumber(point[contributionsKey], { maximumFractionDigits: unit === 'AU' ? 4 : 2 }),
             ],
           }))}
         />

@@ -4,4 +4,3 @@ export { PerformanceIndexChart, type PerformanceIndexSeriesConfig } from './Perf
 export { PortfolioPerformanceChart } from './PortfolioPerformanceChart'
 export { AllocationTimeChart } from './AllocationTimeChart'
 export { BenchmarkChart } from './BenchmarkChart'
-export { MiniChart, type MiniChartHoverInfo } from './MiniChart'

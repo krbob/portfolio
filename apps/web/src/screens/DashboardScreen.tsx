@@ -1,27 +1,26 @@
-import { useMemo, useState } from 'react'
 import { PageHeader } from '../components/layout'
-import type { PortfolioDailyHistoryPoint, PortfolioOverview } from '../api/read-model'
-import { DashboardSetupBanner } from '../components/DashboardSetupBanner'
+import { useMemo } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import type { PortfolioOverview } from '../api/read-model'
+import { PortfolioValueChart } from '../components/charts'
+import { SegmentedControl } from '../components/ui'
+import { useAccounts, useInstruments, useTransactions } from '../hooks/use-write-model'
+import { formatCurrency, formatCurrencyPln, formatDate, formatPercent, formatSignedCurrencyPln } from '../lib/format'
+import { labelTransactionType } from '../lib/labels'
+import { labelPortfolioValuationBasis } from '../lib/portfolio-presentation'
+import { useI18n } from '../lib/i18n'
+import { btnPrimary, btnSecondary } from '../lib/styles'
+import { usePortfolioDay } from '../lib/portfolio-day'
+import { filterByPeriod } from './performance/periods'
 import { PortfolioAlertsPanel } from '../components/PortfolioAlertsPanel'
 import { StaleMarketDataAlert } from '../components/StaleMarketDataAlert'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui'
-import { usePortfolioDataQuality } from '../hooks/use-portfolio-data-quality'
 import { useStaleMarketDataAlert } from '../hooks/use-stale-market-data-alert'
 import { usePortfolioAlerts, usePortfolioAllocation, usePortfolioOverview, usePortfolioDailyHistory, usePortfolioReturns } from '../hooks/use-read-model'
 import { t } from '../lib/messages'
 import { appRoutes } from '../lib/routes'
-import { isBookOnlyValuationState, isMarketValuationState } from '../lib/valuation'
-import { FadeIn } from '../components/ui'
-import {
-  DashboardAllocationBar,
-  DashboardDataQualityCard,
-  DashboardHeroStats,
-  DashboardHistoryCard,
-  DashboardQuickStats,
-  DashboardTargetDriftCard,
-} from './dashboard/DashboardSections'
-
-type DashboardRange = '1Y' | 'MAX'
+import { isMarketValuationState } from '../lib/valuation'
+import { DashboardTargetDriftCard } from './dashboard/DashboardSections'
 
 export function DashboardScreen() {
   const overviewQuery = usePortfolioOverview()
@@ -72,147 +71,124 @@ export function DashboardScreen() {
 
   // Mount analytics only once the headline valuation can be displayed. This also
   // works with a saved preview while its live refresh is still running.
-  return <DashboardContent overview={overview} overviewQuery={overviewQuery} />
+  return <DashboardContent overview={overview} />
 }
 
-function DashboardContent({ overview, overviewQuery }: {
-  overview: PortfolioOverview
-  overviewQuery: ReturnType<typeof usePortfolioOverview>
-}) {
-  const [range, setRange] = useState<DashboardRange>('1Y')
-  const historyQuery = usePortfolioDailyHistory()
-  const returnsQuery = usePortfolioReturns()
-  const allocationQuery = usePortfolioAllocation()
-  const alertsQuery = usePortfolioAlerts()
-  const dataQuality = usePortfolioDataQuality()
-  const staleAlert = useStaleMarketDataAlert()
+function DashboardContent({ overview }: { overview: PortfolioOverview }) {
+  const { language } = useI18n()
+  const day = usePortfolioDay()
+  const [params, setParams] = useSearchParams()
+  const selected = params.get('period')
+  const range = selected === 'YTD' || selected === 'MAX' ? selected : '1Y'
+  const history = usePortfolioDailyHistory()
+  const returns = usePortfolioReturns()
+  const allocation = usePortfolioAllocation()
+  const alerts = usePortfolioAlerts()
+  const stale = useStaleMarketDataAlert()
+  const transactions = useTransactions()
+  const accounts = useAccounts()
+  const instruments = useInstruments()
+  const recent = useMemo(() => [...(transactions.data ?? [])]
+    .sort((a, b) => b.tradeDate.localeCompare(a.tradeDate) || b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 5), [transactions.data])
+  const period = returns.data?.periods.find(item => item.key === (range === '1Y' ? 'ONE_YEAR' : range))
+  const points = useMemo(() => {
+    const all = history.data?.points ?? []
+    return period?.from && period.until
+      ? all.filter(point => point.date >= period.from && point.date <= period.until)
+      : filterByPeriod(all, range)
+  }, [history.data, period, range])
+  const hasMarket = isMarketValuationState(history.data?.valuationState)
+  const breakdown = hasMarket && !period?.breakdown?.skippedFxTransactionCount ? period?.breakdown : undefined
+  const twr = hasMarket ? period?.nominalPln?.timeWeightedReturn : null
+  const daily = overview.previousCloseComplete && overview.valuationState === 'MARK_TO_MARKET' ? overview.dailyChangePln : null
+  const isBook = overview.valuationState === 'BOOK_ONLY'
+  const value = isBook ? overview.totalBookValuePln : overview.totalCurrentValuePln
+  const actualFrom = period?.from ?? points[0]?.date
+  const actualUntil = period?.until ?? points.at(-1)?.date
+  const attention = (alerts.data ?? []).filter(a => a.type !== 'MARKET_DATA_STALE' || !stale.alert)
 
-  const allPoints = useMemo(() => historyQuery.data?.points ?? [], [historyQuery.data?.points])
-  const allPeriods = useMemo(() => returnsQuery.data?.periods ?? [], [returnsQuery.data?.periods])
-  const chartPoints = useMemo(() => filterHistoryPoints(allPoints, range), [allPoints, range])
-  const valuationState = overview?.valuationState ?? 'MARK_TO_MARKET'
-  const historyValuationState = historyQuery.data?.valuationState ?? valuationState
-  const usesBookBasisOnly = isBookOnlyValuationState(valuationState)
-  const hasMarketBackedCurrentValuation = isMarketValuationState(valuationState)
-
-  const complete = valuationState === 'MARK_TO_MARKET' && overview.previousCloseComplete === true
-  const dailyChange = complete && overview.dailyChangePln != null ? Number(overview.dailyChangePln) : null
-  const dailyChangePct = complete && overview.dailyChangePct != null ? Number(overview.dailyChangePct) : null
-
-  const displayedTotalValuePln = overview
-    ? usesBookBasisOnly
-      ? overview.totalBookValuePln
-      : overview.totalCurrentValuePln
-    : '0'
-  const displayedEquityValuePln = overview
-    ? usesBookBasisOnly
-      ? overview.equityBookValuePln
-      : overview.equityCurrentValuePln
-    : '0'
-  const displayedBondValuePln = overview
-    ? usesBookBasisOnly
-      ? overview.bondBookValuePln
-      : overview.bondCurrentValuePln
-    : '0'
-  const displayedCashValuePln = overview
-    ? usesBookBasisOnly
-      ? overview.cashBookValuePln
-      : overview.cashCurrentValuePln
-    : '0'
-  const totalCurrentValue = overview ? Number(displayedTotalValuePln) : 0
-  const equityPct = overview && totalCurrentValue > 0 ? (Number(displayedEquityValuePln) / totalCurrentValue) * 100 : 0
-  const bondPct = overview && totalCurrentValue > 0 ? (Number(displayedBondValuePln) / totalCurrentValue) * 100 : 0
-  const cashPct = overview && totalCurrentValue > 0 ? (Number(displayedCashValuePln) / totalCurrentValue) * 100 : 0
-  const cashBreakdownSubtitle = undefined
-  const contributionBreakdownSubtitle = undefined
-  const ytdTwrr = allPeriods.find((period) => period.key === 'YTD')?.nominalPln?.timeWeightedReturn
-  const returnsDisplayAvailable = isMarketValuationState(historyValuationState)
-  const visibleAlerts = useMemo(
-    () => (alertsQuery.data ?? []).filter((alert) => alert.type !== 'MARKET_DATA_STALE' || staleAlert.alert == null),
-    [alertsQuery.data, staleAlert.alert],
-  )
+  if (overview.accountCount === 0 && transactions.data?.length === 0) {
+    return <section className="mx-auto max-w-xl py-12">
+      <h2 className="mb-6 text-3xl font-semibold">{t('dashboard.welcomeTitle')}</h2>
+      <div className="flex flex-wrap gap-3">
+        <Link className={btnPrimary} to={appRoutes.portfolio.accounts}>{t('ui.create')}</Link>
+        <Link className={btnSecondary} to={appRoutes.data.transfer}>{t('ui.load')}</Link>
+      </div>
+    </section>
+  }
 
   return (
-    <>
-      <StaleMarketDataAlert alert={staleAlert.alert} />
-
-      <PortfolioAlertsPanel
-        alerts={visibleAlerts}
-        isLoading={alertsQuery.isLoading}
-        isError={alertsQuery.isError}
-        onRetry={() => void alertsQuery.refetch()}
-      />
-
-      <DashboardSetupBanner />
-
-      <FadeIn className="mt-4">
-      <DashboardHeroStats
-        overview={overview}
-        valuationState={valuationState}
-        displayedTotalValuePln={displayedTotalValuePln}
-        displayedEquityValuePln={displayedEquityValuePln}
-        displayedBondValuePln={displayedBondValuePln}
-        dailyChange={dailyChange}
-        dailyChangePct={dailyChangePct}
-        hasMarketBackedCurrentValuation={hasMarketBackedCurrentValuation}
-        historyLoading={overviewQuery.isFetching}
-        equityPct={equityPct}
-        bondPct={bondPct}
-        ytdTwrr={ytdTwrr}
-        ytdTwrrAvailable={returnsDisplayAvailable}
-        ytdTwrrLoading={returnsQuery.isLoading && allPeriods.length === 0}
-      />
-
-      <DashboardAllocationBar
-        equityPct={equityPct}
-        bondPct={bondPct}
-        cashPct={cashPct}
-      />
-
-      {/* Chart + Strategy / Issues side by side */}
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <DashboardHistoryCard
-          historyValuationState={historyValuationState}
-          chartPoints={chartPoints}
-          range={range}
-          onRangeChange={setRange}
-          onRetry={() => void historyQuery.refetch()}
-          isLoading={historyQuery.isLoading}
-          isError={historyQuery.isError}
-          isRefreshing={historyQuery.isFetching && !historyQuery.isLoading}
-        />
-
-        <div className="space-y-4">
-          <DashboardTargetDriftCard
-            allocation={allocationQuery.data}
-            isLoading={allocationQuery.isLoading}
-            isError={allocationQuery.isError}
-            onRetry={() => void allocationQuery.refetch()}
-          />
-
-          <DashboardDataQualityCard
-            summary={dataQuality.summary}
-          />
-        </div>
+    <div className="dashboard">
+      <section className="balance">
+        <h2>{t(isBook ? 'ui.book' : overview.valuationState === 'PARTIALLY_VALUED' ? 'ui.partial' : overview.valuationState === 'STALE' ? 'ui.stale' : 'ui.value')}</h2>
+        <strong>{formatCurrencyPln(value)}</strong>
+        <details className="rounded-lg">
+          <summary className={tone(daily)}>
+            {daily == null ? t('ui.dayUnavailable') : <>
+              <span>{formatSignedCurrencyPln(daily)}</span>
+              {overview.dailyChangePct != null && ' (' + formatPercent(overview.dailyChangePct, { signed: true }) + ')'}
+              <span className="ml-2 text-sm text-ui-text-secondary">{t('ui.day')}</span>
+            </>}
+            <span className="ml-2 text-ui-text-secondary" aria-hidden="true">ⓘ</span>
+          </summary>
+          <p className="max-w-xl py-2 text-sm text-ui-text-secondary">{t('ui.method')}</p>
+        </details>
+      </section>
+      <div className="overview-grid">
+        <section className="trend">
+          <div className="period-row">
+            <div className="text-xs text-ui-text-secondary">
+              {range === '1Y' && <p className="period-title">{t('ui.yearTitle')}</p>}
+              {actualFrom && actualUntil && <span>{formatDate(actualFrom)} – {formatDate(actualUntil)}</span>}
+            </div>
+            <SegmentedControl options={[{ value: 'YTD', label: 'YTD' }, { value: '1Y', label: t('ui.year') }, { value: 'MAX', label: 'MAX' }]}
+              ariaLabel={t('performanceSections.chartPeriodLabel')} value={range}
+              onChange={period => setParams({ period }, { replace: true })} />
+          </div>
+          <dl className="results">
+            <div><dt>{t('ui.result')}</dt><dd className={tone(breakdown?.netInvestmentResultPln)}>{formatSignedCurrencyPln(breakdown?.netInvestmentResultPln)}</dd></div>
+            <div><dt>{t('ui.flows')}</dt><dd>{formatSignedCurrencyPln(breakdown?.netExternalFlowsPln)}</dd></div>
+            <div className="wide-twr"><dt>{t('ui.twr')}</dt><dd className={tone(twr)}>{formatPercent(twr, { signed: true, scale: 100 })}</dd></div>
+          </dl>
+          {history.isLoading && !points.length ? <div className="h-56 animate-pulse rounded-xl bg-ui-surface" /> :
+            history.isError && !points.length ? <ErrorState title={t('dashboardSections.historyUnavailable')} description={t('dashboardSections.historyErrorDescription')} onRetry={() => void history.refetch()} /> :
+            points.length ? <>
+              {!hasMarket && <p className="text-sm text-ui-highlight">{labelPortfolioValuationBasis(history.data!.valuationState, language)}</p>}
+              <PortfolioValueChart compact points={points} valueKey="totalCurrentValuePln" contributionsKey="netContributionsPln" unit="PLN" height={252} />
+            </> : <p className="py-6 text-ui-text-secondary">{t('dashboardSections.noHistoryTitle')}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="small-twr">{t('ui.twr')} <strong className={tone(twr)}>{formatPercent(twr, { signed: true, scale: 100 })}</strong></span>
+            <Link className="ml-auto inline-flex min-h-11 items-center text-ui-action" to={appRoutes.performance + '?period=' + range}>{t('performance.title')} →</Link>
+          </div>
+        </section>
+        <DashboardTargetDriftCard allocation={allocation.data} isLoading={allocation.isLoading} isError={allocation.isError} onRetry={() => void allocation.refetch()} />
+        <section className="recent">
+          <h2>{t('ui.recent')}</h2>
+          {recent.map(row => <Link key={row.id} to={appRoutes.transactions + '?entry=' + row.id}>
+            <time>{formatDate(row.tradeDate)}</time>
+            <span>{labelTransactionType(row.type)} {row.tradeDate > day && t('journal.scheduled')}</span>
+            <span>{instruments.data?.find(i => i.id === row.instrumentId)?.symbol || accounts.data?.find(a => a.id === row.accountId)?.name}</span>
+            <strong>{formatCurrency(row.grossAmount, row.currency)}</strong>
+          </Link>)}
+          {transactions.isError && <button className={btnSecondary} onClick={() => void transactions.refetch()}>{t('common.retry')}</button>}
+          {!recent.length && <Link to={appRoutes.transactions}>{t('layout.quickAddTransaction')}</Link>}
+        </section>
       </div>
-
-      <DashboardQuickStats
-        overview={overview}
-        valuationState={valuationState}
-        hasMarketBackedCurrentValuation={hasMarketBackedCurrentValuation}
-        contributionBreakdownSubtitle={contributionBreakdownSubtitle}
-        cashBreakdownSubtitle={cashBreakdownSubtitle}
-      />
-      </FadeIn>
-    </>
+      <StaleMarketDataAlert alert={stale.alert} />
+      <PortfolioAlertsPanel alerts={attention} isLoading={alerts.isLoading} isError={alerts.isError} onRetry={() => void alerts.refetch()} />
+      <details className="my-4 text-sm text-ui-text-secondary">
+        <summary>{t('ui.details')}</summary>
+        <dl className="results">
+          <div><dt>{t('accountsScreen.cash')}</dt><dd>{formatCurrencyPln(overview.cashBalancePln)}</dd></div>
+          <div><dt>{t('holdings.unrealizedPL')}</dt><dd>{formatSignedCurrencyPln(isMarketValuationState(overview.valuationState) ? overview.totalUnrealizedGainPln : null)}</dd></div>
+          <div><dt>{t('dashboardSections.valuationBasis')}</dt><dd>{labelPortfolioValuationBasis(overview.valuationState, language)}</dd></div>
+        </dl>
+      </details>
+    </div>
   )
 }
 
-function filterHistoryPoints(points: PortfolioDailyHistoryPoint[], range: DashboardRange) {
-  if (range === 'MAX' || points.length === 0) return points
-  const latestDate = new Date(points.at(-1)?.date ?? points[0].date)
-  const cutoff = new Date(latestDate)
-  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1)
-  const cutoffString = cutoff.toISOString().slice(0, 10)
-  return points.filter((p) => p.date >= cutoffString)
+function tone(value?: string | null) {
+  return Number(value) > 0 ? 'text-ui-positive' : Number(value) < 0 ? 'text-ui-negative' : 'text-ui-text'
 }

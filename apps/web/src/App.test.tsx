@@ -438,7 +438,7 @@ describe('App', () => {
     // Dashboard stat cards
     expect((await screen.findAllByText(/book value/i)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/daily change/i)).toBeInTheDocument()
-    expect((await screen.findAllByText(/requires full market valuation/i)).length).toBeGreaterThan(0)
+    expect(screen.getByText(/daily change unavailable/i)).toBeInTheDocument()
     expect(await screen.findByText(/valuation basis/i)).toBeInTheDocument()
     expect(await screen.findByText(/within.*±5\.00 pp.*tolerance/i)).toBeInTheDocument()
     expect(await screen.findByText(/80% \/ 80%/)).toBeInTheDocument()
@@ -629,7 +629,7 @@ describe('App', () => {
     // Without previousClose, daily change should show N/A or b/d, not a number
     const dailyChangeCard = await screen.findByText(/daily change/i)
     const cardContainer = dailyChangeCard.closest('[class*="rounded"]')!
-    expect(cardContainer.textContent).toMatch(/N\/A|b\/d|—/)
+    expect(cardContainer.textContent).toMatch(/unavailable/i)
   })
 
   it('shows the login gate when password auth is enabled', async () => {
