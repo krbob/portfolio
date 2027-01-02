@@ -15,7 +15,7 @@ import {
   label as labelClass,
 } from '../../../lib/styles'
 import {
-  isWholeQuantity,
+  type transactionFormRules,
   toWholeUnits,
   transactionTypes,
   type TransactionFormState,
@@ -35,7 +35,7 @@ interface TransactionJournalComposerProps {
   sellAvailabilityByInstrumentId: ReadonlyMap<string, string>
   selectedSellAvailableQuantity: string | null
   sellQuantityExceedsAvailable: boolean
-  requiresInstrument: boolean
+  rules: ReturnType<typeof transactionFormRules>
   decimalSeparator: '.' | ','
   grossAmountMode: 'auto' | 'manual'
   showSettlementDateField: boolean
@@ -96,7 +96,7 @@ export function TransactionJournalComposer({
   sellAvailabilityByInstrumentId,
   selectedSellAvailableQuantity,
   sellQuantityExceedsAvailable,
-  requiresInstrument,
+  rules,
   decimalSeparator,
   grossAmountMode,
   showSettlementDateField,
@@ -130,14 +130,14 @@ export function TransactionJournalComposer({
   onSettlementDateChange,
 }: TransactionJournalComposerProps) {
   const portfolioDay = usePortfolioDay()
+  const { requiresInstrument, optionalInstrument, requiresNote, keepsFraction, quantityValid } = rules
   const [optionalOpen, setOptionalOpen] = useState(() =>
-    !!(Number(form.feeAmount) || Number(form.taxAmount) || form.notes || showSettlementDateField),
+    !!(Number(form.feeAmount) || Number(form.taxAmount) || (!requiresNote && form.notes) || showSettlementDateField),
   )
   const scheduled = form.tradeDate > portfolioDay
   const redeemQuantityExceedsAvailable = form.type === 'REDEEM' && redeemPreview.unmatchedQuantity > 0
   const canSubmit =
-    form.accountId !== '' &&
-    (!requiresInstrument || (form.instrumentId !== '' && isWholeQuantity(form.quantity))) &&
+    rules.valid &&
     (form.type !== 'SELL' || selectedSellAvailableQuantity != null) &&
     (form.type !== 'REDEEM' || (hasSelectedRedeemHolding && !isHoldingsLoading && !refreshingLots && !holdingsErrorMessage)) &&
     !sellQuantityExceedsAvailable &&
@@ -221,22 +221,24 @@ export function TransactionJournalComposer({
             />
           </label>
 
-          {requiresInstrument && (
+          {(requiresInstrument || optionalInstrument) && (
             <label>
-              <span className={labelClass}>{t('journal.instrument')}</span>
+              <span className={labelClass}>{t(optionalInstrument ? 'journal.optionalInstrument' : 'journal.instrument')}</span>
               <select
                 className={input}
-                aria-label={t('journal.instrument')}
+                aria-label={t(optionalInstrument ? 'journal.optionalInstrument' : 'journal.instrument')}
                 value={form.instrumentId}
                 onChange={(event) => onInstrumentChange(event.target.value)}
-                required
+                required={requiresInstrument}
               >
-                <option value="">{t('journal.selectInstrument')}</option>
+                <option value="">{t(optionalInstrument ? 'journal.noInstrument' : 'journal.selectInstrument')}</option>
                 {selectableInstrumentOptions.map((instrument) => (
                   <option key={instrument.id} value={instrument.id}>
                     {form.type === 'SELL'
                       ? `${instrument.name} · ${formatMessage(t('journal.availableToSellOption'), {
-                          quantity: formatNumber(sellAvailabilityByInstrumentId.get(instrument.id) ?? '0'),
+                          quantity: formatNumber(sellAvailabilityByInstrumentId.get(instrument.id) ?? '0', {
+                            minimumFractionDigits: 0, maximumFractionDigits: 8,
+                          }),
                         })}`
                       : instrument.name}{selectableInstrumentOptions.some(item => item.id !== instrument.id && item.name === instrument.name) && ' · ' + instrument.id}
                   </option>
@@ -255,15 +257,15 @@ export function TransactionJournalComposer({
                 <input
                   className={input}
                   inputMode="numeric"
-                  aria-invalid={!!form.quantity && !isWholeQuantity(form.quantity)}
+                  aria-invalid={!!form.quantity && !quantityValid}
                   value={form.quantity}
                   onChange={(event) => onQuantityChange(event.target.value)}
                   placeholder="10"
                   required
                 />
               </label>
-              <p className="mt-1 text-xs text-zinc-400">{t('journal.wholeUnitsOnly')}</p>
-              {form.quantity && !isWholeQuantity(form.quantity) && <p role="alert" className="text-sm text-ui-negative">{t('ui.whole')}</p>}
+              <p className="mt-1 text-xs text-zinc-400">{t(keepsFraction ? 'journal.keptFraction' : 'journal.wholeUnitsOnly')}</p>
+              {form.quantity && !quantityValid && <p role="alert" className="text-sm text-ui-negative">{t('ui.whole')}</p>}
               {form.type === 'SELL' && selectedSellAvailableQuantity != null && (
                 <p
                   className={`mt-1 text-xs ${sellQuantityExceedsAvailable ? 'text-red-400' : 'text-zinc-400'}`}
@@ -463,8 +465,20 @@ export function TransactionJournalComposer({
             </div>
           )}
 
+          {requiresNote && (
+            <label className="col-span-full">
+              <span className={labelClass}>{t('journal.correctionNote')}</span>
+              <input
+                className={input}
+                value={form.notes}
+                onChange={(event) => onNotesChange(event.target.value)}
+                required
+              />
+            </label>
+          )}
+
           <details className="col-span-full" open={optionalOpen} onToggle={event => setOptionalOpen(event.currentTarget.open)}>
-            <summary className="py-3 text-sm text-ui-action">{t('ui.optional')}</summary>
+            <summary className="py-3 text-sm text-ui-action">{t(requiresNote ? 'journal.costsAndSettlement' : 'ui.optional')}</summary>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label>
             <span className={labelClass}>{t('journal.feeAmount')}</span>
@@ -488,15 +502,17 @@ export function TransactionJournalComposer({
             />
           </label>
 
-          <label className="col-span-full">
-            <span className={labelClass}>{t('journal.notes')}</span>
-            <input
-              className={input}
-              value={form.notes}
-              onChange={(event) => onNotesChange(event.target.value)}
-              placeholder={t('journal.notesPlaceholder')}
-            />
-          </label>
+          {!requiresNote && (
+            <label className="col-span-full">
+              <span className={labelClass}>{t('journal.notes')}</span>
+              <input
+                className={input}
+                value={form.notes}
+                onChange={(event) => onNotesChange(event.target.value)}
+                placeholder={t('journal.notesPlaceholder')}
+              />
+            </label>
+          )}
 
           <div className="col-span-full rounded-xl border border-zinc-800 bg-zinc-950/40 p-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

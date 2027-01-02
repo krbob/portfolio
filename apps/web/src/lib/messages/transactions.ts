@@ -43,6 +43,8 @@ export const transactionMessages = {
   'journal.type': { pl: 'Typ', en: 'Type' },
   'journal.tradeDate': { pl: 'Data transakcji', en: 'Trade date' },
   'journal.instrument': { pl: 'Instrument', en: 'Instrument' },
+  'journal.optionalInstrument': { pl: 'Instrument (opcjonalnie)', en: 'Instrument (optional)' },
+  'journal.noInstrument': { pl: 'Bez instrumentu', en: 'No instrument' },
   'journal.selectInstrument': { pl: 'Wybierz instrument', en: 'Select instrument' },
   'journal.availableToSellOption': { pl: '{quantity} dostępne', en: '{quantity} available' },
   'journal.noSellableInstruments': {
@@ -50,6 +52,10 @@ export const transactionMessages = {
     en: 'At the end of the selected date this account had no non-EDO instruments available to sell.',
   },
   'journal.quantity': { pl: 'Liczba sztuk', en: 'Quantity' },
+  'journal.keptFraction': {
+    pl: 'Zachowamy dokładną liczbę sztuk. Nową liczbę możesz podać tylko w całych sztukach.',
+    en: 'The exact quantity will be kept. Enter whole units only if you change it.',
+  },
   'journal.wholeUnitsOnly': { pl: 'Ręczny formularz przyjmuje tylko całe sztuki.', en: 'The manual form accepts whole units only.' },
   'journal.sellAvailability': {
     pl: 'Dostępne na koniec {date}: {quantity} szt.',
@@ -98,6 +104,8 @@ export const transactionMessages = {
     en: 'Optional. Fill this only to force a manual accounting FX rate to PLN; otherwise the system will use the historical rate.',
   },
   'journal.notes': { pl: 'Notatki', en: 'Notes' },
+  'journal.correctionNote': { pl: 'Powód korekty (wymagany)', en: 'Reason for correction (required)' },
+  'journal.costsAndSettlement': { pl: 'Opłaty, podatki i rozliczenie', en: 'Fees, taxes and settlement' },
   'journal.notesPlaceholder': { pl: 'Opcjonalna notatka audytowa', en: 'Optional audit note' },
   'journal.settlementDate': { pl: 'Data rozliczenia', en: 'Settlement date' },
   'journal.settlementCustomHint': {

@@ -76,6 +76,41 @@ class PortfolioReadModelServiceTest {
     }
 
     @Test
+    fun `editing a redemption previews lots before its own creation time and id on the draft date`() = runBlocking {
+        val fixture = portfolioFixture()
+        val edo = edoInstrument()
+        fixture.accountRepository.save(account())
+        fixture.instrumentRepository.save(edo)
+        val journal = fixture.transactionRepository
+        val first = LocalDate.parse("2026-03-20")
+        val second = first.plusDays(1)
+        val date = second.plusDays(1)
+        journal.save(buyTransaction(instrumentId = edo.id, quantity = "5", grossAmount = "500", feeAmount = "0", tradeDate = first))
+        journal.save(buyTransaction(instrumentId = edo.id, quantity = "5", grossAmount = "500", feeAmount = "0", tradeDate = second))
+        val earlier = redeemTransaction(
+            instrumentId = edo.id, quantity = "5", grossAmount = "500", taxAmount = "0", tradeDate = date
+        ).copy(id = UUID(0, 1))
+        val later = earlier.copy(id = UUID(0, 2))
+        journal.save(later)
+        journal.save(earlier)
+        suspend fun lots(edited: Transaction, draftDate: LocalDate = date) =
+            fixture.service.edoRedemptionLots(ACCOUNT_ID, draftDate, edited.id).map { it.purchaseDate to it.quantity.toInt() }
+
+        assertEquals(listOf(first to 5, second to 5), lots(earlier))
+        assertEquals(listOf(second to 5), lots(later))
+        assertTrue(fixture.service.edoRedemptionLots(ACCOUNT_ID, date, null).isEmpty())
+
+        journal.delete(later.id)
+        val moved = earlier.copy(
+            id = UUID(0, 3), tradeDate = date.plusDays(1), settlementDate = date.plusDays(1),
+            createdAt = earlier.createdAt.minusSeconds(1)
+        )
+        journal.save(moved)
+        assertEquals(listOf(first to 5, second to 5), lots(moved, date))
+        assertEquals(listOf(second to 5), lots(earlier, date.plusDays(1)))
+    }
+
+    @Test
     fun `scheduled transactions stay in the journal but do not change balances holdings or FX until trade date`() = runBlocking {
         val today = LocalDate.parse("2026-03-13")
         val tomorrow = today.plusDays(1)

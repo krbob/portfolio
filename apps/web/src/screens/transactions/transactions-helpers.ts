@@ -503,6 +503,20 @@ export function isWholeQuantity(value: string) {
   return /^\d+(?:[.,]0+)?$/.test(value.trim()) && /[1-9]/.test(value)
 }
 
+export function transactionFormRules(form: TransactionFormState, editing: Transaction | null) {
+  const requiresInstrument = form.type === 'BUY' || form.type === 'SELL' || form.type === 'REDEEM'
+  const optionalInstrument = form.type === 'INTEREST' || form.type === 'FEE' || form.type === 'TAX'
+  const requiresNote = form.type === 'CORRECTION'
+  // Only an existing trade can keep its precise fractional quantity. A draft is a new transaction.
+  const keepsFraction = requiresInstrument && editing?.type === form.type &&
+    editing.accountId === form.accountId && editing.instrumentId === form.instrumentId &&
+    editing.quantity === form.quantity && /^\d+\.\d*[1-9]\d*$/.test(form.quantity)
+  const quantityValid = keepsFraction || isWholeQuantity(form.quantity)
+  const valid = form.accountId !== '' && (!requiresNote || form.notes.trim() !== '') &&
+    (!requiresInstrument || (form.instrumentId !== '' && quantityValid))
+  return { requiresInstrument, optionalInstrument, requiresNote, keepsFraction, quantityValid, valid }
+}
+
 export function normalizeDecimalForPayload(value: string): string {
   return normalizeDecimalInput(value)
 }

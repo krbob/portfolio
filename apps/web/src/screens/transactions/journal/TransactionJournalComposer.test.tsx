@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../../../lib/i18n'
-import { createInitialTransactionForm } from '../transactions-helpers'
+import { createInitialTransactionForm, transactionFormRules } from '../transactions-helpers'
 import { TransactionJournalComposer } from './TransactionJournalComposer'
 
 describe('TransactionJournalComposer disposal guards', () => {
@@ -135,7 +135,7 @@ function renderComposer(overrides: Partial<ComposerProps> = {}) {
     sellAvailabilityByInstrumentId: new Map<string, string>(),
     selectedSellAvailableQuantity: null,
     sellQuantityExceedsAvailable: false,
-    requiresInstrument: true,
+    rules: transactionFormRules(overrides.form ?? initialForm, null),
     decimalSeparator: '.' as const,
     grossAmountMode: 'manual' as const,
     showSettlementDateField: false,
