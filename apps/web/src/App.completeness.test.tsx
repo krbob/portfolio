@@ -19,16 +19,19 @@ const incomplete = {
   netContributionBalances: [{ currency: 'USD', amount: '900', bookValuePln: '0', conversionComplete: false }],
 }
 
-function renderPage(path: string, historyState?: string) {
+function renderPage(path: string, historyState?: string, missingPrice = false) {
+  const coverage = missingPrice
+    ? { ...incomplete, activeHoldingCount: 1, valuedHoldingCount: 0, investedCurrentValuePln: '0' }
+    : incomplete
   const fallback = createAppFetchMock()
   globalThis.fetch = vi.fn(async input => {
     const response = await fallback(input)
     const url = new URL(String(input), 'http://localhost')
     switch (url.pathname) {
       case '/api/v1/portfolio/overview':
-        return Response.json({ ...await response.json(), ...incomplete, missingFxTransactions: 2 })
+        return Response.json({ ...await response.json(), ...coverage, missingFxTransactions: 2 })
       case '/api/v1/portfolio/accounts':
-        return Response.json([{ ...(await response.json())[0], ...incomplete }])
+        return Response.json([{ ...(await response.json())[0], ...coverage }])
       case '/api/v1/portfolio/holdings':
         return Response.json([{ ...(await response.json())[0], costBasisComplete: false, currentPriceNative: '100' }])
       case '/api/v1/portfolio/history/daily':
@@ -70,6 +73,23 @@ describe('incomplete conversions', () => {
     await screen.findByText(/20.*27.*2026/)
     expect(document.body.textContent).not.toContain(formatSignedCurrencyPln('731.25'))
     expect(document.body.textContent).not.toContain('+12,50%')
+  })
+
+  it.each([['/', 'Niedostępne'], ['/performance', 'b/d']])(
+    'withholds a false zero when the purchase rate and the current quote are both missing on %s',
+    async (path, unavailable) => {
+      renderPage(path, undefined, true)
+      const label = await screen.findByText('Wartość pozycji bez gotówki')
+      const value = path === '/' ? label.closest('section')?.querySelector(':scope > strong') : label.nextElementSibling
+      expect(value).toHaveTextContent(unavailable)
+    },
+  )
+
+  it('does not use an unconverted book cost as the account investment value', async () => {
+    renderPage('/portfolio/accounts', undefined, true)
+    const row = await screen.findByRole('row', { name: /Interactive Brokers/ })
+    expect(within(row).getByText('Zainwestowane Niedostępne')).toBeVisible()
+    expect(screen.getByText('Zainwestowane').nextElementSibling).toHaveTextContent('Niedostępne')
   })
 
   it('preserves both native balances on an account without presenting a phantom gain', async () => {

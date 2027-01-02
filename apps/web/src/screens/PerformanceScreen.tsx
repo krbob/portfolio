@@ -12,7 +12,7 @@ import { resolveBenchmarkOrder } from '../lib/benchmarks'
 import { formatCurrencyPln } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { t } from '../lib/messages'
-import { cashComplete, hasReliableReturns, periodAvailable } from '../lib/valuation'
+import { cashComplete, investedValue, hasReliableReturns, periodAvailable } from '../lib/valuation'
 import {
   BenchmarkGaps,
   ChartsTab,
@@ -62,7 +62,7 @@ export function PerformanceScreen() {
   const returnsDisplayAvailable = periodAvailable(inputsComplete, selected)
   const overview = scope === 'ALL' ? overviewQuery.data : undefined
   const incompleteCash = overview && !cashComplete(overview)
-  const lastValue = incompleteCash ? (overview.activeHoldingCount ? overview.investedCurrentValuePln : null)
+  const lastValue = incompleteCash ? investedValue(overview)
     : overview?.totalCurrentValuePln ?? (historyQuery.data?.missingFxTransactions ? null : latest?.totalCurrentValuePln)
   const benchmarkOrder = useMemo(() => resolveBenchmarkOrder(benchmarkSettingsQuery.data), [benchmarkSettingsQuery.data])
   const pinnedBenchmarkKeys = useMemo(

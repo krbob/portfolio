@@ -14,7 +14,7 @@ import {
 } from '../../lib/portfolio-presentation'
 import { formatMessage, t } from '../../lib/messages'
 import { badge } from '../../lib/styles'
-import { cashComplete, hasReliableGain, holdingGain, holdingValue, isMarketValuedStatus } from '../../lib/valuation'
+import { cashComplete, investedValue, hasReliableGain, holdingGain, holdingValue, isMarketValuedStatus } from '../../lib/valuation'
 
 export function AccountDetailsCard({
   account,
@@ -56,7 +56,7 @@ export function AccountDetailsCard({
         />
         <AccountDetailMetric
           label={t('accountDetails.invested')}
-          value={formatCurrencyPln(account.investedCurrentValuePln)}
+          value={formatCurrencyPln(investedValue(account))}
           detail={formatMessage(t('accountDetails.holdingsCount'), { count: account.activeHoldingCount })}
           tone={!gainAvailable || account.valuedHoldingCount === 0 ? 'default' : parsePortfolioNumber(account.totalUnrealizedGainPln) >= 0 ? 'success' : 'warning'}
         />

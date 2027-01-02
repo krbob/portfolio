@@ -25,6 +25,15 @@ export function cashComplete(summary: Balance) {
   return conversionsComplete(summary, 'cashBalanceComplete') && !summary.cashBalances?.some(item => item.conversionComplete === false)
 }
 
+// The legacy investment sum can fall back to a partial book cost when a quote is missing.
+// Only present a standalone market value if every holding has been priced.
+export function investedValue(summary: Balance) {
+  if (!cashComplete(summary) && (!summary.activeHoldingCount || summary.valuedHoldingCount !== summary.activeHoldingCount)) {
+    return null
+  }
+  return summary.investedCurrentValuePln
+}
+
 export function contributionsComplete(summary: Balance) {
   return conversionsComplete(summary, 'netContributionsComplete') && !summary.netContributionBalances?.some(item => item.conversionComplete === false)
 }

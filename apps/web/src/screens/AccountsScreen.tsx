@@ -14,7 +14,7 @@ import { formatCurrencyPln, formatPercent } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { labelAccountType } from '../lib/labels'
 import { t } from '../lib/messages'
-import { cashComplete, hasReliableGain, holdingValue } from '../lib/valuation'
+import { cashComplete, investedValue, hasReliableGain, holdingValue } from '../lib/valuation'
 import { usePersistentState } from '../lib/persistence'
 import {
   calculateGainPct,
@@ -198,7 +198,7 @@ export function AccountsContent() {
                             <div>
                               <p className="tabular-nums text-zinc-100">{formatCurrencyPln(cashComplete(account) ? account.totalCurrentValuePln : null)}</p>
                               <p className="text-xs text-zinc-400">
-                                {t('accountsScreen.invested')} {formatCurrencyPln(account.investedCurrentValuePln)}
+                                {t('accountsScreen.invested')} {formatCurrencyPln(investedValue(account))}
                               </p>
                             </div>
                           </td>

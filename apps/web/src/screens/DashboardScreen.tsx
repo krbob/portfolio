@@ -18,7 +18,7 @@ import { useStaleMarketDataAlert } from '../hooks/use-stale-market-data-alert'
 import { usePortfolioAlerts, usePortfolioAllocation, usePortfolioOverview, usePortfolioDailyHistory, usePortfolioReturns } from '../hooks/use-read-model'
 import { t } from '../lib/messages'
 import { appRoutes } from '../lib/routes'
-import { cashComplete, hasReliableGain, hasReliableReturns, periodAvailable } from '../lib/valuation'
+import { cashComplete, investedValue, hasReliableGain, hasReliableReturns, periodAvailable } from '../lib/valuation'
 import { DashboardTargetDriftCard, TargetStatus } from './dashboard/DashboardSections'
 import { ActivityList, splitActivity } from './dashboard/ActivityList'
 
@@ -101,7 +101,7 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
   const closeChange = overview.previousCloseComplete && overview.valuationState === 'MARK_TO_MARKET' ? overview.dailyChangePln : null
   const isBook = overview.valuationState === 'BOOK_ONLY'
   const missingCash = !cashComplete(overview)
-  const value = missingCash ? (overview.activeHoldingCount ? overview.investedCurrentValuePln : null)
+  const value = missingCash ? investedValue(overview)
     : isBook ? overview.totalBookValuePln : overview.totalCurrentValuePln
   const last = points.at(-1)
   const differentBasis = last && (last.date !== overview.asOf || formatCurrencyPln(last.totalCurrentValuePln) !== formatCurrencyPln(value))
