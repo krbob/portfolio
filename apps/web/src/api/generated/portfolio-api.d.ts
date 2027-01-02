@@ -1465,6 +1465,14 @@ export interface components {
             activeHoldingCount: number;
             valuedHoldingCount: number;
         };
+        /** CalendarDayResultResponse */
+        CalendarDayResultResponse: {
+            from: string;
+            until: string;
+            status: string;
+            amountPln?: string | null;
+            percent?: string | null;
+        } | null;
         /** PortfolioDailyHistoryResponse */
         PortfolioDailyHistoryResponse: {
             from: string;
@@ -1478,6 +1486,7 @@ export interface components {
             unsupportedCorrectionTransactions: number;
             points: components["schemas"]["PortfolioDailyHistoryPointResponse"][];
             scope?: string;
+            calendarDayResult?: components["schemas"]["CalendarDayResultResponse"];
         };
         /** ReturnMetricResponse */
         ReturnMetricResponse: {

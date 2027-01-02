@@ -3,6 +3,7 @@ package net.bobinski.portfolio.api.route
 import kotlinx.serialization.Serializable
 import net.bobinski.portfolio.api.domain.service.BenchmarkComparison
 import net.bobinski.portfolio.api.domain.service.BenchmarkSeriesHealth
+import net.bobinski.portfolio.api.domain.service.calendarDayResult
 import net.bobinski.portfolio.api.domain.service.CurrencyAmountSnapshot
 import net.bobinski.portfolio.api.domain.service.DrawdownEpisode
 import net.bobinski.portfolio.api.domain.service.DrawdownObservation
@@ -150,7 +151,17 @@ data class PortfolioDailyHistoryResponse(
     val missingFxTransactions: Int,
     val unsupportedCorrectionTransactions: Int,
     val points: List<PortfolioDailyHistoryPointResponse>,
-    val scope: String = "ALL"
+    val scope: String = "ALL",
+    val calendarDayResult: CalendarDayResultResponse? = null
+)
+
+@Serializable
+data class CalendarDayResultResponse(
+    val from: String,
+    val until: String,
+    val status: String,
+    val amountPln: String? = null,
+    val percent: String? = null
 )
 
 @Serializable
@@ -499,6 +510,15 @@ internal fun CurrencyAmountSnapshot.toResponse(): CurrencyAmountResponse = Curre
 )
 
 internal fun PortfolioDailyHistory.toResponse(): PortfolioDailyHistoryResponse = PortfolioDailyHistoryResponse(
+    calendarDayResult = calendarDayResult()?.let { result ->
+        CalendarDayResultResponse(
+            from = result.from.toString(),
+            until = result.until.toString(),
+            status = result.status.name,
+            amountPln = result.amountPln?.toPlainString(),
+            percent = result.percent?.toPlainString()
+        )
+    },
     scope = scope.name,
     from = from.toString(),
     until = until.toString(),

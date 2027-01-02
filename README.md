@@ -31,9 +31,9 @@ is available, save any edits before choosing **Reload**. Browser and API data re
 
 ## Using the workspace
 
-The dashboard opens on the last 12 months. Daily change under the balance compares today's
-holdings with the previous close and stays independent of the selected period. Open it for the
-method, or select the freshness indicator for timestamps, coverage and retry actions. Missing
+The dashboard opens on the last 12 months. The return since yesterday compares the last two daily
+chart points excluding external flows, independently of the selected period. Expand it for the
+previous-close comparison, or select the freshness indicator for timestamps, coverage and retry actions. Missing
 prices, book valuations and incomplete comparisons have explicit labels.
 
 - Inspect the value chart with a pointer, touch or the arrow keys. **Show chart data** includes

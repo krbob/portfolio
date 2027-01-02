@@ -101,9 +101,14 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
   const hasMarket = isMarketValuationState(history.data?.valuationState)
   const breakdown = hasMarket && !period?.breakdown?.skippedFxTransactionCount ? period?.breakdown : undefined
   const twr = hasMarket ? period?.nominalPln?.timeWeightedReturn : null
-  const daily = overview.previousCloseComplete && overview.valuationState === 'MARK_TO_MARKET' ? overview.dailyChangePln : null
+  const result = history.data?.calendarDayResult
+  const daily = result?.status === 'AVAILABLE' ? result.amountPln : null
+  const savedDay = result?.until !== day || history.isError || history.snapshot?.refreshFailed || history.snapshot?.refreshRequired
+  const closeChange = overview.previousCloseComplete && overview.valuationState === 'MARK_TO_MARKET' ? overview.dailyChangePln : null
   const isBook = overview.valuationState === 'BOOK_ONLY'
   const value = isBook ? overview.totalBookValuePln : overview.totalCurrentValuePln
+  const last = points.at(-1)
+  const differentBasis = last && (last.date !== overview.asOf || formatCurrencyPln(last.totalCurrentValuePln) !== formatCurrencyPln(value))
   const actualFrom = period?.from ?? points[0]?.date
   const actualUntil = period?.until ?? points.at(-1)?.date
   const attention = (alerts.data ?? []).filter(a => a.type !== 'MARKET_DATA_STALE' || !stale.alert)
@@ -125,14 +130,27 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
         <strong>{formatCurrencyPln(value)}</strong>
         <details className="rounded-lg">
           <summary className={tone(daily)}>
-            {daily == null ? t('ui.dayUnavailable') : <>
+            {daily == null ? t(history.isLoading ? 'ui.dayLoading' : 'ui.dayUnavailable') : <>
               <span>{formatSignedCurrencyPln(daily)}</span>
-              {overview.dailyChangePct != null && ' (' + formatPercent(overview.dailyChangePct, { signed: true }) + ')'}
-              <span className="ml-2 text-sm text-ui-text-secondary">{t('ui.day')}</span>
+              {result?.percent != null && ' (' + formatPercent(result.percent, { signed: true }) + ')'}
+              <span className="ml-2 text-sm text-ui-text-secondary">
+                {savedDay ? t('ui.savedDay') + ' ' + formatDate(result?.until) : t('ui.day')}
+              </span>
             </>}
             <span className="ml-2 text-ui-text-secondary" aria-hidden="true">ⓘ</span>
           </summary>
-          <p className="max-w-xl py-2 text-sm text-ui-text-secondary">{t('ui.method')}</p>
+          <div className="max-w-xl space-y-2 py-2 text-sm text-ui-text-secondary">
+            {daily == null && !history.isLoading && <p className="text-ui-highlight">{dayIssue(result?.status)}</p>}
+            {result && <p>{formatDate(result.from)} – {formatDate(result.until)}</p>}
+            <p>{t('ui.dayMethod')}</p>
+            <p className="border-t border-ui-border pt-2 font-medium text-ui-text">
+              {closeChange == null ? t('ui.closeMissing') : <>
+                {t('ui.close')} · {formatDate(overview.asOf)} · <span>{formatSignedCurrencyPln(closeChange)}</span>
+                {overview.dailyChangePct != null && ' (' + formatPercent(overview.dailyChangePct, { signed: true }) + ')'}
+              </>}
+            </p>
+            <p>{t('ui.method')}</p>
+          </div>
         </details>
       </section>
       <div className="overview-grid">
@@ -157,6 +175,7 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
               {!hasMarket && <p className="text-sm text-ui-highlight">{labelPortfolioValuationBasis(history.data!.valuationState, language)}</p>}
               <PortfolioValueChart compact points={points} valueKey="totalCurrentValuePln" contributionsKey="netContributionsPln" unit="PLN" height={252} />
             </> : <p className="py-6 text-ui-text-secondary">{t('dashboardSections.noHistoryTitle')}</p>}
+          {differentBasis && <p className="mt-2 text-xs text-ui-text-secondary">{t('ui.historyBasis')}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="small-twr">{t('ui.twr')} <strong className={tone(twr)}>{formatPercent(twr, { signed: true, scale: 100 })}</strong></span>
             <Link className="ml-auto inline-flex min-h-11 items-center text-ui-action" to={appRoutes.performance + '?period=' + range}>{t('performance.title')} →</Link>
@@ -191,4 +210,15 @@ function DashboardContent({ overview }: { overview: PortfolioOverview }) {
 
 function tone(value?: string | null) {
   return Number(value) > 0 ? 'text-ui-positive' : Number(value) < 0 ? 'text-ui-negative' : 'text-ui-text'
+}
+
+function dayIssue(status?: string) {
+  switch (status) {
+    case 'INSUFFICIENT_HISTORY': return t('ui.dayHistory')
+    case 'MISSING_FX': return t('ui.dayFx')
+    case 'UNSUPPORTED_CORRECTION': return t('ui.dayCorrection')
+    case 'INCOMPLETE_VALUATION': return t('ui.dayCoverage')
+    case 'STALE': return t('ui.dayStale')
+    default: return t('ui.dayMissing')
+  }
 }

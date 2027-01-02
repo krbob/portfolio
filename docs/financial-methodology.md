@@ -32,12 +32,18 @@ new investor capital.
 - Stock and ETF quantities are valued with Stock Analyst quotes.
 - EDO holdings are valued per purchase lot by EDO Calculator and then aggregated.
 - Cash remains in its native currency and is converted to PLN when a suitable FX rate exists.
-- The daily change uses the upstream previous close only when native and PLN quote
+- The dashboard return since yesterday uses the last two consecutive UTC days in the whole-portfolio
+  history. It subtracts the change in cumulative net contributions from the change in value.
+  The percentage uses the earlier value when positive. On non-trading days the last available
+  exchange price carries forward under the usual freshness policy. Active EDO lots require a value
+  on each day. Missing price coverage, stale history, unresolved FX, unsupported corrections and
+  insufficient history each withhold the result. A saved result is labelled with its date.
+- The separate previous-close comparison uses the upstream previous close only when native and PLN quote
   dates agree and a history bar confirms that trading day. A newer FX observation
   can advance the PLN valuation date before the instrument's next session. In that
   case the valuation remains available, previous close is omitted, and no empty
   same-day history probe is sent. Matching dates still require the history check.
-- Daily change reprices the current quantities at their previous closes with cash held constant.
+- The previous-close comparison reprices the current quantities at their previous closes with cash held constant.
   For EDO, each lot uses the day before its valuation date. The backend sums lot values before
   rounding. A missing close, stale or partial valuation, missing FX or unsupported correction
   suppresses the comparison. A complete unchanged valuation produces zero. The percentage uses

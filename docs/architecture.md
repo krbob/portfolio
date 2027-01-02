@@ -29,7 +29,8 @@ The optional parameters are `period` (YTD, 1Y, 3Y, 5Y, MAX), `scope` (ALL, EQUIT
 `tab` (value, returns, benchmarks, allocation) and `unit` (PLN, USD, AU). Gold is available
 for value charts and allocation is available for the whole portfolio. Invalid options fall
 back to supported defaults. Benchmark gaps always compare nominal PLN TWR in percentage points.
-The API supplies daily change and the period breakdown independently.
+The history response includes the calendar-day result. Overview provides a separate previous-close
+comparison, and returns supplies the selected period breakdown.
 
 ## Core split
 

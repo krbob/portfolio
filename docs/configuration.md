@@ -302,7 +302,7 @@ visible. The normal endpoint still attempts a live valuation. There is no extra 
 
 The dashboard starts history, returns, allocation and alert queries after the first overview is
 available (including a saved preview), so those computations do not compete with the initial
-headline valuation. The current value and daily change remain visible while analytics load.
+headline valuation. The current value appears first. The return since yesterday arrives with daily history.
 API source-revision checks read only market-data payload keys and timestamps, plus their small
 metadata records; a covering SQLite index avoids reading historical series JSON. Legacy preference
 entries still migrate on first access, and cache compatibility and freshness rules remain unchanged.
