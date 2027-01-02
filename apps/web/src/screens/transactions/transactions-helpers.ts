@@ -503,6 +503,20 @@ export function isWholeQuantity(value: string) {
   return /^\d+(?:[.,]0+)?$/.test(value.trim()) && /[1-9]/.test(value)
 }
 
+export function transactionFormRules(form: TransactionFormState, editing: Transaction | null) {
+  const requiresInstrument = form.type === 'BUY' || form.type === 'SELL' || form.type === 'REDEEM'
+  const optionalInstrument = form.type === 'INTEREST' || form.type === 'FEE' || form.type === 'TAX'
+  const requiresNote = form.type === 'CORRECTION'
+  // Only an existing trade can keep its precise fractional quantity. A draft is a new transaction.
+  const keepsFraction = requiresInstrument && editing?.type === form.type &&
+    editing.accountId === form.accountId && editing.instrumentId === form.instrumentId &&
+    editing.quantity === form.quantity && /^\d+\.\d*[1-9]\d*$/.test(form.quantity)
+  const quantityValid = keepsFraction || isWholeQuantity(form.quantity)
+  const valid = form.accountId !== '' && (!requiresNote || form.notes.trim() !== '') &&
+    (!requiresInstrument || (form.instrumentId !== '' && quantityValid))
+  return { requiresInstrument, optionalInstrument, requiresNote, keepsFraction, quantityValid, valid }
+}
+
 export function normalizeDecimalForPayload(value: string): string {
   return normalizeDecimalInput(value)
 }
@@ -525,38 +539,42 @@ export function multiplyDecimalInputs(left: string, right: string, decimalSepara
   return formatDecimalInput(unscaled, scale, decimalSeparator, 2)
 }
 
+function redemptionUnits(value: string | number) {
+  const parts = parseDecimalParts(normalizeDecimalInput(String(value)))
+  return parts && parts.unscaled > 0n ? parts : { unscaled: 0n, scale: 0 }
+}
+
 export function buildRedeemPreview(
   lots: Array<{ purchaseDate: string; quantity: string | number }>,
   requestedQuantityRaw: string,
 ) {
-  const requestedQuantity = toWholeUnits(requestedQuantityRaw)
-  const byPurchaseDate = new Map<
-    string,
-    {
-      consumedQuantity: number
-      remainingQuantity: number
-    }
-  >()
-  let remaining = requestedQuantity
-  let totalAvailableQuantity = 0
+  // Imported lots and unchanged redemptions can be fractional. Submission rules stay separate.
+  const requested = redemptionUnits(requestedQuantityRaw)
+  const quantities = lots.map(lot => redemptionUnits(lot.quantity))
+  const scale = quantities.reduce((max, quantity) => Math.max(max, quantity.scale), requested.scale)
+  const units = (quantity: typeof requested) => quantity.unscaled * 10n ** BigInt(scale - quantity.scale)
+  const decimal = (value: bigint) => formatDecimalInput(value, scale, '.', 0)
+  const byPurchaseDate = new Map<string, { consumedQuantity: string; remainingQuantity: string }>()
+  const requestedUnits = units(requested)
+  let remaining = requestedUnits
+  let total = 0n
 
-  for (const lot of lots) {
-    const availableQuantity = toWholeUnits(lot.quantity)
-    totalAvailableQuantity += availableQuantity
-
-    const consumedQuantity = Math.min(remaining, availableQuantity)
-    const remainingQuantity = Math.max(availableQuantity - consumedQuantity, 0)
+  for (const [index, lot] of lots.entries()) {
+    const available = units(quantities[index])
+    const consumed = remaining < available ? remaining : available
+    total += available
+    remaining -= consumed
     byPurchaseDate.set(lot.purchaseDate, {
-      consumedQuantity,
-      remainingQuantity,
+      consumedQuantity: decimal(consumed),
+      remainingQuantity: decimal(available - consumed),
     })
-    remaining = Math.max(remaining - consumedQuantity, 0)
   }
 
   return {
-    requestedQuantity,
-    totalAvailableQuantity,
-    unmatchedQuantity: remaining,
+    requestedQuantity: decimal(requestedUnits),
+    totalAvailableQuantity: decimal(total),
+    unmatchedQuantity: decimal(remaining),
+    hasShortfall: remaining > 0n,
     byPurchaseDate,
   }
 }
@@ -634,19 +652,6 @@ export function formatTransactionSubmitError(message: string): string {
     return formatMessage(t('txHelpers.longOnlyServerRejected'), { message })
   }
   return message
-}
-
-export function toWholeUnits(value: string | number | null | undefined) {
-  const amount =
-    typeof value === 'number'
-      ? value
-      : Number(normalizeDecimalInput(value == null ? '' : String(value)))
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return 0
-  }
-
-  return Number.isSafeInteger(amount) ? amount : 0
 }
 
 export function parseDecimalParts(value: string): { unscaled: bigint; scale: number } | null {

@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import type { CatalogEditorProps } from './CatalogActions'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { Account } from '../api/write-model'
 import { useCreateAccount } from '../hooks/use-write-model'
 import { t } from '../lib/messages'
@@ -12,9 +13,14 @@ const initialForm = {
   baseCurrency: 'PLN',
 }
 
-export function AccountsSection({ account, onClose }: { account?: Account; onClose: () => void }) {
+export function AccountsSection({ account, onClose, onDirty }: CatalogEditorProps & { account?: Account }) {
   const createAccountMutation = useCreateAccount(account?.id)
   const [form, setForm] = useState(account ?? initialForm)
+
+  const [original] = useState(form)
+  useEffect(() => {
+    onDirty?.(JSON.stringify(form) !== JSON.stringify(original))
+  }, [form, original, onDirty])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

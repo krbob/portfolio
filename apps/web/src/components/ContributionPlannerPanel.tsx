@@ -54,7 +54,7 @@ export function ContributionPlannerPanel({
   }, [assumptions, submittedAssumptions, resetManual])
 
   function changeAmount(value: string) {
-    setContributionAmountInput(sanitizeMoneyInput(value))
+    setContributionAmountInput(value)
     setSubmittedContributionAmount(null)
     setContributionPlannerActionError(null)
     resetManual()
@@ -75,14 +75,13 @@ export function ContributionPlannerPanel({
       return
     }
 
-    const sanitizedAmount = sanitizeMoneyInput(contributionAmountInput)
-    const numericAmount = Number(sanitizedAmount)
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    const amount = parseContributionAmount(contributionAmountInput)
+    if (amount === null || amount === '0.00') {
       setContributionPlannerActionError(t('targets.contributionAmountInvalid'))
       return
     }
 
-    submitContributionPlanAmount(numericAmount.toFixed(2))
+    submitContributionPlanAmount(amount)
   }
 
   function handleManualContributionSubmit(event: FormEvent<HTMLFormElement>) {
@@ -94,30 +93,20 @@ export function ContributionPlannerPanel({
       return
     }
 
-    const {
-      sanitizedEquities,
-      sanitizedBonds,
-      sanitizedCash,
-      totalContribution,
-    } = manualContributionInputsSummary(
-      manualEquitiesInput,
-      manualBondsInput,
-      manualCashInput,
-    )
+    const equities = parseContributionAmount(manualEquitiesInput)
+    const bonds = parseContributionAmount(manualBondsInput)
+    const cash = parseContributionAmount(manualCashInput)
+    if (equities === null || bonds === null || cash === null) return
 
-    if (totalContribution <= 0) {
+    if (equities === '0.00' && bonds === '0.00' && cash === '0.00') {
       setManualContributionActionError(t('targets.manualContributionAmountInvalid'))
       return
     }
 
-    setIsManualSectionOpen(true)
-    setManualEquitiesInput(sanitizedEquities)
-    setManualBondsInput(sanitizedBonds)
-    setManualCashInput(sanitizedCash)
     manualContributionPreviewMutation.mutate({
-      equitiesAmountPln: toMoneyPayload(sanitizedEquities),
-      bondsAmountPln: toMoneyPayload(sanitizedBonds),
-      cashAmountPln: toMoneyPayload(sanitizedCash),
+      equitiesAmountPln: equities,
+      bondsAmountPln: bonds,
+      cashAmountPln: cash,
     })
   }
 
@@ -183,6 +172,8 @@ export function ContributionPlannerPanel({
                 inputMode="decimal"
                 value={contributionAmountInput}
                 autoFocus={autoFocus}
+                aria-invalid={!!contributionPlannerActionError}
+                aria-describedby={contributionPlannerActionError ? contributionAmountInputId + '-error' : undefined}
                 onChange={(event) => changeAmount(event.target.value)}
               />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-400">
@@ -199,7 +190,7 @@ export function ContributionPlannerPanel({
           </button>
         </form>
 
-        {contributionPlannerActionError ? <p className="text-sm text-red-400">{contributionPlannerActionError}</p> : null}
+        {contributionPlannerActionError ? <p role="alert" id={contributionAmountInputId + '-error'} className="text-sm text-red-400">{contributionPlannerActionError}</p> : null}
         {contributionPlanQuery.isError ? <p className="text-sm text-red-400">{contributionPlanQuery.error.message}</p> : null}
 
         {contributionPlanQuery.isFetching ? (
@@ -284,7 +275,7 @@ export function ContributionPlannerPanel({
               </div>
             </form>
 
-            {manualContributionActionError ? <p className="text-sm text-red-400">{manualContributionActionError}</p> : null}
+            {manualContributionActionError ? <p role="alert" className="text-sm text-red-400">{manualContributionActionError}</p> : null}
             {manualContributionPreviewMutation.isError ? (
               <p className="text-sm text-red-400">
                 {manualContributionPreviewMutation.error instanceof Error
@@ -398,6 +389,7 @@ function MoneyField({
   value: string
   onChange: (value: string) => void
 }) {
+  const invalid = parseContributionAmount(value) === null
   return (
     <div>
       <label htmlFor={id} className={labelClass}>{label}</label>
@@ -407,43 +399,28 @@ function MoneyField({
           className={`${input} pr-14`}
           inputMode="decimal"
           value={value}
-          onChange={(event) => onChange(sanitizeMoneyInput(event.target.value))}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? id + '-error' : undefined}
+          onChange={(event) => onChange(event.target.value)}
         />
         <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-400">
           {t('targets.contributionCurrency')}
         </span>
       </div>
+      {invalid && <p id={id + '-error'} role="alert" className="mt-1 text-sm text-ui-negative">
+        {t('targets.manualContributionFieldInvalid')}
+      </p>}
     </div>
   )
 }
 
-function sanitizeMoneyInput(value: string) {
-  return value.replace(',', '.').replace(/[^0-9.]/g, '')
-}
-
-function toMoneyPayload(value: string) {
-  const numeric = Number(value || '0')
-  return Number.isFinite(numeric) ? numeric.toFixed(2) : '0.00'
-}
-
-function manualContributionInputsSummary(
-  equitiesInput: string,
-  bondsInput: string,
-  cashInput: string,
-) {
-  const sanitizedEquities = sanitizeMoneyInput(equitiesInput)
-  const sanitizedBonds = sanitizeMoneyInput(bondsInput)
-  const sanitizedCash = sanitizeMoneyInput(cashInput)
-  const totalContribution = [sanitizedEquities, sanitizedBonds, sanitizedCash]
-    .map((value) => Number(value || '0'))
-    .reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0)
-
-  return {
-    sanitizedEquities,
-    sanitizedBonds,
-    sanitizedCash,
-    totalContribution,
-  }
+// Empty buckets contribute zero. Format only validated decimal strings, keeping cents exact.
+function parseContributionAmount(value: string) {
+  if (value === '') return '0.00'
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim())
+  if (!match) return null
+  const whole = match[1].replace(/^0+(?=\d)/, '')
+  return `${whole}.${(match[2] ?? '').padEnd(2, '0')}`
 }
 
 function visibleContributionSplit(
@@ -461,9 +438,7 @@ function plannedContributionForAssetClass(
   buckets: PortfolioContributionPlan['buckets'] | undefined,
   assetClass: ContributionBucket['assetClass'],
 ) {
-  return toMoneyPayload(
-    buckets?.find((bucket) => bucket.assetClass === assetClass)?.plannedContributionPln ?? '0.00',
-  )
+  return buckets?.find((bucket) => bucket.assetClass === assetClass)?.plannedContributionPln ?? '0.00'
 }
 
 function buildCurrentMix(allocation: PortfolioAllocationSummary | undefined): MixSegment[] {

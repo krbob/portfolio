@@ -1,10 +1,13 @@
 package net.bobinski.portfolio.api.domain.service
 
 import java.math.BigDecimal
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.util.HexFormat
 import java.util.UUID
+import kotlinx.serialization.json.Json
 import net.bobinski.portfolio.api.domain.error.ResourceNotFoundException
 import net.bobinski.portfolio.api.domain.model.Account
 import net.bobinski.portfolio.api.domain.model.CsvDateFormat
@@ -21,44 +24,47 @@ class TransactionCsvImportService(
     private val profileRepository: TransactionImportProfileRepository,
     private val accountRepository: AccountRepository,
     private val instrumentRepository: InstrumentRepository,
-    private val transactionService: TransactionService
+    private val transactionService: TransactionService,
+    private val transactionRunner: PersistenceTransactionRunner,
+    private val currentRevision: suspend () -> Long
 ) {
-    suspend fun preview(command: PreviewTransactionCsvImportCommand): TransactionImportPreview =
-        parse(
-            profileId = command.profileId,
-            csv = command.csv,
-            skipDuplicatesOverride = command.skipDuplicates,
-            sourceFileName = command.sourceFileName,
-            sourceLabel = command.sourceLabel
-        ).preview
+    suspend fun preview(command: ImportTransactionCsvCommand): TransactionImportPreview =
+        transactionRunner.inTransaction {
+            val parsed = parse(command)
+            val checked = if (parsed.parsedRows.isEmpty()) emptyList() else transactionService.previewImport(parsed.commands).rows
+            val rows = checked.zip(parsed.parsedRows) { preview, row ->
+                val entry = row.command
+                preview.copy(
+                    rowNumber = row.rowNumber,
+                    accountName = parsed.accountNames[entry.accountId],
+                    instrumentName = entry.instrumentId?.let(parsed.instrumentNames::get),
+                    type = entry.type,
+                    grossAmount = entry.grossAmount,
+                    currency = entry.currency
+                )
+            }
+            summarizeImportRows((rows + parsed.invalidRows).sortedBy { it.rowNumber }, parsed.token)
+        }
 
-    suspend fun import(command: ImportTransactionCsvCommand): TransactionImportResult {
-        val parsed = parse(
-            profileId = command.profileId,
-            csv = command.csv,
-            skipDuplicatesOverride = command.skipDuplicates,
-            sourceFileName = command.sourceFileName,
-            sourceLabel = command.sourceLabel
-        )
-        val firstInvalid = parsed.preview.rows.firstOrNull { it.status == TransactionImportRowStatus.INVALID }
-        require(firstInvalid == null) { firstInvalid?.message ?: "CSV import contains invalid rows." }
-        return transactionService.importAll(
-            commands = parsed.parsedRows.map(ParsedCsvImportRow::command),
-            skipDuplicates = parsed.skipDuplicates,
-            context = parsed.context
-        )
+    suspend fun import(command: ImportTransactionCsvCommand): TransactionImportResult =
+        transactionService.importBatch {
+            val parsed = parse(command)
+            val firstInvalid = parsed.invalidRows.firstOrNull()
+            require(firstInvalid == null) { firstInvalid?.message ?: "CSV import contains invalid rows." }
+            TransactionBatch(parsed.commands, parsed.skipDuplicates, parsed.context)
+        }
+
+    private suspend fun resolveProfile(command: ImportTransactionCsvCommand): TransactionImportProfile {
+        profileRepository.get(command.profileId)?.let { return it }
+        if (command.expectedPreviewToken != null) throw CsvPreviewChangedException()
+        throw ResourceNotFoundException("Transaction import profile ${command.profileId} was not found.")
     }
 
-    private suspend fun parse(
-        profileId: UUID,
-        csv: String,
-        skipDuplicatesOverride: Boolean?,
-        sourceFileName: String?,
-        sourceLabel: String?
-    ): ParsedCsvImport {
-        val profile = profileRepository.get(profileId)
-            ?: throw ResourceNotFoundException("Transaction import profile $profileId was not found.")
-        val rows = parseCsv(csv, delimiterChar(profile.delimiter))
+    private suspend fun parse(command: ImportTransactionCsvCommand): ParsedCsvImport {
+        val profile = resolveProfile(command)
+        val token = command.previewToken(profile, currentRevision())
+        if (command.expectedPreviewToken != null && command.expectedPreviewToken != token) throw CsvPreviewChangedException()
+        val rows = parseCsv(command.csv, delimiterChar(profile.delimiter))
         require(rows.size >= 2) { "CSV import requires a header row and at least one data row." }
 
         val headerLookup = rows.first()
@@ -71,7 +77,7 @@ class TransactionCsvImportService(
         val instrumentLookup = buildInstrumentLookup(instruments)
 
         val parsedRows = mutableListOf<ParsedCsvImportRow>()
-        val mergedPreviewRows = mutableListOf<TransactionImportPreviewRow>()
+        val invalidRows = mutableListOf<TransactionImportPreviewRow>()
 
         rows.drop(1).forEachIndexed { index, row ->
             val rowNumber = index + 2
@@ -92,59 +98,32 @@ class TransactionCsvImportService(
                     )
                 )
             } catch (exception: IllegalArgumentException) {
-                mergedPreviewRows += TransactionImportPreviewRow(
+                val issue = exception as? CsvRowIssue
+                invalidRows += TransactionImportPreviewRow(
                     rowNumber = rowNumber,
                     status = TransactionImportRowStatus.INVALID,
+                    issueCode = issue?.code,
+                    issueField = issue?.field,
                     message = exception.message ?: "CSV row parsing failed."
                 )
             }
         }
 
-        val servicePreview = if (parsedRows.isEmpty()) {
-            TransactionImportPreview(
-                totalRowCount = mergedPreviewRows.size,
-                importableRowCount = 0,
-                duplicateRowCount = 0,
-                duplicateExistingCount = 0,
-                duplicateBatchCount = 0,
-                invalidRowCount = mergedPreviewRows.size,
-                rows = mergedPreviewRows
-            )
-        } else {
-            transactionService.previewImport(parsedRows.map(ParsedCsvImportRow::command))
-        }
-
-        val validPreviewRows = servicePreview.rows.iterator()
-        parsedRows.forEach { parsedRow ->
-            val previewRow = validPreviewRows.next()
-            mergedPreviewRows += previewRow.copy(rowNumber = parsedRow.rowNumber)
-        }
-
-        val sortedRows = mergedPreviewRows.sortedBy(TransactionImportPreviewRow::rowNumber)
-        val effectiveSkipDuplicates = skipDuplicatesOverride ?: profile.skipDuplicatesByDefault
+        require(parsedRows.isNotEmpty() || invalidRows.isNotEmpty()) { "CSV import requires at least one data row." }
 
         return ParsedCsvImport(
-            profile = profile,
             context = TransactionImportContext(
                 profileId = profile.id,
                 profileName = profile.name,
-                sourceFileName = sourceFileName?.trim()?.takeIf(String::isNotEmpty),
-                sourceLabel = sourceLabel?.trim()?.takeIf(String::isNotEmpty)
+                sourceFileName = command.sourceFileName?.trim()?.takeIf(String::isNotEmpty),
+                sourceLabel = command.sourceLabel?.trim()?.takeIf(String::isNotEmpty)
             ),
-            skipDuplicates = effectiveSkipDuplicates,
+            skipDuplicates = command.skipDuplicates ?: profile.skipDuplicatesByDefault,
             parsedRows = parsedRows,
-            preview = TransactionImportPreview(
-                totalRowCount = sortedRows.size,
-                importableRowCount = sortedRows.count { it.status == TransactionImportRowStatus.IMPORTABLE },
-                duplicateRowCount = sortedRows.count {
-                    it.status == TransactionImportRowStatus.DUPLICATE_EXISTING ||
-                        it.status == TransactionImportRowStatus.DUPLICATE_BATCH
-                },
-                duplicateExistingCount = sortedRows.count { it.status == TransactionImportRowStatus.DUPLICATE_EXISTING },
-                duplicateBatchCount = sortedRows.count { it.status == TransactionImportRowStatus.DUPLICATE_BATCH },
-                invalidRowCount = sortedRows.count { it.status == TransactionImportRowStatus.INVALID },
-                rows = sortedRows
-            )
+            invalidRows = invalidRows,
+            token = token,
+            accountNames = accounts.associate { it.id to it.name },
+            instrumentNames = instruments.associate { it.id to it.name }
         )
     }
 
@@ -161,7 +140,7 @@ class TransactionCsvImportService(
                 return null
             }
             val index = headerLookup[columnName.trim().lowercase()]
-                ?: throw IllegalArgumentException("Row $rowNumber: missing CSV header '${columnName.trim()}'.")
+                ?: throw CsvRowIssue("MISSING_HEADER", columnName.trim(), "Row $rowNumber: missing CSV header '${columnName.trim()}'.")
             return row.getOrNull(index)?.trim()?.takeIf(String::isNotEmpty)
         }
 
@@ -171,12 +150,12 @@ class TransactionCsvImportService(
             }
             val normalized = normalizeDecimal(value, profile.decimalSeparator)
             return normalized.toBigDecimalOrNull()
-                ?: throw IllegalArgumentException("Row $rowNumber: $field must be a decimal value.")
+                ?: throw CsvRowIssue("INVALID_DECIMAL", field, "Row $rowNumber: $field must be a decimal value.")
         }
 
         val accountId = when (val rawAccount = valueFor(profile.headerMappings.account)) {
             null -> profile.defaults.accountId?.let(UUID::fromString)
-                ?: throw IllegalArgumentException("Row $rowNumber: account is required.")
+                ?: throw CsvRowIssue("REQUIRED", "account", "Row $rowNumber: account is required.")
             else -> resolveLookup(
                 rawValue = rawAccount,
                 rowNumber = rowNumber,
@@ -186,16 +165,16 @@ class TransactionCsvImportService(
         }
 
         val rawType = valueFor(profile.headerMappings.type)
-            ?: throw IllegalArgumentException("Row $rowNumber: type is required.")
+            ?: throw CsvRowIssue("REQUIRED", "type", "Row $rowNumber: type is required.")
         val type = try {
             TransactionType.valueOf(rawType.uppercase())
         } catch (_: IllegalArgumentException) {
-            throw IllegalArgumentException("Row $rowNumber: unsupported transaction type '$rawType'.")
+            throw CsvRowIssue("UNSUPPORTED_TYPE", rawType, "Row $rowNumber: unsupported transaction type '$rawType'.")
         }
 
         val tradeDate = parseDate(
             value = valueFor(profile.headerMappings.tradeDate)
-                ?: throw IllegalArgumentException("Row $rowNumber: trade date is required."),
+                ?: throw CsvRowIssue("REQUIRED", "tradeDate", "Row $rowNumber: trade date is required."),
             format = profile.dateFormat,
             rowNumber = rowNumber,
             field = "tradeDate"
@@ -217,7 +196,7 @@ class TransactionCsvImportService(
 
         val currency = (valueFor(profile.headerMappings.currency) ?: profile.defaults.currency)
             ?.uppercase()
-            ?: throw IllegalArgumentException("Row $rowNumber: currency is required.")
+            ?: throw CsvRowIssue("REQUIRED", "currency", "Row $rowNumber: currency is required.")
 
         return CreateTransactionCommand(
             accountId = accountId,
@@ -228,7 +207,7 @@ class TransactionCsvImportService(
             quantity = parseDecimal(valueFor(profile.headerMappings.quantity), "quantity"),
             unitPrice = parseDecimal(valueFor(profile.headerMappings.unitPrice), "unitPrice"),
             grossAmount = parseDecimal(valueFor(profile.headerMappings.grossAmount), "grossAmount")
-                ?: throw IllegalArgumentException("Row $rowNumber: grossAmount is required."),
+                ?: throw CsvRowIssue("REQUIRED", "grossAmount", "Row $rowNumber: grossAmount is required."),
             feeAmount = parseDecimal(valueFor(profile.headerMappings.feeAmount), "feeAmount") ?: BigDecimal.ZERO,
             taxAmount = parseDecimal(valueFor(profile.headerMappings.taxAmount), "taxAmount") ?: BigDecimal.ZERO,
             currency = currency,
@@ -267,11 +246,12 @@ class TransactionCsvImportService(
         lookup: Map<String, Set<UUID>>
     ): UUID {
         val matches = lookup[normalizeLookupKey(rawValue)]
-            ?: throw IllegalArgumentException("Row $rowNumber: unknown $entityName '$rawValue'.")
+            ?: throw CsvRowIssue("UNKNOWN_REFERENCE", rawValue, "Row $rowNumber: unknown $entityName '$rawValue'.")
 
         return when (matches.size) {
             1 -> matches.first()
-            else -> throw IllegalArgumentException(
+            else -> throw CsvRowIssue(
+                "AMBIGUOUS_REFERENCE", rawValue,
                 "Row $rowNumber: $entityName '$rawValue' is ambiguous. Use a UUID or make the value unique."
             )
         }
@@ -292,7 +272,7 @@ class TransactionCsvImportService(
             CsvDateFormat.MDY_SLASH -> LocalDate.parse(value, MDY_SLASH_FORMAT)
         }
     } catch (_: DateTimeParseException) {
-        throw IllegalArgumentException("Row $rowNumber: $field does not match ${format.name}.")
+        throw CsvRowIssue("INVALID_DATE", field, "Row $rowNumber: $field does not match ${format.name}.")
     }
 
     private fun normalizeDecimal(value: String, separator: CsvDecimalSeparator): String =
@@ -361,29 +341,43 @@ class TransactionCsvImportService(
     }
 }
 
-data class PreviewTransactionCsvImportCommand(
-    val profileId: UUID,
-    val csv: String,
-    val skipDuplicates: Boolean? = null,
-    val sourceFileName: String? = null,
-    val sourceLabel: String? = null
-)
+private class CsvRowIssue(val code: String, val field: String, message: String) : IllegalArgumentException(message)
+
+class CsvPreviewChangedException : RuntimeException("CSV input or portfolio changed. Preview the import again.")
 
 data class ImportTransactionCsvCommand(
     val profileId: UUID,
     val csv: String,
     val skipDuplicates: Boolean? = null,
     val sourceFileName: String? = null,
-    val sourceLabel: String? = null
+    val sourceLabel: String? = null,
+    val expectedPreviewToken: String? = null
 )
 
+// A versioned, unambiguous representation. SQLite increments the revision for every canonical
+// write, including changes to account names or symbols used to resolve the CSV.
+private fun ImportTransactionCsvCommand.previewToken(profile: TransactionImportProfile, revision: Long): String {
+    val input = Json.encodeToString(
+        listOf(
+            "csv-v1", revision.toString(), profileId.toString(), csv, skipDuplicates?.toString(), sourceFileName, sourceLabel,
+            profile.updatedAt.toString(), profile.delimiter.name, profile.dateFormat.name, profile.decimalSeparator.name,
+            profile.skipDuplicatesByDefault.toString(), Json.encodeToString(profile.headerMappings), Json.encodeToString(profile.defaults)
+        )
+    )
+    return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.toByteArray()))
+}
+
 private data class ParsedCsvImport(
-    val profile: TransactionImportProfile,
     val context: TransactionImportContext,
     val skipDuplicates: Boolean,
     val parsedRows: List<ParsedCsvImportRow>,
-    val preview: TransactionImportPreview
-)
+    val invalidRows: List<TransactionImportPreviewRow>,
+    val token: String,
+    val accountNames: Map<UUID, String>,
+    val instrumentNames: Map<UUID, String>
+) {
+    val commands get() = parsedRows.map(ParsedCsvImportRow::command)
+}
 
 private data class ParsedCsvImportRow(
     val rowNumber: Int,

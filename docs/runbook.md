@@ -114,6 +114,14 @@ choose a saved profile. Edit mappings under Import profiles. Structured JSON acc
 rows directly. Review the current preview before importing. Changing the input, profile, duplicate
 policy or format invalidates the preview, including a response still in flight.
 
+Check the account, instrument, type and gross amount resolved for each CSV row. The web client
+sends the preview token with the import. Inside the SQLite write transaction the API checks the
+same CSV, profile settings, duplicate policy, source metadata and current portfolio revision.
+A change on another device, including a change to an unrelated account or target, can invalidate
+the preview. On HTTP 409 the batch was not written. Review the refreshed profile and preview
+the file again. Older API clients can still submit a batch without a token and receive the
+usual validation, without this concurrency check. Upgrade the API before the web client.
+
 Use Data → Portfolio JSON for complete exports and imports. For server backups, select the
 specific backup under Data → Backups. A replacement confirmation applies only to the current
 preview of that file. Changing the file or mode requires a new preview and confirmation.

@@ -181,14 +181,17 @@ describe('App', () => {
     expect((await screen.findAllByText(/reserve/i)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/81.45% of portfolio/i)).toBeInTheDocument()
     expect((await screen.findAllByText(/\+.*195/i)).length).toBeGreaterThan(0)
+    fireEvent.click(await screen.findByRole('row', { name: /primary/i }))
     expect(await screen.findByText(/top positions/i)).toBeInTheDocument()
     expect((await screen.findAllByText(/top positions/i)).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /^close$/i }))
     const reserveRow = (await screen.findByText(/^reserve$/i)).closest('tr')
     expect(reserveRow).toHaveAttribute('tabindex', '0')
     fireEvent.keyDown(reserveRow!, { key: 'Enter' })
 
     expect(await screen.findByText(/has no active positions yet/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^\+ add account$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^close$/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /^\+ add account$/i }))
     expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /^institution$/i })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: /^type$/i })).toBeInTheDocument()
@@ -399,7 +402,9 @@ describe('App', () => {
     expect((await screen.findAllByText(/edo0336/i)).length).toBeGreaterThan(0)
     expect((await screen.findAllByText(/sgov/i)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/catalog only/i)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('row', { name: /edo0336/i }))
     expect(await screen.findByText(/edo lots/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^close$/i }))
 
     const vwraRow = (await screen.findAllByText(/^vwra$/i))[0]!.closest('tr')
     expect(vwraRow).toHaveAttribute('tabindex', '0')
@@ -526,6 +531,7 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: /portfolio strategy|strategia portfela/i })).toBeInTheDocument()
     expect((await screen.findAllByText(/^n\/a$/i)).length).toBeGreaterThan(0)
+    fireEvent.click((await screen.findAllByRole('row', { selected: true }))[0]!)
     expect((await screen.findAllByText(/book basis/i)).length).toBeGreaterThan(0)
   })
 
@@ -631,6 +637,7 @@ describe('App', () => {
     )
 
     expect((await screen.findAllByRole('heading', { name: /^portfolio$/i })).length).toBeGreaterThan(0)
+    fireEvent.click((await screen.findAllByRole('row', { selected: true }))[0]!)
     const holdingTitle = (await screen.findAllByText(/^VWRA$/i))[0]!
     const holdingCard = holdingTitle.closest('div')?.parentElement
     expect(holdingCard).not.toBeNull()
@@ -729,6 +736,7 @@ describe('App', () => {
     )
 
     expect(await screen.findByRole('heading', { name: /portfolio strategy|strategia portfela/i })).toBeInTheDocument()
+    fireEvent.click((await screen.findAllByRole('row', { selected: true }))[0]!)
     const accountName = (await screen.findAllByText(/^Primary$/i))[0]!
     const holdingCard = accountName.closest('div')?.parentElement
     expect(holdingCard).not.toBeNull()

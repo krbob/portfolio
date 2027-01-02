@@ -115,11 +115,11 @@ class PortfolioAllocationService(
     suspend fun manualContributionPreview(
         contributionsByAssetClass: Map<AssetClass, BigDecimal>
     ): PortfolioManualContributionPreview {
+        require(contributionsByAssetClass.values.all { it.signum() >= 0 && it.stripTrailingZeros().scale() <= 2 }) {
+            "Manual contributions must be non-negative with at most two decimal places."
+        }
         val normalizedContributions = ASSET_CLASSES.associateWith { assetClass ->
             contributionsByAssetClass[assetClass]?.money() ?: BigDecimal.ZERO.money()
-        }
-        require(normalizedContributions.values.none { it < BigDecimal.ZERO }) {
-            "Manual contribution amounts must not be negative."
         }
 
         val totalContributionAmount = normalizedContributions.values

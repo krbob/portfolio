@@ -535,6 +535,24 @@ class PortfolioReadModelRouteTest {
     }
 
     @Test
+    fun `manual contribution checks each amount before rounding or summation`() = testApplication {
+        application { module() }
+        val fields = listOf("equitiesAmountPln", "bondsAmountPln", "cashAmountPln")
+        fields.forEach { field ->
+            listOf("-0.001", "-1", "10.999", "1e2", "2.3.4").forEach { invalid ->
+                val response = client.post("/v1/portfolio/allocation/manual-contribution-preview") {
+                    contentType(ContentType.Application.Json)
+                    setBody(fields.joinToString(prefix = "{", postfix = "}") {
+                        """"$it":"${if (it == field) invalid else "10.00"}""""
+                    })
+                }
+                assertEquals(HttpStatusCode.BadRequest, response.status)
+                assertTrue(response.bodyAsText().contains(field))
+            }
+        }
+    }
+
+    @Test
     fun `allocation manual contribution preview projects portfolio after explicit split`() = testApplication {
         application {
             module()

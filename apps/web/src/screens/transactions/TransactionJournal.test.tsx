@@ -115,6 +115,55 @@ describe('TransactionJournal', () => {
     expect(scope.getByRole('button', { name: 'Save changes' })).toBeDisabled()
   })
 
+  it('previews the original fractional redemption and blocks direct submission after a fractional shortfall', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => {
+      const { tradeDate } = JSON.parse(String(init?.body))
+      return Response.json([
+        { instrumentId: 'bond', purchaseDate: '2026-03-01', quantity: tradeDate === '2026-03-03' ? '10' : '1.49999999' },
+      ])
+    })
+    const bond = { ...instrument('bond', 'EDO'), kind: 'BOND_EDO', assetClass: 'BONDS' }
+    const row = { ...buy('redemption', 'account-a', 'bond', '2026-03-03', '1.5'), type: 'REDEEM' }
+    const { update } = renderJournal([row], [bond])
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const scope = within(await screen.findByRole('dialog'))
+    expect(await scope.findByText('FIFO: 1.5 units')).toBeVisible()
+    expect(scope.getByText('FIFO preview leaves 8.5 units in this lot.')).toBeVisible()
+    const save = scope.getByRole('button', { name: 'Save changes' })
+    expect(save).toBeEnabled()
+    fireEvent.click(save)
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ quantity: '1.5' }), expect.anything())
+
+    fireEvent.change(scope.getByLabelText('Trade date'), { target: { value: '2026-03-02' } })
+    expect(await scope.findByText(/exceeds available lots by 0.00000001 units/)).toHaveAttribute('role', 'alert')
+    expect(save).toBeDisabled()
+    const quantity = scope.getByLabelText('Quantity')
+    fireEvent.submit(quantity.closest('form')!)
+    expect(update).toHaveBeenCalledTimes(1)
+    fireEvent.click(scope.getByRole('button', { name: 'Insert 1.49999999 units' }))
+    expect(quantity).toHaveValue('1.49999999')
+    expect(save).toBeDisabled()
+    fireEvent.change(quantity, { target: { value: '1' } })
+    expect(save).toBeEnabled()
+    fireEvent.click(scope.getByRole('button', { name: 'Redeem all' }))
+    expect(quantity).toHaveValue('1.49999999')
+    expect(save).toBeDisabled()
+  })
+
+  it('preserves imported scale when the lot and total shortcuts select the same fractional amount', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json([
+      { instrumentId: 'bond', purchaseDate: '2026-03-01', quantity: '1.50' },
+    ]))
+    const row = { ...buy('redemption', 'account-a', 'bond', '2026-03-03', '1.500'), type: 'REDEEM' }
+    renderJournal([row], [{ ...instrument('bond', 'EDO'), kind: 'BOND_EDO', assetClass: 'BONDS' }])
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const scope = within(await screen.findByRole('dialog'))
+    fireEvent.click(await scope.findByRole('button', { name: 'Insert 1.5 units' }))
+    fireEvent.click(scope.getByRole('button', { name: 'Redeem all' }))
+    expect(scope.getByLabelText('Quantity')).toHaveValue('1.500')
+    expect(scope.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  })
+
   it('keeps the selected EDO lot at midnight while holdings still reflect yesterday', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2027-01-02T23:59:59Z'))
@@ -153,6 +202,70 @@ describe('TransactionJournal', () => {
     client.clear()
   })
 
+  it.each(['INTEREST', 'FEE', 'TAX'])('keeps the existing %s instrument unless explicitly unlinked', type => {
+    const row = {
+      ...buy('charge', 'account-a', 'instrument-a', '2026-03-01', '1'),
+      type, quantity: null, unitPrice: null, settlementDate: null, notes: 'Original',
+    }
+    const { update } = renderJournal([row])
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const scope = within(screen.getByRole('dialog'))
+    const instrument = scope.getByLabelText('Instrument (optional)')
+    const save = scope.getByRole('button', { name: 'Save changes' })
+    expect(instrument).toHaveValue('instrument-a')
+    fireEvent.change(scope.getByLabelText('Notes'), { target: { value: 'Updated' } })
+    fireEvent.click(save)
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({
+      type, notes: 'Updated', instrumentId: 'instrument-a', quantity: null, unitPrice: null, settlementDate: null,
+    }), expect.anything())
+    fireEvent.change(instrument, { target: { value: '' } })
+    fireEvent.click(save)
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ instrumentId: null }), expect.anything())
+  })
+
+  it('preserves imported fractional units on edit, while rejecting new fractional quantities', () => {
+    const row = { ...buy('buy', 'account-a', 'instrument-a', '2026-03-01', '0.99990001'), notes: 'Original' }
+    const { update } = renderJournal([row])
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const scope = within(screen.getByRole('dialog'))
+    const quantity = scope.getByLabelText('Quantity')
+    const save = scope.getByRole('button', { name: 'Save changes' })
+    expect(scope.getByText(/exact quantity will be kept/i)).toBeVisible()
+    fireEvent.change(scope.getByLabelText('Notes'), { target: { value: 'Updated' } })
+    fireEvent.click(save)
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      quantity: '0.99990001', notes: 'Updated',
+    }), expect.anything())
+    fireEvent.change(quantity, { target: { value: '0.99990002' } })
+    expect(save).toBeDisabled()
+    fireEvent.submit(quantity.closest('form')!)
+    expect(update).toHaveBeenCalledTimes(1)
+    fireEvent.change(quantity, { target: { value: '2' } })
+    expect(save).toBeEnabled()
+  })
+
+  it('requires a visible, non-blank reason before submitting a correction', () => {
+    const { create } = renderJournal([])
+    fireEvent.click(screen.getByRole('button', { name: /new transaction/i }))
+    const scope = within(screen.getByRole('dialog'))
+    fireEvent.change(scope.getByLabelText('Account'), { target: { value: 'account-a' } })
+    fireEvent.change(scope.getByLabelText('Type'), { target: { value: 'CORRECTION' } })
+    fireEvent.change(scope.getByLabelText('Gross amount'), { target: { value: '1' } })
+    const reason = scope.getByLabelText('Reason for correction (required)')
+    const save = scope.getByRole('button', { name: 'Add transaction' })
+    expect(reason).toBeVisible()
+    expect(reason).toBeRequired()
+    expect(save).toBeDisabled()
+    fireEvent.change(reason, { target: { value: '   ' } })
+    fireEvent.submit(reason.closest('form')!)
+    expect(create).not.toHaveBeenCalled()
+    fireEvent.change(reason, { target: { value: 'Broker adjustment' } })
+    fireEvent.click(save)
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'CORRECTION', notes: 'Broker adjustment',
+    }), expect.anything())
+  })
+
   it('updates sellable instruments when account and trade date change', async () => {
     render(
       <MemoryRouter>
@@ -162,7 +275,7 @@ describe('TransactionJournal', () => {
             instruments={[instrument('instrument-a', 'VWCE'), instrument('instrument-b', 'IWDA')]}
             transactions={[
               buy('buy-a', 'account-a', 'instrument-a', '2026-03-01', '10'),
-              buy('buy-b', 'account-b', 'instrument-b', '2026-03-03', '5'),
+              buy('buy-b', 'account-b', 'instrument-b', '2026-03-03', '0.99990001'),
             ]}
             holdingsQuery={queryStub()}
             createTransactionMutation={mutationStub()}
@@ -196,9 +309,32 @@ describe('TransactionJournal', () => {
     fireEvent.change(accountSelect, { target: { value: 'account-b' } })
     fireEvent.change(tradeDateInput, { target: { value: '2026-03-04' } })
     instrumentSelect = scope.getByLabelText(/^instrument$/i) as HTMLSelectElement
-    expect(optionLabels(instrumentSelect)).toEqual(['Select instrument', 'IWDA · 5 available'])
+    expect(optionLabels(instrumentSelect)).toEqual(['Select instrument', 'IWDA · 0.99990001 available'])
   })
 })
+
+function renderJournal(transactions: Transaction[], instruments = [instrument('instrument-a', 'VWCE')]) {
+  const create = vi.fn()
+  const update = vi.fn()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <I18nProvider>
+          <TransactionJournal
+            accounts={[account('account-a', 'Primary')]}
+            instruments={instruments}
+            transactions={transactions}
+            holdingsQuery={queryStub()}
+            createTransactionMutation={mutationStub(create)}
+            updateTransactionMutation={mutationStub(update)}
+            deleteTransactionMutation={mutationStub()}
+          />
+        </I18nProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return { create, update }
+}
 
 function account(id: string, name: string): Account {
   return {
@@ -269,10 +405,10 @@ function queryStub() {
   } as never
 }
 
-function mutationStub() {
+function mutationStub(mutate = vi.fn()) {
   return {
     isPending: false,
     error: null,
-    mutate: vi.fn(),
+    mutate,
   } as never
 }

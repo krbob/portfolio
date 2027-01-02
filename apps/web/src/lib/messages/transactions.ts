@@ -43,6 +43,8 @@ export const transactionMessages = {
   'journal.type': { pl: 'Typ', en: 'Type' },
   'journal.tradeDate': { pl: 'Data transakcji', en: 'Trade date' },
   'journal.instrument': { pl: 'Instrument', en: 'Instrument' },
+  'journal.optionalInstrument': { pl: 'Instrument (opcjonalnie)', en: 'Instrument (optional)' },
+  'journal.noInstrument': { pl: 'Bez instrumentu', en: 'No instrument' },
   'journal.selectInstrument': { pl: 'Wybierz instrument', en: 'Select instrument' },
   'journal.availableToSellOption': { pl: '{quantity} dostępne', en: '{quantity} available' },
   'journal.noSellableInstruments': {
@@ -50,6 +52,10 @@ export const transactionMessages = {
     en: 'At the end of the selected date this account had no non-EDO instruments available to sell.',
   },
   'journal.quantity': { pl: 'Liczba sztuk', en: 'Quantity' },
+  'journal.keptFraction': {
+    pl: 'Zachowamy dokładną liczbę sztuk. Nową liczbę możesz podać tylko w całych sztukach.',
+    en: 'The exact quantity will be kept. Enter whole units only if you change it.',
+  },
   'journal.wholeUnitsOnly': { pl: 'Ręczny formularz przyjmuje tylko całe sztuki.', en: 'The manual form accepts whole units only.' },
   'journal.sellAvailability': {
     pl: 'Dostępne na koniec {date}: {quantity} szt.',
@@ -98,6 +104,8 @@ export const transactionMessages = {
     en: 'Optional. Fill this only to force a manual accounting FX rate to PLN; otherwise the system will use the historical rate.',
   },
   'journal.notes': { pl: 'Notatki', en: 'Notes' },
+  'journal.correctionNote': { pl: 'Powód korekty (wymagany)', en: 'Reason for correction (required)' },
+  'journal.costsAndSettlement': { pl: 'Opłaty, podatki i rozliczenie', en: 'Fees, taxes and settlement' },
   'journal.notesPlaceholder': { pl: 'Opcjonalna notatka audytowa', en: 'Optional audit note' },
   'journal.settlementDate': { pl: 'Data rozliczenia', en: 'Settlement date' },
   'journal.settlementCustomHint': {
@@ -164,6 +172,26 @@ export const transactionMessages = {
   },
   'journal.deleteTransaction': { pl: 'Usuń transakcję', en: 'Delete transaction' },
   'journal.deleting': { pl: 'Usuwanie...', en: 'Deleting...' },
+  'import.previewChanged': {
+    pl: 'Dane portfela, profil lub plik zmieniły się. Sprawdź konto i ponownie uruchom podgląd.',
+    en: 'The portfolio, profile or file changed. Check the account and preview the import again.',
+  },
+  'import.missingToken': {
+    pl: 'Serwer nie potwierdził wersji podglądu. Zaktualizuj aplikację na serwerze i ponów podgląd.',
+    en: 'The server did not confirm the preview version. Update the server and preview the import again.',
+  },
+  'import.checkCsv': {
+    pl: 'Sprawdź, czy plik CSV zawiera nagłówek i co najmniej jeden wiersz danych.',
+    en: 'Check that the CSV contains a header and at least one data row.',
+  },
+  'import.issueHeader': { pl: 'Brakuje kolumny „{field}”. Sprawdź mapowanie profilu.', en: 'Missing column “{field}”. Check the profile mapping.' },
+  'import.issueDecimal': { pl: 'Sprawdź liczbę w polu „{field}”.', en: 'Check the number in “{field}”.' },
+  'import.issueDate': { pl: 'Format daty w polu „{field}” różni się od formatu w profilu.', en: 'The date in “{field}” does not match the profile format.' },
+  'import.issueRequired': { pl: 'Uzupełnij pole „{field}”.', en: 'Fill in “{field}”.' },
+  'import.issueType': { pl: 'Nieobsługiwany typ transakcji „{field}”.', en: 'Unsupported transaction type “{field}”.' },
+  'import.issueUnknown': { pl: 'Nie znaleziono konta lub instrumentu „{field}”.', en: 'No matching account or instrument for “{field}”.' },
+  'import.issueAmbiguous': { pl: 'Wiele dopasowań dla „{field}”. Podaj identyfikator konta lub instrumentu.', en: 'Multiple matches for “{field}”. Use the account or instrument ID.' },
+  'import.issueOther': { pl: 'Sprawdź dane transakcji i stan konta.', en: 'Check the transaction and account balance.' },
   'import.totalRows': { pl: 'Wszystkie wiersze', en: 'Total rows' },
   'import.importable': { pl: 'Do importu', en: 'Importable' },
   'import.existingDuplicates': { pl: 'Istniejące duplikaty', en: 'Existing duplicates' },

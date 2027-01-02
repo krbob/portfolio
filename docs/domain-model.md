@@ -59,10 +59,11 @@ resulting journal for individual writes, batch imports, and state imports, inclu
 earlier purchases. This check covers scheduled entries too, so removing a purchase that funds a
 future sale can fail validation.
 
-For an EDO redemption on another date, the editor asks the API for available lots through the
-draft trade date. The preview includes scheduled purchases and earlier redemptions, excludes
-the entry being edited and applies FIFO by purchase date. It returns quantities only, without
-forecasting market prices. Saving still validates the complete journal.
+For a scheduled, backdated or edited EDO redemption, the editor asks the API for available
+lots in FIFO order. An edit keeps its original creation time and ID on the draft trade date.
+The preview includes scheduled purchases and redemptions up to the position immediately before
+that entry, including earlier entries on the same day. It returns quantities only, without
+forecasting market prices. Saving still validates the complete journal, including later entries.
 
 ### Portfolio target schedule
 

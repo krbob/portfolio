@@ -245,3 +245,55 @@ for (const locale of ['pl-PL', 'en-GB']) {
     })
   })
 }
+
+test('position details preserve the table, keyboard focus and the selected lot on return', async ({ page }) => {
+  await fixture(page)
+  const bond = { ...positions[1], currentValuePln: '999999',
+    edoLots: [{ purchaseDate: '2025-12-10', quantity: '1480', currentValuePln: '158200' }] }
+  await page.route('**/api/v1/portfolio/holdings*', route => route.fulfill({ json: [
+    bond, ...Array.from({ length: 20 }, (_, i) => ({ ...positions[0], instrumentId: 'extra' + i, instrumentName: 'ETF ' + i })),
+  ] }))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/portfolio/holdings')
+  const row = page.locator('.investor-table tbody tr').filter({ hasText: 'EDO1235' })
+  const panel = page.getByRole('dialog')
+  await row.press('Enter')
+  await expect(panel).toBeVisible()
+  await expect(row).toHaveCSS('display', 'table-row')
+  for (const [width, height] of [[834, 1194], [1194, 834], [1920, 1080]]) {
+    await page.setViewportSize({ width, height })
+    await expect(width === 1920 ? page.locator('aside.selection-details') : panel).toContainText('EDO1235')
+    await expect(page.locator('.investor-table')).toHaveCount(1)
+    if (width === 1920) await expect(row).toHaveCSS('display', 'table-row')
+  }
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.investor-table tbody tr').last().scrollIntoViewIfNeeded()
+  await expect(page.locator('.masthead .quick-add:visible').first()).toBeInViewport({ ratio: 1 })
+  await row.click()
+  await panel.getByRole('button', { name: /Otwórz wykup|Start redeem/ }).click()
+  await expect(page).toHaveURL(/\/transactions/)
+  await expect(page.getByRole('dialog')).toContainText(/Wykup|Redeem/i)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/portfolio\/holdings/)
+  await expect(panel).toContainText('EDO1235')
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+  await expect(row).toBeInViewport()
+})
+
+test('an unfinished account survives a cancelled dismissal', async ({ page }) => {
+  await fixture(page)
+  await page.goto('/portfolio/accounts')
+  await page.getByRole('button', { name: /Dodaj konto|Add account/ }).first().click()
+  const form = page.getByRole('dialog')
+  const name = form.getByRole('textbox').first()
+  await name.fill('Weekend account')
+  page.once('dialog', dialog => dialog.dismiss())
+  await page.keyboard.press('Escape')
+  await expect(name).toHaveValue('Weekend account')
+  page.once('dialog', dialog => dialog.accept())
+  await page.keyboard.press('Escape')
+  await expect(form).toBeHidden()
+})

@@ -305,11 +305,14 @@ fun appModule(
         )
     }
     single {
+        val changes = get<BackupChangeStateRepository>()
         TransactionCsvImportService(
             profileRepository = get(),
             accountRepository = get(),
             instrumentRepository = get(),
-            transactionService = get()
+            transactionService = get(),
+            transactionRunner = get(),
+            currentRevision = { changes.get().currentRevision }
         )
     }
     single {
