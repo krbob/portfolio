@@ -377,8 +377,8 @@ function AllocationImpactTable({ buckets }: { buckets: PortfolioWithdrawalPlanBu
     <section>
       <h4 className="text-sm font-semibold text-ui-text">{t('withdrawals.allocationTitle')}</h4>
       <p className="mt-1 text-sm text-ui-text-muted">{t('withdrawals.allocationDescription')}</p>
-      <div className="mt-3 overflow-x-auto rounded-ui-field border border-ui-border">
-        <table className="w-full min-w-[760px] text-left text-sm">
+      <div className="metric-list mt-3 overflow-x-auto rounded-ui-field border border-ui-border">
+        <table className="w-full text-left text-sm">
           <thead className="bg-ui-surface">
             <tr className="border-b border-ui-border text-xs uppercase tracking-wider text-ui-text-muted">
               <th className="px-4 py-3 font-medium">{t('withdrawals.assetClass')}</th>
@@ -394,16 +394,16 @@ function AllocationImpactTable({ buckets }: { buckets: PortfolioWithdrawalPlanBu
             {buckets.map((bucket) => (
               <tr key={bucket.assetClass}>
                 <th scope="row" className="px-4 py-3 font-medium text-ui-text">{labelAssetClass(bucket.assetClass)}</th>
-                <td className="px-4 py-3 text-right tabular-nums text-ui-text-secondary">{formatCurrencyPln(bucket.currentValuePln)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-ui-text-secondary">{formatCurrencyPln(bucket.plannedSalePln)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-ui-text">{formatCurrencyPln(bucket.projectedValuePln)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-ui-text">
+                <td data-label={t('withdrawals.currentValue')} className="px-4 py-3 text-right tabular-nums text-ui-text-secondary">{formatCurrencyPln(bucket.currentValuePln)}</td>
+                <td data-label={t('withdrawals.plannedSale')} className="px-4 py-3 text-right tabular-nums text-ui-text-secondary">{formatCurrencyPln(bucket.plannedSalePln)}</td>
+                <td data-label={t('withdrawals.projectedValue')} className="px-4 py-3 text-right tabular-nums text-ui-text">{formatCurrencyPln(bucket.projectedValuePln)}</td>
+                <td data-label={t('withdrawals.projectedWeight')} className="px-4 py-3 text-right tabular-nums text-ui-text">
                   {bucket.projectedWeightPct == null ? '—' : formatPercent(bucket.projectedWeightPct)}
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums text-ui-text-secondary">
+                <td data-label={t('withdrawals.targetWeight')} className="px-4 py-3 text-right tabular-nums text-ui-text-secondary">
                   {bucket.targetWeightPct == null ? '—' : formatPercent(bucket.targetWeightPct)}
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums text-ui-text-secondary">
+                <td data-label={t('withdrawals.projectedDrift')} className="px-4 py-3 text-right tabular-nums text-ui-text-secondary">
                   {bucket.projectedDriftPctPoints == null
                     ? '—'
                     : formatPercent(bucket.projectedDriftPctPoints, { signed: true, suffix: ' pp' })}

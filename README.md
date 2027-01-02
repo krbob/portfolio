@@ -29,6 +29,23 @@ On mobile, pull down at the top of the screen to check again immediately. When a
 is available, save any edits before choosing **Reload**. Browser and API data reuse are described in the
 [cache policy](docs/configuration.md#browser-data-cache).
 
+## Using the workspace
+
+The dashboard opens on the last 12 months. Daily change under the balance compares today's
+holdings with the previous close and stays independent of the selected period. Open it for the
+method, or select the freshness indicator for timestamps, coverage and retry actions. Missing
+prices, book valuations and incomplete comparisons have explicit labels.
+
+- Inspect the value chart with a pointer, touch or the arrow keys. **Show chart data** includes
+  every observation, split into pages. Open [Performance](docs/screenshots/performance.png) to
+  keep the selected period and compare [returns](docs/screenshots/performance-returns.png).
+- Select a [holding](docs/screenshots/portfolio-holdings.png) or a [journal entry](docs/screenshots/transactions.png)
+  for details. Use the sidebar or the **+** button on a phone to record a transaction.
+  **More** on phones contains Strategy, Data, System and session controls.
+- Start a contribution or withdrawal simulation in **Strategy**. Neither planner records a trade.
+- Use **Data** to preview a transaction import, transfer the portfolio as JSON or inspect a
+  specific backup before restoring it. See the [runbook](docs/runbook.md) for recovery steps.
+
 ## Repository layout
 
 ```text
@@ -201,7 +218,21 @@ scans remain available as explicit maintenance commands, but do not block depend
 
 ## Screenshot maintenance
 
-The screenshot suite temporarily replaces all canonical portfolio data. Run it only against a
+The responsive regression suite uses synthetic data, intercepts API calls in the browser and
+checks the layout at ten viewport sizes. With a local web preview running, regenerate the five
+English screenshots with the following command.
+
+```bash
+cd apps/web
+PORTFOLIO_DOC_SCREENSHOTS=1 \
+PORTFOLIO_E2E_BASE_URL=http://127.0.0.1:4174 \
+npx playwright test e2e/portfolio-visual.spec.ts
+```
+
+Omit `PORTFOLIO_DOC_SCREENSHOTS` to test the Polish UI without changing the documentation.
+Set `PORTFOLIO_E2E_WEBKIT=1` to run with Playwright WebKit instead of Chrome.
+
+The separate integration screenshot suite temporarily replaces all canonical portfolio data. Run it only against a
 disposable loopback instance created for documentation; never point it at a personal or production
 database. The test refuses non-loopback targets and requires an explicit destructive opt-in:
 

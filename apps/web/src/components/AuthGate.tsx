@@ -10,11 +10,12 @@ import { btnPrimary, input, inputError, label as labelClass } from '../lib/style
 
 interface AuthGateProps {
   children: ReactNode
+  offlineShell?: ReactNode
 }
 
 const OFFLINE_SHELL_MARKER = 'portfolio:offline-shell:auth-disabled-v1'
 
-export function AuthGate({ children }: AuthGateProps) {
+export function AuthGate({ children, offlineShell }: AuthGateProps) {
   const queryClient = useQueryClient()
   const metaQuery = useAppMeta()
   const authSessionQuery = useAuthSession()
@@ -53,7 +54,7 @@ export function AuthGate({ children }: AuthGateProps) {
 
   if (metaQuery.isLoading || authSessionQuery.isLoading || (missingStartupData && startupRequestInFlight)) {
     if (canRenderOfflineShell()) {
-      return <>{children}</>
+      return <>{offlineShell ?? children}</>
     }
     return (
       <AuthLayout>
@@ -69,7 +70,7 @@ export function AuthGate({ children }: AuthGateProps) {
 
   if (metaQuery.isError || authSessionQuery.isError || !metaQuery.data || !authSessionQuery.data) {
     if (canRenderOfflineShell()) {
-      return <>{children}</>
+      return <>{offlineShell ?? children}</>
     }
     return (
       <AuthLayout>

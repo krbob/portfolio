@@ -32,8 +32,8 @@ export function ChartDataTable({ caption, columns, rows, maxRows = 48 }: ChartDa
           <span role="status">{index + 1} / {pages}</span>
           <button type="button" className="text-ui-action" disabled={index >= pages - 1} onClick={() => setPage(index + 1)}>{t('ui.next')}</button>
         </div>}
-        <div key={index} className="max-h-80 overflow-auto">
-          <table className="min-w-full">
+        <div key={index} role="region" aria-label={caption} tabIndex={0} className="metric-list max-h-80 overflow-auto">
+          <table className="w-full">
             <caption className="sr-only">{caption}</caption>
             <thead className="sticky top-0 bg-zinc-950">
               <tr>
@@ -46,7 +46,7 @@ export function ChartDataTable({ caption, columns, rows, maxRows = 48 }: ChartDa
               {visible.map((row) => (
                 <tr key={row.key} className="border-b border-zinc-800/50 last:border-0">
                   {row.cells.map((cell, index) => (
-                    <td key={`${row.key}:${columns[index] ?? index}`} className={`${td} whitespace-nowrap text-zinc-300`}>
+                    <td data-label={index ? columns[index] : undefined} key={`${row.key}:${columns[index] ?? index}`} className={`${td} whitespace-nowrap text-zinc-300`}>
                       {cell}
                     </td>
                   ))}

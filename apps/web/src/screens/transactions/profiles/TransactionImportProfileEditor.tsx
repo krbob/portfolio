@@ -168,7 +168,7 @@ export function TransactionImportProfileEditor({
           <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t('importProfiles.templateEyebrow')}</p>
           <p className="mt-1 text-sm text-zinc-400">{t('importProfiles.templateDescription')}</p>
         </div>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-zinc-800 p-3 font-mono text-xs text-zinc-400">
+        <pre tabIndex={0} className="mt-2 whitespace-pre-wrap break-all rounded-lg bg-zinc-800 p-3 font-mono text-xs text-zinc-400">
           {importProfileTemplate}
         </pre>
       </div>

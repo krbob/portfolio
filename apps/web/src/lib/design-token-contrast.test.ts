@@ -52,7 +52,7 @@ describe('design-token contrast', () => {
       ['--ui-color-border-strong', '#3f3f46'],
       ['--ui-color-text', '#f4f4f5'],
       ['--ui-color-text-secondary', '#a1a1aa'],
-      ['--ui-color-text-muted', '#8b8b8b'],
+      ['--ui-color-text-muted', '#999999'],
       ['--ui-chart-grid', '#27272a'],
       ['--ui-chart-text', '#e4e4e7'],
     ])

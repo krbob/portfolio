@@ -102,16 +102,16 @@ export function ChartContainer({
       )}
       <div
         ref={containerRef}
-        className={`transition-opacity duration-300 ${chartReady ? 'opacity-100' : 'opacity-0'}`}
+        className={`transition-opacity duration-200 ${chartReady ? 'opacity-100' : 'opacity-0'}`}
         onPointerMove={event => pointAt(event.clientX)}
         onPointerDown={event => pointAt(event.clientX)}
-        onPointerLeave={event => { if (event.pointerType === 'mouse') setCursor(undefined) }}
+        onPointerLeave={event => { if (event.pointerType === 'mouse' && !event.currentTarget.parentElement?.matches(':focus-within')) setCursor(undefined) }}
         onTouchMove={event => { if (event.touches.length === 1) pointAt(event.touches[0].clientX) }}
         style={{ touchAction: 'pan-y pinch-zoom' }}
       />
       {row && <div className="chart-cursor">
         <input type="range" min={0} max={rows.length - 1} value={active >= 0 ? active : rows.length - 1}
-          aria-label={title} aria-valuetext={readout}
+          aria-label={title ?? dataTable?.props.caption} aria-valuetext={readout}
           onFocus={() => setCursor(row.key)}
           onBlur={() => setCursor(undefined)}
           onChange={event => setCursor(rows[event.currentTarget.valueAsNumber].key)} />

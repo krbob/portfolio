@@ -12,8 +12,8 @@ export default defineConfig({
   reporter: process.env.CI ? 'dot' : 'list',
   use: {
     baseURL: process.env.PORTFOLIO_E2E_BASE_URL ?? 'http://127.0.0.1:24177',
-    browserName: 'chromium',
-    channel: 'chrome',
+    browserName: process.env.PORTFOLIO_E2E_WEBKIT === '1' ? 'webkit' : 'chromium',
+    channel: process.env.PORTFOLIO_E2E_WEBKIT === '1' ? undefined : 'chrome',
     headless: true,
     locale: 'pl-PL',
     trace: 'retain-on-failure',

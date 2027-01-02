@@ -279,8 +279,11 @@ the chart library permits hiding it.
 ### Browser data cache
 
 API responses are cached in memory per browser tab. A new tab or full page reload starts with an
-empty data cache; the service worker caches the application shell and assets, not `/api/` responses.
-The web client continues to request API responses with HTTP `cache: no-store`.
+empty data cache. The production service worker stores the application shell and its JavaScript
+and CSS entry points on installation. After an online session with authentication disabled,
+an offline deep link can show the shell and a connection notice until connectivity returns.
+The offline shell contains no saved portfolio data. The service worker skips `/api/` and the
+web client requests API responses with HTTP `cache: no-store`.
 
 Performance keeps separate browser query entries and persistent API previews for the whole
 portfolio, equities and bonds. Switching scopes never displays another scope's cached values.
@@ -290,10 +293,9 @@ fallback rules.
 
 The dashboard additionally uses a persistent API overview snapshot in SQLite. After the first
 complete valuation has been saved, a new browser session or API restart can display it immediately.
-The dashboard's fixed-size Data freshness control shows refresh activity or failure; when idle it
-shows the valuation calculation timestamp. Opening it displays calculation times for valuation,
-history, returns and alerts, with saved-data explanations and retry actions for failures. These
-status updates do not add or remove rows above the dashboard cards. The web query first requests
+The compact Data freshness button in the header shows refresh activity, failures or the
+available calculation time. Its panel groups source coverage, dates and status for valuation,
+history, returns and alerts, with saved-data explanations and retry actions for failures. The web query first requests
 `GET /v1/portfolio/overview?preferCached=true`; if `valuationSnapshot.refreshRequired` is true, it
 publishes that preview and continues with a normal `GET /v1/portfolio/overview` while the page remains
 visible. The normal endpoint still attempts a live valuation. There is no extra polling loop.

@@ -3,22 +3,20 @@ import { expect, test } from '@playwright/test'
 test.describe('UI/UX improvements', () => {
   test('dashboard renders with hover-enabled chart card', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 2, name: 'Pulpit', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible()
 
-    // Chart card should have hover border transition class
-    const historyCard = page.locator('main').locator('.hover\\:border-zinc-700').first()
-    await expect(historyCard).toBeVisible()
-
-    // Chart should exist inside a link to /performance
-    const chartLink = page.locator('main a[href="/performance"]').first()
-    await expect(chartLink).toBeVisible()
+    await expect(page.locator('.trend canvas').first()).toBeVisible()
+    await page.getByRole('button', { name: 'MAX', exact: true }).click()
+    await page.locator('.trend a[href*="performance"]').click()
+    await expect(page).toHaveURL(/period=MAX/)
+    await expect(page.getByRole('button', { name: 'MAX' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('strategy screen shows tab navigation', async ({ page }) => {
     await page.goto('/strategy')
-    await expect(page.getByRole('heading', { level: 2, name: 'Strategia portfela', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Strategia portfela', exact: true })).toBeVisible()
 
-    // Tab bar should have 3 tabs
+    await expect(page.getByRole('tab', { name: 'Alokacja' })).toHaveAttribute('aria-selected', 'true')
     const instrumentsTab = page.getByRole('tab', { name: 'Instrumenty' })
     const targetsTab = page.getByRole('tab', { name: 'Cele alokacji' })
     const benchmarksTab = page.getByRole('tab', { name: 'Benchmarki' })
@@ -33,7 +31,7 @@ test.describe('UI/UX improvements', () => {
 
   test('portfolio screen with tab navigation works', async ({ page }) => {
     await page.goto('/portfolio')
-    await expect(page.getByRole('heading', { level: 2, name: 'Portfel', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Portfel', exact: true })).toBeVisible()
 
     // Tab bar should be present with Holdings and Accounts tabs
     const holdingsTab = page.getByRole('tab', { name: 'Pozycje' })
@@ -48,10 +46,10 @@ test.describe('UI/UX improvements', () => {
 
   test('performance screen renders stat cards and tabs', async ({ page }) => {
     await page.goto('/performance')
-    await expect(page.getByRole('heading', { level: 2, name: 'Wyniki', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Wyniki', exact: true })).toBeVisible()
 
     // Tab bar with Charts and Returns tabs
-    const chartsTab = page.getByRole('tab', { name: 'Wykresy' })
+    const chartsTab = page.getByRole('tab', { name: 'Wartość' })
     const returnsTab = page.getByRole('tab', { name: 'Zwroty' })
     await expect(chartsTab).toBeVisible()
     await expect(returnsTab).toBeVisible()
@@ -64,57 +62,35 @@ test.describe('UI/UX improvements', () => {
 
   test('transactions screen renders', async ({ page }) => {
     await page.goto('/transactions')
-    await expect(page.getByRole('heading', { level: 2, name: 'Transakcje', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Transakcje', exact: true })).toBeVisible()
   })
 
-  test('quick-add transaction button is visible on non-transaction pages', async ({ page }) => {
+  test('a single tap opens the mobile composer and Escape protects edits', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 2, name: 'Pulpit', exact: true })).toBeVisible()
-
-    // FAB should be visible on dashboard
-    const fab = page.getByRole('button', { name: 'Dodaj transakcję' })
-    await expect(fab).toBeVisible()
-
-    // Navigate to transactions - FAB should be hidden
-    await page.goto('/transactions')
-    await expect(page.getByRole('heading', { level: 2, name: 'Transakcje', exact: true })).toBeVisible()
-    await expect(fab).toBeHidden()
+    await page.locator('.phone-tools button').first().click()
+    const editor = page.getByRole('dialog')
+    await expect(editor).toBeVisible()
+    const amount = editor.getByLabel('Kwota brutto', { exact: true })
+    await amount.fill('751,51')
+    await page.setViewportSize({ width: 834, height: 1194 })
+    await page.setViewportSize({ width: 390, height: 844 })
+    page.once('dialog', prompt => prompt.dismiss())
+    await page.keyboard.press('Escape')
+    await expect(amount).toHaveValue('751,51')
+    page.once('dialog', prompt => prompt.accept())
+    await page.keyboard.press('Escape')
+    await expect(editor).toBeHidden()
   })
 
-  test('mobile layout shows hamburger and drawer navigation', async ({ page }) => {
-    // Set mobile viewport
+  test('mobile navigation and app shortcuts remain available', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 2, name: 'Pulpit', exact: true })).toBeVisible()
-
-    // Hamburger button should be visible
-    const menuButton = page.getByRole('button', { name: 'Otwórz nawigację' })
-    await expect(menuButton).toBeVisible()
-
-    // Mobile header should show translated app name (not hardcoded)
-    await expect(page.locator('header').getByText('Portfolio')).toBeVisible()
-
-    // Open drawer
-    await menuButton.click()
-    const drawer = page.locator('#mobile-navigation')
-    await expect(drawer).toBeVisible()
-
-    // Close with close button
-    const closeButton = page.getByRole('button', { name: 'Zamknij nawigację' })
-    await expect(closeButton).toBeVisible()
-    await closeButton.click()
-    await page.waitForTimeout(300)
-  })
-
-  test('error boundary and empty states use icon components', async ({ page }) => {
-    // Navigate to a page that shows content - verify no broken icons
-    await page.goto('/')
-    await expect(page.getByRole('heading', { level: 2, name: 'Pulpit', exact: true })).toBeVisible()
-
-    // All SVG icons should render (no broken images)
-    const brokenIcons = page.locator('svg:not([class])')
-    // This is a negative test - we don't expect broken SVGs
-    const svgCount = await page.locator('svg').count()
-    expect(svgCount).toBeGreaterThan(0)
+    await page.getByRole('button', { name: 'Więcej' }).click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer.getByRole('link', { name: 'Strategia' })).toBeVisible()
+    await drawer.getByRole('button', { name: 'Zamknij', exact: true }).click()
+    await expect(drawer).toBeHidden()
+    await expect(page.locator('.bottom-nav a')).toHaveCount(4)
   })
 })

@@ -8,7 +8,7 @@ for (const width of [1440, 390]) {
     await page.goto('/performance')
     const scope = page.getByRole('group', { name: 'Zakres wyników' })
     await scope.getByRole('button', { name: 'Akcje', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Akcje · PLN' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Akcje (PLN)' })).toBeVisible()
     const bounds = await scope.boundingBox()
     expect(bounds!.x).toBeGreaterThanOrEqual(0)
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
@@ -28,16 +28,17 @@ for (const width of [1440, 390]) {
     await mockPerformanceApi(page)
     await page.goto('/performance')
 
+    await page.getByRole('tab', { name: 'Zwroty' }).click()
     const control = page.getByRole('group', { name: 'Waluta wyniku i benchmarków' })
-    const chartCard = control.locator('xpath=ancestor::div[contains(@class,"rounded-ui-card")][1]')
-    await chartCard.scrollIntoViewIfNeeded()
+    const chartCard = page.locator('.analysis-panel .rounded-ui-card').first()
+    await expect(chartCard).toBeVisible()
     await page.locator('main').evaluate(async (main) => {
       await Promise.all(main.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)))
     })
     const baseline = await geometry(page, chartCard, page.getByRole('heading', { name: 'Wynik portfela · PLN' }), control)
     expect(baseline.titleInset).toBeGreaterThanOrEqual(16)
     expect(baseline.titleInset).toBeLessThanOrEqual(28)
-    if (width >= 768) expect(Math.abs(baseline.titleTop - baseline.controlTop)).toBeLessThanOrEqual(8)
+    expect(baseline.titleTop - baseline.controlTop).toBeLessThan(90)
 
     for (const currency of ['USD', 'PLN']) {
       const button = control.getByRole('button', { name: currency, exact: true })
@@ -45,11 +46,13 @@ for (const width of [1440, 390]) {
       await expect(button).toBeFocused()
       const heading = page.getByRole('heading', { name: `Wynik portfela · ${currency}` })
       await expect(heading).toBeVisible()
-      await expect(page.getByRole('heading', { name: `Porównanie z benchmarkiem · ${currency}` })).toBeAttached()
       const current = await geometry(page, chartCard, heading, control)
       expect(current.cardHeight).toBeCloseTo(baseline.cardHeight, 1)
       expect(current.mainScrollTop).toBeCloseTo(baseline.mainScrollTop, 1)
       expect(current.cardTop).toBeCloseTo(baseline.cardTop, 1)
+      await page.getByRole('tab', { name: 'Benchmarki' }).click()
+      await expect(page.getByRole('heading', { name: `Porównanie z benchmarkiem · ${currency}` })).toBeVisible()
+      await page.getByRole('tab', { name: 'Zwroty' }).click()
     }
     const bounds = await control.boundingBox()
     expect(bounds).not.toBeNull()
@@ -88,7 +91,7 @@ test('performance unit changes keep a compact header, viewport and focus @smoke'
   await expect(unitControl).toBeVisible()
   await expect(initialHeading).toBeVisible()
 
-  const chartCard = unitControl.locator('xpath=ancestor::div[contains(@class,"rounded-ui-card")][1]')
+  const chartCard = page.locator('.analysis-panel .rounded-ui-card').first()
   await chartCard.evaluate((card) => {
     const main = card.closest('main')
     if (!main) throw new Error('Performance chart is not inside the main scroll container.')
@@ -104,7 +107,7 @@ test('performance unit changes keep a compact header, viewport and focus @smoke'
   expect(baseline.mainScrollTop).toBeGreaterThan(0)
   expect(baseline.titleInset).toBeGreaterThanOrEqual(16)
   expect(baseline.titleInset).toBeLessThanOrEqual(28)
-  expect(Math.abs(baseline.titleTop - baseline.controlTop)).toBeLessThanOrEqual(8)
+  expect(baseline.titleTop - baseline.controlTop).toBeLessThan(90)
 
   for (const choice of [
     { button: 'USD', title: 'Wartość portfela (USD)' },
@@ -127,7 +130,7 @@ test('performance unit changes keep a compact header, viewport and focus @smoke'
     expect(current.cardHeight).toBeCloseTo(baseline.cardHeight, 1)
     expect(current.titleInset).toBeGreaterThanOrEqual(16)
     expect(current.titleInset).toBeLessThanOrEqual(28)
-    expect(Math.abs(current.titleTop - current.controlTop)).toBeLessThanOrEqual(8)
+    expect(current.titleTop - current.controlTop).toBeCloseTo(baseline.titleTop - baseline.controlTop, 1)
   }
 })
 

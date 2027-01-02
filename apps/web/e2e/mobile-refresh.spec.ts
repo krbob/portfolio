@@ -15,7 +15,7 @@ test('@smoke pulling from the top refreshes fresh data in place and offers a new
   })
   await page.goto('/')
   await expect(page.getByRole('button', { name: /^Aktualność danych/ })).toBeVisible()
-  expect(reads).toBe(1)
+  await expect.poll(() => reads).toBe(1)
   await expect(page.getByRole('button', { name: 'Przeładuj' })).toHaveCount(0)
 
   const release = await pullDown(page)
@@ -36,7 +36,8 @@ for (const path of ['/portfolio/holdings', '/performance']) {
     const snapshots = Promise.withResolvers<void>()
     let pulling = false
     let snapshotReads = 0
-    await page.route('**/api/v1/portfolio/holdings', async route => {
+    const requestUrl = path === '/performance' ? '**/api/v1/portfolio/history/daily*' : '**/api/v1/portfolio/holdings'
+    await page.route(requestUrl, async route => {
       if (pulling) await holdings.promise
       await route.continue()
     })
@@ -55,9 +56,9 @@ for (const path of ['/portfolio/holdings', '/performance']) {
     await page.addStyleTag({ content: '* { animation: none !important; transition: none !important; }' })
     const anchor = path === '/performance'
       ? page.getByRole('group', { name: 'Zakres wyników' })
-      : page.getByText('Widoczne pozycje', { exact: true })
+      : page.getByText(/^Widoczne pozycje/)
     await expect(anchor).toBeVisible()
-    await expect(page.getByTestId('market-data-status-bar')).toBeVisible()
+    await expect(page.locator('.freshness')).toBeVisible()
     const indicator = page.getByText('Odświeżanie…', { exact: true })
     await expect(indicator).toHaveCount(0)
 
@@ -65,7 +66,7 @@ for (const path of ['/portfolio/holdings', '/performance']) {
       const release = await pullDown(page)
       const initialY = (await anchor.boundingBox())!.y
       pulling = true
-      const requested = page.waitForRequest('**/api/v1/portfolio/holdings')
+      const requested = page.waitForRequest(requestUrl)
       await release()
       await requested
       await expect(indicator).toHaveCount(1)
@@ -93,7 +94,7 @@ for (const path of ['/portfolio/holdings', '/performance']) {
 }
 
 async function pullDown(page: Page) {
-  const box = (await page.locator('main h2').first().boundingBox())!
+  const box = (await page.locator('main h1').first().boundingBox())!
   const session = await page.context().newCDPSession(page)
   const point = (dy: number) => ({ x: box.x + 12, y: box.y + 10 + dy })
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0)] })
