@@ -1,4 +1,5 @@
-import { labelImportRowStatus } from '../../../lib/labels'
+import { formatNumber } from '../../../lib/format'
+import { labelImportRowStatus, labelTransactionType } from '../../../lib/labels'
 import { formatMessage, t } from '../../../lib/messages'
 import { badge } from '../../../lib/styles'
 import type { ImportTransactionsPreviewResult } from '../../../api/write-model'
@@ -88,11 +89,32 @@ export function ImportPreviewPanel({
             className="status-heading rounded-lg border border-zinc-800/50 px-4 py-3"
             key={`${row.rowNumber}-${row.status}`}
           >
-            <div>
-              <strong className="text-sm font-medium text-zinc-100">
+            <div className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
+              <strong className="text-sm font-medium text-ui-text">
                 {t('import.row')} {row.rowNumber}
+                {row.type && ' · ' + labelTransactionType(row.type)}
+                {row.grossAmount != null && (
+                  <span className="tabular-nums"> · {formatNumber(row.grossAmount, {
+                    minimumFractionDigits: 2, maximumFractionDigits: 8,
+                  })} {row.currency}</span>
+                )}
               </strong>
-              <p className="text-sm text-zinc-400">{row.message}</p>
+              {row.accountName && (
+                <p className="text-sm text-ui-text-secondary">
+                  {[row.accountName, row.instrumentName].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              {row.status === 'INVALID' && (
+                <div className="text-sm text-ui-negative">
+                  {describeIssue(row)}
+                  {!row.issueCode && row.message && (
+                    <details className="text-ui-text-secondary">
+                      <summary className="cursor-pointer">{t('ui.details')}</summary>
+                      {row.message}
+                    </details>
+                  )}
+                </div>
+              )}
             </div>
             <span className={`${badge} ${importPreviewBadgeVariant(row.status)}`}>
               {labelImportRowStatus(row.status)}
@@ -103,4 +125,24 @@ export function ImportPreviewPanel({
       </div>
     </div>
   )
+}
+
+function describeIssue(row: ImportTransactionsPreviewResult['rows'][number]) {
+  const field = row.issueField ?? ''
+  const labels: Record<string, string> = {
+    account: t('journal.account'), type: t('journal.type'), tradeDate: t('journal.tradeDate'),
+    settlementDate: t('journal.settlementDate'), currency: t('journal.currency'),
+    quantity: t('journal.quantity'), unitPrice: t('journal.unitPrice'), grossAmount: t('journal.grossAmount'),
+    feeAmount: t('journal.feeAmount'), taxAmount: t('journal.taxAmount'), fxRateToPln: t('journal.fxRateToPln'),
+  }
+  switch (row.issueCode) {
+    case 'MISSING_HEADER': return formatMessage(t('import.issueHeader'), { field })
+    case 'INVALID_DECIMAL': return formatMessage(t('import.issueDecimal'), { field: labels[field] ?? field })
+    case 'INVALID_DATE': return formatMessage(t('import.issueDate'), { field: labels[field] ?? field })
+    case 'REQUIRED': return formatMessage(t('import.issueRequired'), { field: labels[field] ?? field })
+    case 'UNSUPPORTED_TYPE': return formatMessage(t('import.issueType'), { field })
+    case 'UNKNOWN_REFERENCE': return formatMessage(t('import.issueUnknown'), { field })
+    case 'AMBIGUOUS_REFERENCE': return formatMessage(t('import.issueAmbiguous'), { field })
+    default: return t('import.issueOther')
+  }
 }

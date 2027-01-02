@@ -17,11 +17,8 @@ import net.bobinski.portfolio.api.domain.model.TransactionImportDefaults
 import net.bobinski.portfolio.api.domain.model.TransactionImportHeaderMappings
 import net.bobinski.portfolio.api.domain.model.TransactionImportProfile
 import net.bobinski.portfolio.api.domain.service.ImportTransactionCsvCommand
-import net.bobinski.portfolio.api.domain.service.PreviewTransactionCsvImportCommand
 import net.bobinski.portfolio.api.domain.service.SaveTransactionImportProfileCommand
 import net.bobinski.portfolio.api.domain.service.TransactionCsvImportService
-import net.bobinski.portfolio.api.domain.service.TransactionImportPreview
-import net.bobinski.portfolio.api.domain.service.TransactionImportPreviewRow
 import net.bobinski.portfolio.api.domain.service.TransactionImportProfileService
 import net.bobinski.portfolio.api.domain.service.TransactionImportResult
 import org.koin.ktor.ext.inject
@@ -81,11 +78,11 @@ fun Route.transactionImportRoute() {
 
         post("/csv/preview") {
             val request = call.receive<CsvTransactionsImportRequest>()
-            call.respond(csvImportService.preview(request.toPreviewCommand()).toResponse())
+            call.respond(csvImportService.preview(request.toImportCommand()).toResponse())
         }.documented(
             operationId = "previewTransactionCsvImport",
             summary = "Preview a CSV transaction import",
-            description = "Parses the provided CSV payload with a saved import profile and returns row-level validation results.",
+            description = "Resolves the CSV using a saved profile and returns a previewToken bound to this request and portfolio revision.",
             tag = "Transactions"
         )
 
@@ -95,7 +92,7 @@ fun Route.transactionImportRoute() {
         }.documented(
             operationId = "importTransactionCsv",
             summary = "Import transactions from CSV",
-            description = "Imports transactions from the provided CSV payload using the selected saved profile.",
+            description = "Supply expectedPreviewToken from preview to reject changed input or portfolio data with HTTP 409. Older clients may omit it.",
             tag = "Transactions"
         )
     }
@@ -180,7 +177,8 @@ data class CsvTransactionsImportRequest(
     val csv: String,
     val skipDuplicates: Boolean? = null,
     val sourceFileName: String? = null,
-    val sourceLabel: String? = null
+    val sourceLabel: String? = null,
+    val expectedPreviewToken: String? = null
 )
 
 private fun SaveTransactionImportProfileRequest.toCommand(): SaveTransactionImportProfileCommand =
@@ -212,22 +210,14 @@ private fun SaveTransactionImportProfileRequest.toCommand(): SaveTransactionImpo
         )
     )
 
-private fun CsvTransactionsImportRequest.toPreviewCommand(): PreviewTransactionCsvImportCommand =
-    PreviewTransactionCsvImportCommand(
-        profileId = parseUuid(profileId),
-        csv = csv,
-        skipDuplicates = skipDuplicates,
-        sourceFileName = sourceFileName,
-        sourceLabel = sourceLabel
-    )
-
 private fun CsvTransactionsImportRequest.toImportCommand(): ImportTransactionCsvCommand =
     ImportTransactionCsvCommand(
         profileId = parseUuid(profileId),
         csv = csv,
         skipDuplicates = skipDuplicates,
         sourceFileName = sourceFileName,
-        sourceLabel = sourceLabel
+        sourceLabel = sourceLabel,
+        expectedPreviewToken = expectedPreviewToken
     )
 
 private fun TransactionImportProfile.toResponse(): TransactionImportProfileResponse =
@@ -286,24 +276,6 @@ private fun TransactionImportResult.toResponse(): ImportTransactionsResponse = I
         )
     }
 )
-
-private fun TransactionImportPreview.toResponse(): ImportTransactionsPreviewResponse =
-    ImportTransactionsPreviewResponse(
-        totalRowCount = totalRowCount,
-        importableRowCount = importableRowCount,
-        duplicateRowCount = duplicateRowCount,
-        duplicateExistingCount = duplicateExistingCount,
-        duplicateBatchCount = duplicateBatchCount,
-        invalidRowCount = invalidRowCount,
-        rows = rows.map(TransactionImportPreviewRow::toResponse)
-    )
-
-private fun TransactionImportPreviewRow.toResponse(): ImportTransactionsPreviewRowResponse =
-    ImportTransactionsPreviewRowResponse(
-        rowNumber = rowNumber,
-        status = status.name,
-        message = message
-    )
 
 private fun parseUuid(value: String): UUID = try {
     UUID.fromString(value)

@@ -1,6 +1,7 @@
 import { TabBar } from '../../components/ui'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import type { UseMutationResult } from '@tanstack/react-query'
+import { ApiError } from '../../api/http'
 import { ImportAuditPanel } from '../../components/ImportAuditPanel'
 import type {
   CsvTransactionsImportPayload,
@@ -72,7 +73,7 @@ export function TransactionImport({
   const fileRequest = useRef(0)
   const previewRequest = useRef(0)
   const saving = importTransactionsCsvMutation.isPending || importTransactionsMutation.isPending
-  const importBlockedByPreview = !importPreview || importPreview.invalidRowCount > 0 ||
+  const importBlockedByPreview = !importPreview?.previewToken || importPreview.invalidRowCount > 0 ||
     (!importSkipDuplicates && importPreview.duplicateRowCount > 0)
   const structuredImportBlockedByPreview = !structuredImportPreview || structuredImportPreview.invalidRowCount > 0 ||
     (!structuredImportSkipDuplicates && structuredImportPreview.duplicateRowCount > 0)
@@ -160,10 +161,18 @@ export function TransactionImport({
       },
       {
         onSuccess: (result) => {
-          if (request === previewRequest.current) setImportPreview(result)
+          if (request !== previewRequest.current) return
+          if (!result.previewToken) {
+            setImportError(t('import.missingToken'))
+            return
+          }
+          setImportPreview(result)
         },
         onError: (error) => {
-          if (request === previewRequest.current) setImportError(error.message)
+          if (request !== previewRequest.current) return
+          setImportError(error instanceof ApiError && error.status === 400
+            ? t('import.checkCsv')
+            : t('import.previewFailed'))
         },
       },
     )
@@ -171,7 +180,7 @@ export function TransactionImport({
 
   function handleImportSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (reading || saving || importBlockedByPreview || importProfileBlockingReason || previewTransactionsCsvImportMutation.isPending) return
+    if (reading || saving || !importPreview?.previewToken || importBlockedByPreview || importProfileBlockingReason || previewTransactionsCsvImportMutation.isPending) return
     setImportPreview(null)
     setImportFeedback(null)
     setImportError(null)
@@ -183,6 +192,7 @@ export function TransactionImport({
 
     importTransactionsCsvMutation.mutate(
       {
+        expectedPreviewToken: importPreview.previewToken,
         profileId: selectedImportProfile.id,
         csv: importCsv,
         skipDuplicates: importSkipDuplicates,
@@ -193,10 +203,14 @@ export function TransactionImport({
         onSuccess: (result) => {
           setImportFeedback(buildImportResultMessage(result.createdCount, result.skippedDuplicateCount))
           setImportCsv('')
+          setImportSourceFileName('')
+          setImportSourceLabel('')
           setImportPreview(null)
         },
         onError: (error) => {
-          setImportError(error.message)
+          setImportError(error instanceof ApiError && error.status === 409
+            ? t('import.previewChanged')
+            : t('import.importFailed'))
         },
       },
     )

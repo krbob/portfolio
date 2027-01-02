@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '../api/http'
 import { invalidatePortfolioViews } from '../lib/query-client'
 import {
   createAccount,
@@ -257,6 +258,11 @@ export function useImportTransactionsCsv() {
   const queryClient = useTransactionInvalidateQueryClient()
   return useMutation({
     mutationFn: (payload: CsvTransactionsImportPayload) => importTransactionsCsv(payload),
+    onError: async (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        await queryClient.invalidateQueries({ queryKey: ['transaction-import-profiles'] })
+      }
+    },
     onSuccess: async () => {
       await invalidateTransactionRelatedQueries(queryClient)
     },

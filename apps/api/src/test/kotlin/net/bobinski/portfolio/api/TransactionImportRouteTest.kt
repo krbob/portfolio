@@ -9,7 +9,16 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.testApplication
+import java.nio.file.Path
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -203,6 +212,80 @@ class TransactionImportRouteTest {
         assertTrue(auditBody.contains("\"sourceFileName\": \"ibkr-activity-2026-03.csv\""), auditBody)
         assertTrue(auditBody.contains("\"sourceLabel\": \"IBKR March 2026 export\""), auditBody)
         assertTrue(auditBody.contains("\"profileName\": \"IBKR activity export\""), auditBody)
+    }
+
+    @Test
+    fun `SQLite requires a matching CSV batch profile and revision inside the write transaction`(
+        @TempDir directory: Path
+    ) = testApplication {
+        environment {
+            config = MapApplicationConfig(
+                "portfolio.persistence.databasePath" to directory.resolve("portfolio.db").toString(),
+                "portfolio.marketData.enabled" to "false",
+                "portfolio.backups.enabled" to "false",
+                "portfolio.backups.directory" to directory.resolve("backups").toString()
+            )
+        }
+        application { runtimeModule() }
+        val accountA = createAccount("Primary")
+        val accountB = createAccount("Pension")
+        createInstrument("World ETF", "WORLD", "USD")
+        val base = "/v1/transactions/import"
+        fun profile(accountId: String, gross: String) = """
+            {
+              "name":"Broker", "defaults":{"accountId":"$accountId","currency":"USD"},
+              "headerMappings":{"account":null,"grossAmount":"$gross","currency":null,"settlementDate":null,
+                "feeAmount":null,"taxAmount":null,"fxRateToPln":null,"notes":null}
+            }
+        """.trimIndent()
+        val profileResponse = client.post("$base/profiles") {
+            contentType(ContentType.Application.Json)
+            setBody(profile(accountA, "gross"))
+        }
+        val id = Json.parseToJsonElement(profileResponse.bodyAsText()).jsonObject.getValue("id").jsonPrimitive.content
+        val csv = "type,tradeDate,instrument,quantity,unitPrice,gross,net\nBUY,2026-03-10,WORLD,1,100,100,95"
+        fun body(text: String, token: String? = null, skip: Boolean = true) =
+            """{"profileId":"$id","csv":${jsonString(text)},"skipDuplicates":$skip,"expectedPreviewToken":${token?.let(::jsonString)}}"""
+        suspend fun preview(account: String, amount: String): String {
+            val response = client.post("$base/csv/preview") {
+                contentType(ContentType.Application.Json)
+                setBody(body(csv))
+            }
+            val result = response.bodyAsText()
+            assertEquals(HttpStatusCode.OK, response.status, result)
+            val preview = Json.parseToJsonElement(result).jsonObject
+            val row = preview.getValue("rows").jsonArray.single().jsonObject
+            assertEquals(account, row.getValue("accountName").jsonPrimitive.content)
+            assertEquals("World ETF", row.getValue("instrumentName").jsonPrimitive.content)
+            assertEquals("BUY", row.getValue("type").jsonPrimitive.content)
+            assertEquals(amount, row.getValue("grossAmount").jsonPrimitive.content)
+            return preview.getValue("previewToken").jsonPrimitive.content
+        }
+        suspend fun save(token: String, text: String = csv, skip: Boolean = true) = client.post("$base/csv") {
+            contentType(ContentType.Application.Json)
+            setBody(body(text, token, skip))
+        }.status
+
+        val original = preview("Primary", "100")
+        assertEquals(HttpStatusCode.Conflict, save(original, csv.replace("100,95", "101,95")))
+        assertEquals(HttpStatusCode.Conflict, save(original, skip = false))
+        client.put("$base/profiles/$id") {
+            contentType(ContentType.Application.Json)
+            setBody(profile(accountB, "net"))
+        }
+        assertEquals(HttpStatusCode.Conflict, save(original))
+        val remapped = preview("Pension", "95")
+        createAccount("New account")
+        assertEquals(HttpStatusCode.Conflict, save(remapped))
+        assertEquals("[]", client.get("/v1/transactions").bodyAsText())
+
+        val current = preview("Pension", "95")
+        val results = coroutineScope { List(2) { async { save(current) } }.map { it.await() } }
+        assertEquals(setOf(HttpStatusCode.Created, HttpStatusCode.Conflict), results.toSet())
+        val transactions = client.get("/v1/transactions").bodyAsText()
+        val saved = Json.parseToJsonElement(transactions).jsonArray.single().jsonObject
+        assertEquals(accountB, saved.getValue("accountId").jsonPrimitive.content)
+        assertEquals("95", saved.getValue("grossAmount").jsonPrimitive.content)
     }
 
     @Test

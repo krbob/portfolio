@@ -190,14 +190,22 @@ data class ImportTransactionsPreviewResponse(
     val duplicateExistingCount: Int,
     val duplicateBatchCount: Int,
     val invalidRowCount: Int,
-    val rows: List<ImportTransactionsPreviewRowResponse>
+    val rows: List<ImportTransactionsPreviewRowResponse>,
+    val previewToken: String? = null
 )
 
 @Serializable
 data class ImportTransactionsPreviewRowResponse(
     val rowNumber: Int,
     val status: String,
-    val message: String
+    val message: String,
+    val issueCode: String? = null,
+    val issueField: String? = null,
+    val accountName: String? = null,
+    val instrumentName: String? = null,
+    val type: String? = null,
+    val grossAmount: String? = null,
+    val currency: String? = null
 )
 
 private fun CreateTransactionRequest.toCommand(): CreateTransactionCommand = CreateTransactionCommand(
@@ -241,20 +249,28 @@ private fun TransactionImportResult.toResponse(): ImportTransactionsResponse = I
     transactions = transactions.map { it.toResponse() }
 )
 
-private fun TransactionImportPreview.toResponse(): ImportTransactionsPreviewResponse = ImportTransactionsPreviewResponse(
+internal fun TransactionImportPreview.toResponse(): ImportTransactionsPreviewResponse = ImportTransactionsPreviewResponse(
     totalRowCount = totalRowCount,
     importableRowCount = importableRowCount,
     duplicateRowCount = duplicateRowCount,
     duplicateExistingCount = duplicateExistingCount,
     duplicateBatchCount = duplicateBatchCount,
     invalidRowCount = invalidRowCount,
-    rows = rows.map { it.toResponse() }
+    rows = rows.map { it.toResponse() },
+    previewToken = previewToken
 )
 
 private fun TransactionImportPreviewRow.toResponse(): ImportTransactionsPreviewRowResponse = ImportTransactionsPreviewRowResponse(
     rowNumber = rowNumber,
     status = status.name,
-    message = message
+    message = message,
+    issueCode = issueCode,
+    issueField = issueField,
+    accountName = accountName,
+    instrumentName = instrumentName,
+    type = type?.name,
+    grossAmount = grossAmount?.toPlainString(),
+    currency = currency
 )
 
 private fun parseUuid(value: String, field: String): UUID =

@@ -10,6 +10,7 @@ import io.ktor.server.request.ContentTransformationException
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.CancellationException
 import net.bobinski.portfolio.api.domain.error.ResourceNotFoundException
+import net.bobinski.portfolio.api.domain.service.CsvPreviewChangedException
 import net.bobinski.portfolio.api.notification.PortfolioAlertEvaluationException
 
 fun Application.configureStatusPages() {
@@ -48,6 +49,9 @@ fun Application.configureStatusPages() {
                 cause.message ?: "Bad request.",
                 ApiErrorCode.INVALID_REQUEST
             )
+        }
+        exception<CsvPreviewChangedException> { call, cause ->
+            call.respondError(HttpStatusCode.Conflict, requireNotNull(cause.message), ApiErrorCode.INVALID_REQUEST)
         }
         exception<ResourceNotFoundException> { call, cause ->
             call.respondError(
