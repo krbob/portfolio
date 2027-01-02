@@ -114,8 +114,8 @@ for (const [name, path, selector, limit] of screens) {
         await expect(daily).toContainText('927')
         await expect(page.locator('.recent a:visible')).toHaveCount(width < 768 ? 3 : 5)
       }
-      if ([375, 390, 1440].includes(width)) {
-        console.log(name, width, top)
+      if ([375, 390, 834, 1440].includes(width)) {
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
         const docs = process.env.PORTFOLIO_DOC_SCREENSHOTS === '1' && width === 1440
         await page.screenshot({ path: docs ? '../../docs/screenshots/' + name + '.png' : info.outputPath(name + width + '.png'), animations: 'disabled' })
       }

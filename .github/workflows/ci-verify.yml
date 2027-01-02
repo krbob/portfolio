@@ -157,6 +157,15 @@ jobs:
         working-directory: apps/web
         run: npm run test:e2e:responsive
 
+      - name: Upload synthetic UI captures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: responsive-ui
+          path: apps/web/test-results/**/*.png
+          retention-days: 5
+          if-no-files-found: ignore
+
       - name: Set up pinned JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
