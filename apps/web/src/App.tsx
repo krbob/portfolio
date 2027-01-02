@@ -53,7 +53,11 @@ export function App() {
 
   return (
     <ToastProvider>
-    <AuthGate>
+    <AuthGate offlineShell={
+      <Layout>
+        <p role="status" className="py-4 text-ui-highlight">{t('mobile.refreshOffline')}</p>
+      </Layout>
+    }>
       <Layout>
         <ErrorBoundary onReset={handleErrorReset}>
           <Suspense fallback={<RouteLoadingState />}>

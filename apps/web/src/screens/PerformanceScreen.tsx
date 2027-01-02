@@ -54,6 +54,9 @@ export function PerformanceScreen() {
   const allPeriods = useMemo(() => returnsQuery.data?.periods ?? [], [returnsQuery.data?.periods])
   const filteredPoints = useMemo(() => filterByPeriod(allPoints, period), [allPoints, period])
   const latest = filteredPoints.at(-1) ?? allPoints.at(-1)
+  const valueState = scope === 'ALL' && overviewQuery.data
+    ? overviewQuery.data.valuationState
+    : historyQuery.data?.valuationState
   const returnsDisplayAvailable = isMarketValuationState(historyQuery.data?.valuationState)
   const benchmarkOrder = useMemo(() => resolveBenchmarkOrder(benchmarkSettingsQuery.data), [benchmarkSettingsQuery.data])
   const pinnedBenchmarkKeys = useMemo(
@@ -208,7 +211,7 @@ export function PerformanceScreen() {
       </section>
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
-          label={t(scope === 'ALL' && overviewQuery.data?.valuationState === 'BOOK_ONLY' ? 'ui.book' : scope === 'ALL' && overviewQuery.data?.valuationState === 'PARTIALLY_VALUED' ? 'ui.partial' : 'performance.latestValue')}
+          label={t(valueState === 'BOOK_ONLY' ? 'ui.book' : valueState === 'PARTIALLY_VALUED' ? 'ui.partial' : 'performance.latestValue')}
           value={scope === 'ALL' && overviewQuery.data ? formatCurrencyPln(overviewQuery.data.totalCurrentValuePln) : latest ? formatCurrencyPln(latest.totalCurrentValuePln) : missingDataLabel(language)}
           subtitle={!overviewQuery.data && !latest ? t('performance.noDataSubtitle') : undefined}
         />

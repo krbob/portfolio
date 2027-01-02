@@ -1,7 +1,7 @@
-const CACHE_NAME = 'portfolio-shell-v2'
+const CACHE_NAME = 'portfolio-shell-v3'
 const PREFERENCES_CACHE_NAME = 'portfolio-preferences-v1'
 const PUSH_LOCALE_CACHE_KEY = '/__portfolio/ui-locale'
-const APP_SHELL_PATHS = ['/', '/manifest.webmanifest', '/favicon.svg', '/apple-touch-icon.svg']
+const APP_SHELL_PATHS = ['/', '/manifest.webmanifest', '/favicon.svg', '/apple-touch-icon.png']
 
 function shouldCacheResponse(url, response) {
   if (!response.ok) {
@@ -20,7 +20,20 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_PATHS))
+      .then(async cache => {
+        await cache.addAll(APP_SHELL_PATHS)
+        // The first page may already have loaded its bundles before this worker took control.
+        const shell = await cache.match('/')
+        const html = await shell.text()
+        const entries = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[\w.-]+\.(?:js|css))"/g), match => match[1])
+        await Promise.all(entries.map(async path => {
+          const response = await fetch(path)
+          if (!shouldCacheResponse(new URL(path, self.location.origin), response)) {
+            throw new Error('Missing app bundle')
+          }
+          await cache.put(path, response)
+        }))
+      })
       .then(() => self.skipWaiting()),
   )
 })
@@ -30,7 +43,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys
-        .filter((key) => key !== CACHE_NAME && key !== PREFERENCES_CACHE_NAME)
+        .filter((key) => key.startsWith('portfolio-shell-') && key !== CACHE_NAME)
         .map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   )
@@ -59,10 +72,10 @@ self.addEventListener('fetch', (event) => {
             return response
           }
 
-          return await caches.match('/') || response
+          return await caches.match('/', { cacheName: CACHE_NAME }) || response
         })
         .catch(async () => {
-          const cachedShell = await caches.match('/')
+          const cachedShell = await caches.match('/', { cacheName: CACHE_NAME })
           if (cachedShell) {
             return cachedShell
           }
@@ -78,7 +91,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, { cacheName: CACHE_NAME, ignoreVary: url.pathname.startsWith('/assets/') }).then((cached) => {
       if (cached) {
         return cached
       }

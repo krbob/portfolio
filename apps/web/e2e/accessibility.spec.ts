@@ -48,6 +48,6 @@ test.describe('keyboard accessibility', () => {
 
     await dataToggle.focus()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('table', { name: /portfolio performance|wynik portfela/i })).toBeVisible()
+    await expect(page.getByRole('table', { name: /portfolio value|wartość portfela/i })).toBeVisible()
   })
 })

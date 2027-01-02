@@ -24,5 +24,7 @@ export function SelectionDetails({ token, open, onClose, children }: {
   const phone = usePhone()
   if (!token) return null
   if (phone) return open && <Modal open onClose={onClose} title={t('ui.details')} variant="editor">{children}</Modal>
-  return <AnimatePresence token={token} className="selection-details">{children}</AnimatePresence>
+  return <div tabIndex={0} role="region" aria-label={t('ui.details')} className="selection-details">
+    <AnimatePresence token={token}>{children}</AnimatePresence>
+  </div>
 }

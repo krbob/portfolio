@@ -56,8 +56,9 @@ export function MarketDataStatusBar() {
 
   return <>
     <button className="freshness" type="button" aria-expanded={open} aria-haspopup="dialog"
-      aria-label={[t('dashboard.dataStatus'), status, time].filter(Boolean).join(' · ')} onClick={() => setOpen(true)}>
-      <span className={good ? 'text-ui-positive' : state || failed ? 'text-ui-highlight' : 'text-ui-text-muted'}>●</span>
+      onClick={() => setOpen(true)}>
+      {status !== t('dashboard.dataStatus') && <span className="sr-only">{t('dashboard.dataStatus')}</span>}
+      <span aria-hidden="true" className={good ? 'text-ui-positive' : state || failed ? 'text-ui-highlight' : 'text-ui-text-muted'}>●</span>
       {status}{time && <time dateTime={snapshot?.generatedAt ?? overview?.asOf}>{time}</time>}
     </button>
     {open && <Modal open onClose={() => setOpen(false)} title={t('dashboard.dataStatus')} size="xl">

@@ -259,31 +259,29 @@ test.describe.serial('generate README screenshots', () => {
 
   test('capture dashboard', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 2, name: 'Dashboard' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
     await waitForContent(page)
     await page.screenshot({ path: `${SCREENSHOT_DIR}/dashboard.png`, fullPage: false })
   })
 
   test('capture portfolio holdings', async ({ page }) => {
     await page.goto('/portfolio')
-    await expect(page.getByRole('heading', { level: 2, name: 'Portfolio' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible()
     await waitForContent(page)
     await page.screenshot({ path: `${SCREENSHOT_DIR}/portfolio-holdings.png`, fullPage: false })
   })
 
   test('capture performance charts', async ({ page }) => {
     await page.goto('/performance')
-    await expect(page.getByRole('heading', { level: 2, name: 'Performance' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Performance' })).toBeVisible()
     await waitForContent(page)
-    // Nudge down so chart bottom aligns with viewport bottom
-    await page.evaluate(() => document.querySelector('main')?.scrollBy(0, 120))
-    await page.waitForTimeout(400)
+    await expect(page.locator('.analysis-panel canvas').first()).toBeVisible()
     await page.screenshot({ path: `${SCREENSHOT_DIR}/performance.png`, fullPage: false })
   })
 
   test('capture performance returns', async ({ page }) => {
     await page.goto('/performance')
-    await expect(page.getByRole('heading', { level: 2, name: 'Performance' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Performance' })).toBeVisible()
     await waitForContent(page)
     // Switch to Returns tab
     await page.getByRole('tab', { name: 'Returns' }).click()
@@ -300,11 +298,9 @@ test.describe.serial('generate README screenshots', () => {
 
   test('capture transactions', async ({ page }) => {
     await page.goto('/transactions')
-    await expect(page.getByRole('heading', { level: 2, name: 'Transactions' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeVisible()
     await waitForContent(page)
-    // Scroll past summary and filters to show transaction rows (main is the scroll container)
-    await page.evaluate(() => document.querySelector('main')?.scrollBy(0, 800))
-    await page.waitForTimeout(400)
+    await expect(page.locator('.journal-list tbody tr').first()).toBeVisible()
     await page.screenshot({ path: `${SCREENSHOT_DIR}/transactions.png`, fullPage: false })
   })
 })

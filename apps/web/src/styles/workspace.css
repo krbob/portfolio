@@ -136,8 +136,11 @@ select, input, textarea { max-width: 100%; }
 .results dd { font-size: clamp(1rem, 1.55vw, 1.45rem); font-weight: 580; letter-spacing: -.025em; }
 .small-twr { display: none; }
 .chart-cursor { display: flex; flex-direction: column-reverse; gap: 4px; min-height: 24px; font-size: .8125rem; margin-top: 8px; }
-.chart-cursor input { width: 100%; accent-color: var(--ui-color-action); }
-.chart-cursor input:not(:focus) { position: absolute; clip-path: inset(50%); height: 1px; min-height: 1px; width: 1px; }
+/* Moving focus to the data table must not move its toggle between pointerdown and click. */
+.chart-cursor input { position: absolute; clip-path: inset(50%); height: 1px; min-height: 1px; width: 1px; }
+.chart-cursor:focus-within { outline: 2px solid var(--ui-color-action); outline-offset: 3px; border-radius: 4px; }
+.chart-cursor:focus-within output::before { content: "← → " / ""; color: var(--ui-color-action); }
+@media (width < 768px) { .chart-cursor { min-height: 40px; } }
 .compact-chart details { border: 0; background: none; margin-top: 0; }
 .compact-chart summary { color: var(--ui-color-text-secondary); font-size: .8125rem; padding-left: 0; }
 .recent a { display: grid; grid-template-columns: 7rem 1fr 2fr auto; align-items: center; gap: 8px; font-size: .875rem; border-bottom: 1px solid var(--ui-color-border); padding: 12px 0; }
@@ -258,4 +261,22 @@ select, input, textarea { max-width: 100%; }
 .strategy-overview { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); }
 @container workspace (min-width: 960px) {
   .strategy-overview:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+}
+
+.metric-list { container: metrics / inline-size; }
+@container metrics (width < 820px) {
+  .metric-list :is(table, tbody, tr, td, th) { display: block; }
+  .metric-list thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .metric-list tbody tr { padding: 8px 12px; }
+  .metric-list tbody :is(td, th) { padding: 4px 0; white-space: normal; font-size: .875rem; }
+  .metric-list td[data-label] { display: flow-root; text-align: right; }
+  .metric-list td[data-label]::before {
+    content: attr(data-label) / "";
+    float: left;
+    max-width: 48%;
+    padding-right: 8px;
+    text-align: left;
+    color: var(--ui-color-text-secondary);
+    font-size: .8125rem;
+  }
 }

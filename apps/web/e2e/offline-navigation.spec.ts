@@ -19,8 +19,6 @@ test('production app shell supports an offline deep-link with a query string @of
     })
   })
 
-  await page.reload()
-  await expect(page.locator('main')).toBeVisible()
   await expect.poll(() => page.evaluate(async () => {
     const cacheNames = await caches.keys()
     const cacheEntries = await Promise.all(cacheNames.map(async (cacheName) => {
@@ -33,13 +31,18 @@ test('production app shell supports an offline deep-link with a query string @of
 
   await context.setOffline(true)
   try {
-    const response = await page.goto('/performance?view=returns', { waitUntil: 'domcontentloaded' })
+    const response = await page.goto('/performance?period=1Y&tab=returns', { waitUntil: 'domcontentloaded' })
     expect(response?.status()).toBe(200)
     await expect(page).toHaveTitle(/Portfolio/i)
-    await expect(page.locator('main')).toBeVisible()
+    await expect(page.locator('main')).toContainText('Brak połączenia')
+    await expect(page.getByText('Widok uległ awarii')).toHaveCount(0)
+    expect(await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async key =>
+      (await (await caches.open(key)).keys()).some(request => new URL(request.url).pathname.startsWith('/api/')),
+    ))).some(Boolean))).toBe(false)
   } finally {
     await context.setOffline(false)
   }
+  await expect(page.getByRole('tab', { name: 'Zwroty' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('startup recovers from a transient online auth-session transport failure', async ({ page }) => {

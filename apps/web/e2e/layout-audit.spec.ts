@@ -5,10 +5,9 @@ import { expect, test, type Page } from '@playwright/test'
  * at desktop (1440×900) and mobile (390×844) viewports.
  *
  * Prerequisites: the stack must be running with demo data already seeded
- * (run screenshots.spec.ts first, or seed manually).
+ * on a disposable instance.
  */
 
-const API = '/api/v1'
 const OUTPUT = 'test-results/layout-audit'
 
 const DESKTOP = { width: 1440, height: 900 }
@@ -25,25 +24,6 @@ async function waitForContent(page: Page) {
 async function snap(page: Page, name: string) {
   await page.screenshot({ path: `${OUTPUT}/${name}.png`, fullPage: true })
 }
-
-// ── seed guard ────────────────────────────────────────────────────────
-
-let hasData = false
-
-test.beforeAll(async ({ browser }) => {
-  const ctx = await browser.newContext()
-  const page = await ctx.newPage()
-  try {
-    const res = await page.evaluate(async (url) => {
-      const r = await fetch(url)
-      return r.json()
-    }, API + '/portfolio/holdings')
-    hasData = Array.isArray(res) && res.length > 0
-  } catch {
-    hasData = false
-  }
-  await ctx.close()
-})
 
 // ── desktop screenshots ───────────────────────────────────────────────
 
@@ -89,7 +69,7 @@ test.describe('Desktop layout audit', () => {
   })
 
   test('Strategy > Instruments', async ({ page }) => {
-    await page.goto('/strategy')
+    await page.goto('/strategy/instruments')
     await waitForContent(page)
     await snap(page, 'desktop-07-strategy-instruments')
   })
@@ -205,7 +185,7 @@ test.describe('Mobile layout audit', () => {
   })
 
   test('Strategy > Instruments', async ({ page }) => {
-    await page.goto('/strategy')
+    await page.goto('/strategy/instruments')
     await waitForContent(page)
     await snap(page, 'mobile-08-strategy-instruments')
   })

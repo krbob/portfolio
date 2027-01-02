@@ -11,8 +11,8 @@ test('auth gate protects the app and allows login plus logout @auth', async ({ p
   await page.getByPlaceholder('Wpisz hasło').fill(PASSWORD)
   await page.getByRole('button', { name: 'Odblokuj' }).click()
 
-  await expect(page.getByRole('heading', { level: 2, name: 'Pulpit', exact: true })).toBeVisible()
-  await expect(page.locator('main')).toContainText('Wartość portfela')
+  await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Aktualność danych/ })).toBeVisible()
 
   await page.getByRole('button', { name: 'Wyloguj' }).click()
   await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible()

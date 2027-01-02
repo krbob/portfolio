@@ -211,8 +211,7 @@ export function ReturnsTab({
         <p className="text-sm text-zinc-400">{t('performanceSections.realThroughCpi')}</p>
       )}
 
-      <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-      <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900">
+      <div className="metric-list overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900">
         <table className="w-full">
           <thead>
             <tr className="border-b border-zinc-800">
@@ -250,14 +249,14 @@ export function ReturnsTab({
                       </span>
                     )}
                   </td>
-                  <td className={tdRight}>
+                  <td data-label="PLN MWRR" className={tdRight}>
                     <ReturnValue value={pln?.moneyWeightedReturn} available={returnsDisplayAvailable} />
                     {isReal && <RealReturnCoverage periodKey={p.key} from={p.inflationFrom} until={p.inflationUntil} />}
                   </td>
-                  <td className={tdRight}>
+                  <td data-label="PLN TWR" className={tdRight}>
                     <ReturnValue value={pln?.timeWeightedReturn} available={returnsDisplayAvailable} />
                   </td>
-                  <td className={tdRight}>
+                  <td data-label="USD MWRR" className={tdRight}>
                     <ReturnValue value={usd?.moneyWeightedReturn} available={returnsDisplayAvailable} />
                     {isReal && <RealReturnCoverage periodKey={p.key} from={p.usdInflationFrom} until={p.usdInflationUntil} />}
                     {isReal && returnsDisplayAvailable && !usd && (
@@ -271,19 +270,18 @@ export function ReturnsTab({
                       <p className="text-xs text-amber-300">{t('performanceSections.usCpiCached')}</p>
                     )}
                   </td>
-                  <td className={tdRight}>
+                  <td data-label="USD TWR" className={tdRight}>
                     <ReturnValue value={usd?.timeWeightedReturn} available={returnsDisplayAvailable} />
                   </td>
-                  <td className={tdRight}>
+                  <td data-label={t('performanceSections.annualizedPln')} className={tdRight}>
                     <ReturnValue value={pln?.annualizedMoneyWeightedReturn} available={returnsDisplayAvailable} />
                   </td>
-                  {!isReal && <td className={`${tdRight} text-zinc-400`}>{p.dayCount}</td>}
+                  {!isReal && <td data-label={t('performanceSections.days')} className={`${tdRight} text-zinc-400`}>{p.dayCount}</td>}
                 </tr>
               )
             })}
           </tbody>
         </table>
-      </div>
       </div>
 
       <BenchmarkGaps selectedBenchmarkPeriod={selectedBenchmarkPeriod} returnsDisplayAvailable={returnsDisplayAvailable} />
@@ -701,9 +699,9 @@ function DrawdownEpisodes({
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="metric-list overflow-x-auto">
       <h4 className="mb-3 text-xs font-medium uppercase tracking-wide text-zinc-400">{t('performanceSections.drawdownEpisodes')}</h4>
-      <table className="w-full min-w-[520px]">
+      <table className="w-full">
         <thead>
           <tr className="border-b border-zinc-800">
             <th className={th}>{t('performanceSections.trough')}</th>
@@ -715,23 +713,23 @@ function DrawdownEpisodes({
         <tbody>
           {episodes.map((episode) => (
             <tr key={`${episode.peakDate}:${episode.troughDate}:${episode.status}`} className={tr}>
-              <td className={td}>
+              <td data-label={t('performanceSections.trough')} className={td}>
                 <div className="font-medium text-zinc-200">{formatDate(episode.troughDate)}</div>
                 <div className="text-xs text-zinc-400">
                   {formatMessage(t('performanceSections.peakDate'), { date: formatDate(episode.peakDate) })}
                 </div>
               </td>
-              <td className={tdRight}>
+              <td data-label={t('performanceSections.depth')} className={tdRight}>
                 <span className={returnColor(episode.depth, returnsDisplayAvailable)}>
                   {formatReturn(episode.depth, returnsDisplayAvailable, language)}
                 </span>
               </td>
-              <td className={`${tdRight} text-zinc-400`}>
+              <td data-label={t('performanceSections.duration')} className={`${tdRight} text-zinc-400`}>
                 {formatMessage(t('performanceSections.dayCount'), {
                   count: formatNumber(episode.durationDays, { maximumFractionDigits: 0 }),
                 })}
               </td>
-              <td className={td}>
+              <td data-label={t('performanceSections.status')} className={td}>
                 <span className={episode.status === 'ONGOING' ? 'text-amber-300' : 'text-zinc-400'}>
                   {episode.status === 'ONGOING'
                     ? t('performanceSections.ongoing')

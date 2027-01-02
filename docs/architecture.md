@@ -15,6 +15,22 @@ React SPA
        -> gold-api (optional)
 ```
 
+## Web workspace
+
+The React Router shell owns the page heading, keyboard skip link and section navigation. The
+sidebar narrows below 1200 CSS pixels and gives way to bottom navigation below 768. Container
+queries adapt lists, chart panels and forms to the remaining space. Resizing keeps the active
+selection and draft in the same React state. The transaction editor guards unsaved changes on
+close, route changes and browser unload.
+
+The dashboard and Performance share the default trailing year. For example,
+`/performance?period=1Y&scope=BONDS&tab=returns&unit=USD` opens bond returns in USD.
+The optional parameters are `period` (YTD, 1Y, 3Y, 5Y, MAX), `scope` (ALL, EQUITIES, BONDS),
+`tab` (value, returns, benchmarks, allocation) and `unit` (PLN, USD, AU). Gold is available
+for value charts and allocation is available for the whole portfolio. Invalid options fall
+back to supported defaults. Benchmark gaps always compare nominal PLN TWR in percentage points.
+The API supplies daily change and the period breakdown independently.
+
 ## Core split
 
 Portfolio is intentionally split into:

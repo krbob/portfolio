@@ -135,6 +135,9 @@ export function createPortfolioChartOptions(width: number, height: number) {
       borderColor: chartPalette.border,
     },
     timeScale: {
+      fixLeftEdge: true,
+      fixRightEdge: true,
+      minBarSpacing: 0.01,
       borderColor: chartPalette.border,
     },
     handleScroll: {

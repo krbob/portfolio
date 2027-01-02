@@ -24,7 +24,7 @@ for (const fails of [false, true]) {
       })
     })
     await page.goto('/')
-    await expect(page.getByText('Wartość portfela', { exact: true }).first()).toBeVisible()
+    await expect(page.locator('.balance > strong')).toBeVisible()
     await page.getByRole('button', { name: 'Aktualność danych' }).click()
     const details = page.getByRole('dialog', { name: 'Aktualność danych' })
     const refreshing = details.getByText('Pokazujemy ostatnią poprawną wycenę.', { exact: false })
