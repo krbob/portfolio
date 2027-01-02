@@ -8,6 +8,7 @@ interface Props {
 }
 
 interface RankedHolding {
+  id: string
   instrumentName: string
   gain: number
 }
@@ -16,7 +17,8 @@ function parseHoldingsWithGain(holdings: PortfolioHolding[]): RankedHolding[] {
   return holdings
     .filter((h) => h.unrealizedGainPln != null)
     .map((h) => ({
-      instrumentName: h.instrumentName,
+      id: JSON.stringify([h.accountId, h.instrumentId]),
+      instrumentName: h.instrumentName + ' · ' + h.accountName,
       gain: Number(h.unrealizedGainPln),
     }))
     .filter((h) => !Number.isNaN(h.gain))
@@ -27,7 +29,7 @@ function ContributorRow({ holding }: { holding: RankedHolding }) {
 
   return (
     <li className="flex items-center justify-between gap-2 py-1.5">
-      <span className="min-w-0 truncate text-sm text-zinc-300">{holding.instrumentName}</span>
+      <span className="min-w-0 text-sm text-zinc-300">{holding.instrumentName}</span>
       <span className={`shrink-0 text-sm font-medium ${colorClass}`}>{formatCurrencyPln(holding.gain)}</span>
     </li>
   )
@@ -38,7 +40,7 @@ export function PerformanceContributors({ holdings }: Props) {
 
   if (ranked.length === 0) {
     return (
-      <div className="mb-6">
+      <div className="my-6">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
           {t('performance.contributorsTitle')}
         </h2>
@@ -49,35 +51,35 @@ export function PerformanceContributors({ holdings }: Props) {
     )
   }
 
-  const top3 = [...ranked].sort((a, b) => b.gain - a.gain).slice(0, 3)
-  const bottom3 = [...ranked].sort((a, b) => a.gain - b.gain).slice(0, 3)
+  const top3 = ranked.filter(h => h.gain >= 0).sort((a, b) => b.gain - a.gain).slice(0, 3)
+  const bottom3 = ranked.filter(h => h.gain < 0).sort((a, b) => a.gain - b.gain).slice(0, 3)
 
   return (
-    <div className="mb-6">
+    <div className="my-6">
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
         {t('performance.contributorsTitle')}
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
+        {top3.length > 0 && <Card>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
             {t('performance.topContributors')}
           </h3>
           <ul>
             {top3.map((h) => (
-              <ContributorRow key={h.instrumentName} holding={h} />
+              <ContributorRow key={h.id} holding={h} />
             ))}
           </ul>
-        </Card>
-        <Card>
+        </Card>}
+        {bottom3.length > 0 && <Card>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
             {t('performance.bottomContributors')}
           </h3>
           <ul>
             {bottom3.map((h) => (
-              <ContributorRow key={h.instrumentName} holding={h} />
+              <ContributorRow key={h.id} holding={h} />
             ))}
           </ul>
-        </Card>
+        </Card>}
       </div>
     </div>
   )

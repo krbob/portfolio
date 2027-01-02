@@ -15,30 +15,6 @@ import { formatMessage, t } from '../../lib/messages'
 import { badge } from '../../lib/styles'
 import { isMarketValuedStatus } from '../../lib/valuation'
 
-export function AccountSummaryTile({
-  label,
-  value,
-  detail,
-  tone = 'default',
-}: {
-  label: string
-  value: string
-  detail?: string
-  tone?: 'default' | 'success' | 'warning'
-}) {
-  return (
-    <Card>
-      <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{label}</p>
-      <p className={`mt-3 text-3xl font-semibold tracking-tight ${
-        tone === 'success' ? 'text-emerald-400' : tone === 'warning' ? 'text-amber-300' : 'text-zinc-50'
-      }`}>
-        {value}
-      </p>
-      {detail && <p className="mt-2 text-sm text-zinc-400">{detail}</p>}
-    </Card>
-  )
-}
-
 export function AccountDetailsCard({
   account,
   holdings,

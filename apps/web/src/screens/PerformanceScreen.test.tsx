@@ -159,6 +159,7 @@ describe('PerformanceScreen', () => {
       </MemoryRouter>,
     )
 
+    fireEvent.click(await screen.findByRole('tab', { name: 'Benchmarki' }))
     const select = (await screen.findByLabelText('Wybierz benchmark')) as HTMLSelectElement
 
     await waitFor(() => {
@@ -168,8 +169,9 @@ describe('PerformanceScreen', () => {
     expect(screen.getByRole('option', { name: 'Europa 600' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /miks docelowy/i })).not.toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('group', { name: 'Waluta wyniku i benchmarków' })).getByRole('button', { name: 'USD' }))
-    expect(screen.getByRole('heading', { name: 'Wynik portfela · USD' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Porównanie z benchmarkiem · USD' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Zwroty' }))
+    expect(screen.getByRole('heading', { name: 'Wynik portfela · USD' })).toBeInTheDocument()
   })
 
   it.each([false, true])('keeps returns visible, including after a failed preview refresh (%s)', async (failRefresh) => {

@@ -1,5 +1,6 @@
 package net.bobinski.portfolio.api.domain.service
 
+import net.bobinski.portfolio.api.domain.error.ResourceNotFoundException
 import net.bobinski.portfolio.api.domain.model.AuditEventCategory
 import net.bobinski.portfolio.api.domain.model.Account
 import net.bobinski.portfolio.api.domain.model.AccountType
@@ -14,6 +15,22 @@ class AccountService(
     private val clock: Clock
 ) {
     suspend fun list(): List<Account> = accountRepository.list()
+
+    suspend fun update(id: UUID, name: String, institution: String): Account {
+        val existing = accountRepository.get(id) ?: throw ResourceNotFoundException("Account not found: $id")
+        val account = accountRepository.save(
+            existing.copy(name = name.trim(), institution = institution.trim(), updatedAt = Instant.now(clock))
+        )
+        auditLogService.record(
+            category = AuditEventCategory.ACCOUNTS,
+            action = "ACCOUNT_UPDATED",
+            entityType = "ACCOUNT",
+            entityId = id.toString(),
+            message = "Updated account ${account.name}.",
+            metadata = mapOf("previousName" to existing.name, "institution" to account.institution)
+        )
+        return account
+    }
 
     suspend fun create(command: CreateAccountCommand): Account {
         val now = Instant.now(clock)

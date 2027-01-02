@@ -1,11 +1,11 @@
 import { useSearchParams } from 'react-router-dom'
 import type { PortfolioPerformanceScope } from '../api/read-model'
 import { ReadModelSnapshotStatus } from '../components/ReadModelSnapshotStatus'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { PageHeader } from '../components/layout'
 import { EmptyState, ErrorState, FadeIn, LoadingState, RefreshIndicator, SegmentedControl, StatCard, TabBar } from '../components/ui'
 import { useBackgroundRefreshing } from '../hooks/use-background-refreshing'
-import { usePortfolioDailyHistory, usePortfolioHoldings, usePortfolioOverview, usePortfolioReturns } from '../hooks/use-read-model'
+import { usePortfolioDailyHistory, usePortfolioOverview, usePortfolioReturns } from '../hooks/use-read-model'
 import { usePortfolioBenchmarkSettings } from '../hooks/use-write-model'
 import { missingDataLabel } from '../lib/availability'
 import { resolveBenchmarkOrder } from '../lib/benchmarks'
@@ -14,6 +14,7 @@ import { useI18n } from '../lib/i18n'
 import { t } from '../lib/messages'
 import { isMarketValuationState } from '../lib/valuation'
 import {
+  BenchmarkGaps,
   ChartsTab,
   filterByPeriod,
   findReturnPeriod,
@@ -21,27 +22,33 @@ import {
   returnChange,
   ReturnsTab,
   seriesForUnit,
-  TABS,
+  PERIODS,
+  periodToReturnKey,
 } from './performance/PerformanceScreenSections'
-import { PerformanceContributors } from './performance/PerformanceContributors'
 import type { Period, Tab, Unit } from './performance/PerformanceScreenSections'
 
 export function PerformanceScreen() {
   const { language } = useI18n()
-  const [scope, setScope] = useState<PortfolioPerformanceScope>('ALL')
-  const [tab, setTab] = useState<Tab>('charts')
-  const [params] = useSearchParams()
-  const initial = params.get('period')
-  const [period, setPeriod] = useState<Period>(initial === 'MAX' || initial === 'YTD' ? initial : '1Y')
-  const [unit, setUnit] = useState<Unit>('PLN')
+  const [params, setParams] = useSearchParams()
+  const scope: PortfolioPerformanceScope = option(params.get('scope'), ['ALL', 'EQUITIES', 'BONDS'] as const, 'ALL')
+  const period = option<Period>(params.get('period'), PERIODS, '1Y')
+  const requested = option<Tab>(params.get('tab'), ['value', 'returns', 'benchmarks', 'allocation'], 'value')
+  const tab = requested === 'allocation' && scope !== 'ALL' ? 'value' : requested
+  const unit = option<Unit>(params.get('unit'), tab === 'value' ? ['PLN', 'USD', 'AU'] : ['PLN', 'USD'], 'PLN')
+  function choose(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    next.set(key, value)
+    if (key === 'scope' && value !== 'ALL' && requested === 'allocation') next.set('tab', 'value')
+    if (key === 'tab' && value !== 'value' && unit === 'AU') next.set('unit', 'PLN')
+    setParams(next, { replace: true })
+  }
   const unitViewportRef = useRef<UnitViewportSnapshot | null>(null)
 
   const overviewQuery = usePortfolioOverview()
   const historyQuery = usePortfolioDailyHistory(scope)
   const returnsQuery = usePortfolioReturns(scope)
-  const holdingsQuery = usePortfolioHoldings()
   const benchmarkSettingsQuery = usePortfolioBenchmarkSettings()
-  const isRefreshing = useBackgroundRefreshing([overviewQuery, historyQuery, returnsQuery, holdingsQuery])
+  const isRefreshing = useBackgroundRefreshing([overviewQuery, historyQuery, returnsQuery])
 
   const allPoints = useMemo(() => historyQuery.data?.points ?? [], [historyQuery.data?.points])
   const allPeriods = useMemo(() => returnsQuery.data?.periods ?? [], [returnsQuery.data?.periods])
@@ -63,10 +70,7 @@ export function PerformanceScreen() {
 
   const series = seriesForUnit(unit)
 
-  // Featured returns for stat cards
-  const ytdPeriod = findReturnPeriod(allPeriods, 'YTD')
-  const y1Period = findReturnPeriod(allPeriods, 'ONE_YEAR')
-  const inceptionPeriod = findReturnPeriod(allPeriods, 'MAX')
+  const selected = findReturnPeriod(allPeriods, periodToReturnKey(period))
   const hasHistory = allPoints.length > 0
   const hasReturns = allPeriods.length > 0
 
@@ -86,7 +90,7 @@ export function PerformanceScreen() {
       windowScrollX: window.scrollX,
       windowScrollY: window.scrollY,
     }
-    setUnit(nextUnit)
+    choose('unit', nextUnit)
   }
 
   useLayoutEffect(() => {
@@ -125,7 +129,7 @@ export function PerformanceScreen() {
     }
   }, [unit])
 
-  if (scope === 'ALL' && (historyQuery.isLoading || returnsQuery.isLoading || holdingsQuery.isLoading) && !hasHistory && !hasReturns) {
+  if (scope === 'ALL' && (historyQuery.isLoading || returnsQuery.isLoading) && !hasHistory && !hasReturns) {
     return (
       <>
         <PageHeader title={t('performance.title')} />
@@ -173,100 +177,49 @@ export function PerformanceScreen() {
       <ReadModelSnapshotStatus label={language === 'pl' ? 'Zwroty' : 'Returns'} snapshot={returnsQuery.snapshot} isFetching={returnsQuery.isFetching} isError={returnsQuery.isError} onRetry={() => void returnsQuery.refetch()} />
 
       <FadeIn>
-      <div className="mb-4">
-        <SegmentedControl
-          options={[
-            { value: 'ALL', label: t('performance.scopeAll') },
-            { value: 'EQUITIES', label: t('performance.scopeEquities') },
-            { value: 'BONDS', label: t('performance.scopeBonds') },
-          ]}
-          value={scope}
-          onChange={setScope}
-          ariaLabel={t('performance.scopeLabel')}
-        />
+      <div className="analysis-tools">
+        <SegmentedControl options={PERIODS.map(value => ({ value, label: value === '1Y' ? t('ui.year') : value }))}
+          value={period} onChange={value => choose('period', value)} ariaLabel={t('performanceSections.chartPeriodLabel')} />
+        <SegmentedControl options={[
+          { value: 'ALL', label: t('performance.scopeAll') },
+          { value: 'EQUITIES', label: t('performance.scopeEquities') },
+          { value: 'BONDS', label: t('performance.scopeBonds') },
+        ]} value={scope} onChange={value => choose('scope', value)} ariaLabel={t('performance.scopeLabel')} />
       </div>
-      <p className="mb-4 max-w-4xl text-sm leading-6 text-ui-text-muted">
-        {t(scope === 'ALL' ? 'performance.returnMethodHint' : 'performance.scopeMethodHint')}
-      </p>
-      {/* Top stat cards */}
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <TabBar<Tab> tabs={[
+        { value: 'value', label: t('ui.amount') },
+        { value: 'returns', label: t('performance.tabReturns') },
+        { value: 'benchmarks', label: t('ui.benchmarks') },
+        ...(scope === 'ALL' ? [{ value: 'allocation' as const, label: t('ui.allocation') }] : []),
+      ]} value={tab} onChange={value => choose('tab', value)} ariaLabel={t('performance.workspaceLabel')} idBase="performance-workspace" />
+      {tab !== 'allocation' && <div className="mb-2">
+        <SegmentedControl<Unit> options={[
+          { value: 'PLN', label: 'PLN' }, { value: 'USD', label: 'USD' },
+          ...(tab === 'value' ? [{ value: 'AU' as const, label: t('performanceSections.gold') }] : []),
+        ]} value={unit} onChange={handleUnitChange}
+          ariaLabel={t(tab === 'value' ? 'performanceSections.chartUnitLabel' : 'performanceSections.performanceCurrency')} />
+      </div>}
+      <section role="tabpanel" className="analysis-panel" id={'performance-workspace-panel-' + tab} aria-labelledby={'performance-workspace-tab-' + tab}>
+        {(tab !== 'returns' || hasHistory) && <ChartsTab historyQuery={historyQuery} scope={scope} points={filteredPoints}
+          tab={tab} unit={unit} series={series} benchmarkOrder={benchmarkOrder}
+          pinnedBenchmarkKeys={pinnedBenchmarkKeys} customBenchmarkLabels={customBenchmarkLabels} />}
+        {tab === 'benchmarks' && <BenchmarkGaps selectedBenchmarkPeriod={selected} returnsDisplayAvailable={returnsDisplayAvailable} />}
+        {tab === 'returns' && <ReturnsTab returnsQuery={returnsQuery} scope={scope} returnsDisplayAvailable={returnsDisplayAvailable} period={period} />}
+      </section>
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
-          label={t('performance.latestValue')}
+          label={t(scope === 'ALL' && overviewQuery.data?.valuationState === 'BOOK_ONLY' ? 'ui.book' : scope === 'ALL' && overviewQuery.data?.valuationState === 'PARTIALLY_VALUED' ? 'ui.partial' : 'performance.latestValue')}
           value={scope === 'ALL' && overviewQuery.data ? formatCurrencyPln(overviewQuery.data.totalCurrentValuePln) : latest ? formatCurrencyPln(latest.totalCurrentValuePln) : missingDataLabel(language)}
           subtitle={!overviewQuery.data && !latest ? t('performance.noDataSubtitle') : undefined}
         />
-        <StatCard
-          label="YTD MWRR"
-          value={formatReturn(ytdPeriod?.nominalPln?.moneyWeightedReturn, returnsDisplayAvailable, language)}
-          change={returnChange(ytdPeriod?.nominalPln?.moneyWeightedReturn, returnsDisplayAvailable)}
-          subtitle={!returnsDisplayAvailable || ytdPeriod?.nominalPln?.moneyWeightedReturn == null ? t('performance.noDataSubtitle') : undefined}
-        />
-        <StatCard
-          label="1Y MWRR"
-          value={formatReturn(y1Period?.nominalPln?.moneyWeightedReturn, returnsDisplayAvailable, language)}
-          change={returnChange(y1Period?.nominalPln?.moneyWeightedReturn, returnsDisplayAvailable)}
-          subtitle={!returnsDisplayAvailable || y1Period?.nominalPln?.moneyWeightedReturn == null ? t('performance.noDataSubtitle') : undefined}
-        />
-        <StatCard
-          label={t('performance.inceptionMwrr')}
-          value={formatReturn(inceptionPeriod?.nominalPln?.moneyWeightedReturn, returnsDisplayAvailable, language)}
-          change={returnChange(inceptionPeriod?.nominalPln?.moneyWeightedReturn, returnsDisplayAvailable)}
-          subtitle={!returnsDisplayAvailable || inceptionPeriod?.nominalPln?.moneyWeightedReturn == null ? t('performance.noDataSubtitle') : undefined}
-        />
+        <StatCard label="PLN MWRR"
+          value={formatReturn(selected?.nominalPln?.moneyWeightedReturn, returnsDisplayAvailable, language)}
+          change={returnChange(selected?.nominalPln?.moneyWeightedReturn, returnsDisplayAvailable)} />
+        <StatCard label="PLN TWR"
+          value={formatReturn(selected?.nominalPln?.timeWeightedReturn, returnsDisplayAvailable, language)}
+          change={returnChange(selected?.nominalPln?.timeWeightedReturn, returnsDisplayAvailable)} />
       </div>
-
-      {/* Top/bottom contributors */}
-      <PerformanceContributors holdings={(holdingsQuery.data ?? []).filter((holding) => scope === 'ALL' || holding.assetClass === scope)} />
-
-      {/* Tab bar */}
-      <TabBar
-        tabs={TABS.map((tabItem) => ({
-          ...tabItem,
-          label: tabItem.value === 'charts' ? t('performance.tabCharts') : t('performance.tabReturns'),
-        }))}
-        value={tab}
-        onChange={setTab}
-        ariaLabel={t('performance.workspaceLabel')}
-        idBase="performance-workspace"
-      />
-
-      <div key={tab} className="animate-fade-in">
-        {tab === 'charts' ? (
-          <section
-            role="tabpanel"
-            id="performance-workspace-panel-charts"
-            aria-labelledby="performance-workspace-tab-charts"
-          >
-            <ChartsTab
-              historyQuery={historyQuery}
-              scope={scope}
-              points={filteredPoints}
-              period={period}
-              onPeriodChange={setPeriod}
-              unit={unit}
-              onUnitChange={handleUnitChange}
-              series={series}
-              benchmarkOrder={benchmarkOrder}
-              pinnedBenchmarkKeys={pinnedBenchmarkKeys}
-              customBenchmarkLabels={customBenchmarkLabels}
-            />
-          </section>
-        ) : (
-          <section
-            role="tabpanel"
-            id="performance-workspace-panel-returns"
-            aria-labelledby="performance-workspace-tab-returns"
-          >
-            <ReturnsTab
-              returnsQuery={returnsQuery}
-              scope={scope}
-              returnsDisplayAvailable={returnsDisplayAvailable}
-              period={period}
-              onPeriodChange={setPeriod}
-            />
-          </section>
-        )}
-      </div>
+      <p className="my-4 max-w-4xl text-sm text-ui-text-secondary">{t(scope === 'ALL' ? 'performance.returnMethodHint' : 'performance.scopeMethodHint')}</p>
       </FadeIn>
     </>
   )
@@ -278,4 +231,8 @@ interface UnitViewportSnapshot {
   scrollTop: number
   windowScrollX: number
   windowScrollY: number
+}
+
+function option<T extends string>(raw: string | null, valid: readonly T[], fallback: T): T {
+  return valid.find(value => value === raw) ?? fallback
 }

@@ -1,26 +1,28 @@
+import { InvestorTable, SelectionDetails } from '../components/ui/InvestorTable'
+import { useAccounts } from '../hooks/use-write-model'
+import { CatalogActions, CatalogFallback } from '../components/CatalogActions'
 import { useEffect, useMemo, useState } from 'react'
 import type { PortfolioAccountSummary } from '../api/read-model'
 import { AccountsSection } from '../components/AccountsSection'
 import { PageHeader } from '../components/layout'
-import { AnimatePresence, Card, EmptyState, ErrorState, FadeIn, LoadingState, RefreshIndicator, SectionHeader, SortableHeader } from '../components/ui'
+import { Card, EmptyState, FadeIn, LoadingState, RefreshIndicator, SectionHeader, SortableHeader } from '../components/ui'
 import type { SortState, SortDirection } from '../components/ui'
 import { useBackgroundRefreshing } from '../hooks/use-background-refreshing'
 import { usePortfolioAccounts, usePortfolioHoldings } from '../hooks/use-read-model'
 import { formatCurrencyPln, formatPercent } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { labelAccountType } from '../lib/labels'
-import { formatMessage, t } from '../lib/messages'
+import { t } from '../lib/messages'
 import { usePersistentState } from '../lib/persistence'
 import {
   calculateGainPct,
   describeHoldingGainRate,
-  describePortfolioGain,
   formatPortfolioGainDisplay,
   labelPortfolioValuationState,
   parsePortfolioNumber,
   portfolioValuationStateVariant,
 } from '../lib/portfolio-presentation'
-import { AccountDetailsCard, AccountSummaryTile } from './accounts/AccountsScreenSections'
+import { AccountDetailsCard } from './accounts/AccountsScreenSections'
 import { badge, td, tdRight, thRight, tr } from '../lib/styles'
 
 type AccountSortField =
@@ -55,14 +57,11 @@ export function AccountsContent() {
   const isRefreshing = useBackgroundRefreshing([accountsQuery, holdingsQuery])
   const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data])
   const holdings = useMemo(() => holdingsQuery.data ?? [], [holdingsQuery.data])
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [sortState, setSortState] = usePersistentState<AccountsSortState>(ACCOUNTS_PREFERENCE_KEYS.sortState, defaultSort, { validate: isAccountsSortState })
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
-  const totalValuePln = accounts.reduce((sum, account) => sum + parsePortfolioNumber(account.totalCurrentValuePln), 0)
-  const totalCashPln = accounts.reduce((sum, account) => sum + parsePortfolioNumber(account.cashBalancePln), 0)
-  const totalGainPln = accounts.reduce((sum, account) => sum + parsePortfolioNumber(account.totalUnrealizedGainPln), 0)
-  const degradedCount = accounts.filter((account) => account.valuationState !== 'MARK_TO_MARKET').length
-  const totalHoldings = accounts.reduce((sum, account) => sum + account.activeHoldingCount, 0)
-  const totalValuedHoldings = accounts.reduce((sum, account) => sum + account.valuedHoldingCount, 0)
+  const catalogQuery = useAccounts()
+  const catalog = catalogQuery.data ?? []
   const sortedAccounts = useMemo(
     () => [...accounts].sort((a, b) => compareAccounts(a, b, sortState)),
     [accounts, sortState],
@@ -76,6 +75,7 @@ export function AccountsContent() {
   )
 
   useEffect(() => {
+    if (accountsQuery.isError || holdingsQuery.isError) return
     if (sortedAccounts.length === 0) {
       setSelectedAccountId(null)
       return
@@ -84,69 +84,34 @@ export function AccountsContent() {
     if (!selectedAccountId || !sortedAccounts.some((account) => account.accountId === selectedAccountId)) {
       setSelectedAccountId(sortedAccounts[0]?.accountId ?? null)
     }
-  }, [sortedAccounts, selectedAccountId])
+  }, [sortedAccounts, selectedAccountId, accountsQuery.isError, holdingsQuery.isError])
 
-  if (accountsQuery.isLoading || holdingsQuery.isLoading) {
-    return (
-      <LoadingState
-        title={t('accountsScreen.loadingTitle')}
-        description={t('accountsScreen.loadingDescription')}
-        blocks={4}
-      />
-    )
-  }
-
+  const selected = catalog.find(item => item.id === (selectedAccountId ?? selectedAccount?.accountId))
+  const actions = <CatalogActions selected={selected?.id} add={t('accounts.addAccount')} edit={t('ui.editAccount')}
+    render={(id, close) => <AccountsSection account={catalog.find(item => item.id === id)} onClose={close} />} />
   if (accountsQuery.isError || holdingsQuery.isError) {
-    return (
-      <ErrorState
-        title={t('accountsScreen.errorTitle')}
-        description={t('accountsScreen.errorDescription')}
-        onRetry={() => void Promise.all([accountsQuery.refetch(), holdingsQuery.refetch()])}
-      />
-    )
+    return <CatalogFallback retry={() => void Promise.all([accountsQuery.refetch(), holdingsQuery.refetch(), catalogQuery.refetch()])}>
+      {actions}
+      {catalogQuery.isError && <p role="alert">{t('accountsScreen.errorTitle')}</p>}
+      {catalog.map(account => <button key={account.id} className="block p-3" aria-pressed={account.id === selectedAccountId}
+        onClick={() => setSelectedAccountId(account.id)}>{account.name} · {account.institution} · {account.id}</button>)}
+    </CatalogFallback>
+  }
+  if (accountsQuery.isLoading || holdingsQuery.isLoading) {
+    return <LoadingState title={t('accountsScreen.loadingTitle')} description={t('accountsScreen.loadingDescription')} blocks={4} />
   }
 
   return (
     <>
       <RefreshIndicator active={isRefreshing} />
       <FadeIn>
-      {accounts.length > 0 && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <AccountSummaryTile
-            label={t('accountsScreen.accountValue')}
-            value={formatCurrencyPln(totalValuePln)}
-            detail={formatMessage(t('accountsScreen.activeHoldings'), { count: totalHoldings })}
-          />
-          <AccountSummaryTile
-            label={t('accountsScreen.cashOnAccounts')}
-            value={formatCurrencyPln(totalCashPln)}
-            detail={totalValuePln > 0 ? `${formatPercent((totalCashPln / totalValuePln) * 100)} ${t('accountsScreen.ofPortfolio')}` : undefined}
-          />
-          <AccountSummaryTile
-            label={t('accountsScreen.unrealizedPL')}
-            value={formatPortfolioGainDisplay(totalGainPln, totalValuedHoldings, language)}
-            detail={describePortfolioGain(totalHoldings, totalValuedHoldings, language, { cashExcluded: true })}
-            tone={totalValuedHoldings === 0 ? 'default' : totalGainPln >= 0 ? 'success' : 'warning'}
-          />
-          <AccountSummaryTile
-            label={t('accountsScreen.degradedAccounts')}
-            value={String(degradedCount)}
-            detail={degradedCount === 0
-              ? t('accountsScreen.fullValuation')
-              : t('accountsScreen.staleFallback')}
-            tone={degradedCount === 0 ? 'success' : 'warning'}
-          />
-        </div>
-      )}
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr),26rem]">
-        <div className="grid gap-6">
+      {catalogQuery.isError && <button className="mb-2" onClick={() => void catalogQuery.refetch()}>{t('ui.editAccount')} · {t('common.retry')}</button>}
+      {actions}
+      <div className="catalog-grid">
           <Card flush>
             <div className="border-b border-zinc-800 px-5 py-4">
               <SectionHeader
-                eyebrow={t('accountsScreen.readModel')}
                 title={t('accountsScreen.accountOverview')}
-                description={t('accountsScreen.overviewDescription')}
               />
             </div>
 
@@ -158,7 +123,7 @@ export function AccountsContent() {
                 />
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <InvestorTable>
                 <table className="min-w-full">
                   <thead className="bg-zinc-950/30">
                     <tr>
@@ -180,11 +145,12 @@ export function AccountsContent() {
                           className={`${tr} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400 ${isSelected ? 'bg-blue-500/10 ring-1 ring-inset ring-blue-500/30' : ''}`}
                           key={account.accountId}
                           aria-selected={isSelected}
-                          onClick={() => setSelectedAccountId(account.accountId)}
+                          onClick={() => { setSelectedAccountId(account.accountId); setDetailsOpen(true) }}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault()
                               setSelectedAccountId(account.accountId)
+                              setDetailsOpen(true)
                             }
                           }}
                           tabIndex={0}
@@ -192,6 +158,7 @@ export function AccountsContent() {
                           <td className={td}>
                             <div>
                               <p className="font-medium text-zinc-100">{account.accountName}</p>
+                              {accounts.some(item => item.accountName === account.accountName && item.accountId !== account.accountId) && <small>{account.accountId}</small>}
                               <p className="text-xs text-zinc-400">
                                 {account.institution} · {account.baseCurrency}
                               </p>
@@ -255,11 +222,11 @@ export function AccountsContent() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </InvestorTable>
             )}
           </Card>
 
-          <AnimatePresence token={selectedAccount?.accountId}>
+          <SelectionDetails open={detailsOpen} onClose={() => setDetailsOpen(false)} token={selectedAccount?.accountId}>
             {selectedAccount && (
               <AccountDetailsCard
                 account={selectedAccount}
@@ -267,10 +234,7 @@ export function AccountsContent() {
                 language={language}
               />
             )}
-          </AnimatePresence>
-        </div>
-
-        <AccountsSection />
+          </SelectionDetails>
       </div>
       </FadeIn>
     </>

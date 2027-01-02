@@ -191,6 +191,13 @@ export function listAccounts() {
   return requestJson<Account[]>('/api/v1/accounts')
 }
 
+export function updateAccount(id: string, payload: components['schemas']['UpdateAccountRequest']) {
+  return requestJson<Account>('/api/v1/accounts/' + encodeURIComponent(id), {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function createAccount(payload: CreateAccountPayload) {
   return requestJson<Account>('/api/v1/accounts', {
     method: 'POST',

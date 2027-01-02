@@ -14,6 +14,7 @@ export function ReadModelSnapshotStatus({ label, snapshot, isFetching, isError, 
   const refreshing = useLocalRefreshIndicator(isFetching)
   if (!snapshot) return null
   const failed = isError || snapshot.refreshFailed
+  if (!failed && !refreshing) return null
   const state = failed
     ? (language === 'pl' ? 'Odświeżenie nie powiodło się.' : 'Refresh failed.')
     : refreshing ? (language === 'pl' ? 'Odświeżanie…' : 'Refreshing…') : ''

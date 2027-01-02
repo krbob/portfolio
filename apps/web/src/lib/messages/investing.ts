@@ -1,4 +1,7 @@
 export const investingMessages = {
+  'ui.editAccount': { pl: 'Edytuj konto', en: 'Edit account' },
+  'ui.noQuotes': { pl: 'Wycena niedostępna. Możesz edytować katalog.', en: 'Valuation unavailable. You can still edit the catalog.' },
+  'ui.sort': { pl: 'Sortowanie', en: 'Sort' },
   'ui.skip': { pl: 'Przejdź do treści', en: 'Skip to content' },
   'ui.more': { pl: 'Więcej', en: 'More' },
   'ui.home': { pl: 'Start', en: 'Home' },

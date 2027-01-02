@@ -9,6 +9,8 @@ Represents where assets are held.
 - examples: brokerage account, bond register, cash account
 - has institution, type, base currency, and active flag
 - remains stable even as holdings change over time
+- editing the name or institution preserves its ID, account type, currency and linked transactions
+- the account catalog remains editable when valuations are unavailable
 
 ### Instrument
 
