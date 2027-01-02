@@ -468,3 +468,10 @@ function extractFileName(contentDisposition: string | null) {
   const match = /filename="?([^"]+)"?/i.exec(contentDisposition)
   return match?.[1] ?? null
 }
+
+export function previewPortfolioBackup(payload: RestorePortfolioBackupPayload) {
+  return requestJson<components['schemas']['PortfolioBackupPreviewResponse']>('/api/v1/portfolio/backups/preview', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}

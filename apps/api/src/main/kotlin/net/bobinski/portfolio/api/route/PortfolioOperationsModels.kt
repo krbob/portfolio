@@ -333,7 +333,14 @@ data class PortfolioBackupRecordResponse(
 )
 
 @Serializable
+data class PortfolioBackupPreviewResponse(
+    val sha256: String,
+    val preview: PortfolioImportPreviewResponse
+)
+
+@Serializable
 data class RestorePortfolioBackupRequest(
+    val expectedSha256: String? = null,
     val fileName: String,
     val mode: String = "MERGE",
     val confirmation: String? = null
@@ -688,6 +695,7 @@ internal fun PortfolioImportIssue.toResponse(): PortfolioImportIssueResponse = P
 )
 
 internal fun RestorePortfolioBackupRequest.toDomain(): PortfolioBackupRestoreRequest = PortfolioBackupRestoreRequest(
+    expectedSha256 = expectedSha256,
     fileName = fileName,
     mode = try {
         ImportMode.valueOf(mode)

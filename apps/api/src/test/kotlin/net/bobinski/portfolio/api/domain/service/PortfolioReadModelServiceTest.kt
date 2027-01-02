@@ -691,10 +691,17 @@ class PortfolioReadModelServiceTest {
         assertEquals(BigDecimal("8300.00"), overview.totalCurrentValuePln)
         // previousCloseValue = 10*118 + 50*102.00 + 1995 = 8275.00
         assertEquals(BigDecimal("8275.00"), overview.totalPreviousCloseValuePln)
+        assertEquals(true, overview.previousCloseComplete)
+        assertEquals(BigDecimal("25.00"), overview.dailyChangePln)
+        assertEquals(BigDecimal("0.302115"), overview.dailyChangePct)
+        val date = LocalDate.parse("2026-03-02")
+        val edoQuote = fixture.edoLotValuationProvider.values.getValue(date) as InstrumentValuationResult.Success
+        fixture.edoLotValuationProvider.values[date] = edoQuote.copy(valuation = edoQuote.valuation.copy(previousClosePln = null))
+        assertNull(fixture.service.overview().dailyChangePln)
     }
 
     @Test
-    fun `overview falls back to currentValue when previousClose is missing`() = runBlocking {
+    fun `overview withholds daily change when previousClose is missing`() = runBlocking {
         // Instrument without previousClose should contribute zero to daily change
         val fixture = portfolioFixture()
         fixture.accountRepository.save(account())
@@ -714,8 +721,10 @@ class PortfolioReadModelServiceTest {
 
         val overview = fixture.service.overview()
 
-        // Fallback: previousClose = current → daily change = 0
-        assertEquals(overview.totalCurrentValuePln, overview.totalPreviousCloseValuePln)
+        assertEquals(false, overview.previousCloseComplete)
+        assertNull(overview.totalPreviousCloseValuePln)
+        assertNull(overview.dailyChangePln)
+        assertNull(overview.dailyChangePct)
     }
 
     private fun portfolioFixture(

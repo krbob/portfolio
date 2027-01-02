@@ -1,3 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import userEvent from '@testing-library/user-event'
+import { previewPortfolioBackup } from '../api/write-model'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PortfolioBackupsSection } from './PortfolioBackupsSection'
@@ -10,6 +13,8 @@ import {
 } from '../hooks/use-write-model'
 import { I18nProvider } from '../lib/i18n'
 import type { PortfolioBackupStatus } from '../api/write-model'
+
+vi.mock('../api/write-model', () => ({ previewPortfolioBackup: vi.fn() }))
 
 vi.mock('../hooks/use-read-model', () => ({
   usePortfolioAuditEvents: vi.fn(),
@@ -133,6 +138,27 @@ describe('PortfolioBackupsSection', () => {
     expect(screen.getByText(/this api version does not yet report whether current changes are covered/i)).toBeInTheDocument()
   })
 
+  it('scopes a replacement confirmation to one preview of one file', async () => {
+    const user = userEvent.setup()
+    mockBackupStatus(backupStatus({ backups: [backupRecord(), backupRecord({ fileName: 'second.json' })] }))
+    const diff = { accounts: {}, instruments: {}, targets: {}, transactions: {}, importProfiles: {}, appPreferences: {} }
+    vi.mocked(previewPortfolioBackup).mockResolvedValue({
+      sha256: 'digest', preview: { mode: 'REPLACE', isValid: true, diff, issues: [] },
+    } as unknown as Awaited<ReturnType<typeof previewPortfolioBackup>>)
+    renderSection()
+    const buttons = screen.getAllByRole('button', { name: 'Restore backup' })
+    await user.click(buttons[0])
+    await user.selectOptions(await screen.findByRole('combobox'), 'REPLACE')
+    await user.click(screen.getByText('Preview snapshot'))
+    await user.type(await screen.findByPlaceholderText('REPLACE'), 'REPLACE')
+    expect(screen.getByText('Confirm restore')).toBeEnabled()
+    await user.keyboard('{Escape}')
+    await user.click(buttons[1])
+    expect(await screen.findByRole('combobox')).toHaveValue('MERGE')
+    expect(screen.getByText('Confirm restore')).toBeDisabled()
+    expect(screen.queryByPlaceholderText('REPLACE')).toBeNull()
+  })
+
   it('distinguishes legacy periodic backups from unmanaged JSON files', () => {
     mockBackupStatus(backupStatus({
       backups: [
@@ -159,7 +185,7 @@ describe('PortfolioBackupsSection', () => {
 function renderSection() {
   return render(
     <I18nProvider localeOverride="en-GB">
-      <PortfolioBackupsSection />
+      <QueryClientProvider client={new QueryClient()}><PortfolioBackupsSection /></QueryClientProvider>
     </I18nProvider>,
   )
 }

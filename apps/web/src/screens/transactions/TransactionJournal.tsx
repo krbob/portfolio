@@ -20,7 +20,7 @@ import {
   formatTransactionSubmitError,
   multiplyDecimalInputs,
   normalizeDecimalForPayload,
-  normalizeIntegerInput,
+  isWholeQuantity,
   normalizeOptionalDecimalForPayload,
   quantityExceedsAvailability,
   type JournalFilters,
@@ -411,6 +411,7 @@ export function TransactionJournal({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (
+      (requiresInstrument && !isWholeQuantity(form.quantity)) ||
       (form.type === 'SELL' &&
         (selectedSellAvailableQuantity == null || sellQuantityExceedsAvailable)) ||
       (form.type === 'REDEEM' && redeemPreview.unmatchedQuantity > 0)
@@ -558,7 +559,7 @@ export function TransactionJournal({
   function handleQuantityChange(nextQuantity: string) {
     setForm((current) => ({
       ...current,
-      quantity: normalizeIntegerInput(nextQuantity),
+      quantity: nextQuantity,
     }))
   }
 

@@ -487,7 +487,7 @@ describe('App', () => {
           cashBookValuePln: '50000.00',
           cashCurrentValuePln: '50000.00',
           totalUnrealizedGainPln: '0.00',
-          totalPreviousCloseValuePln: '148000.00',
+          totalPreviousCloseValuePln: '148000.00', previousCloseComplete: true, dailyChangePln: '2000.00', dailyChangePct: '1.351351',
           accountCount: 1, instrumentCount: 1, activeHoldingCount: 1, valuedHoldingCount: 1, unvaluedHoldingCount: 0,
         }), { status: 200 })
       }
@@ -795,7 +795,7 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: /^portfolio$/i })).toBeInTheDocument()
     expect(await screen.findByText(/valuation mode/i)).toBeInTheDocument()
     expect(await screen.findByText(/this view currently relies on book basis/i)).toBeInTheDocument()
-    expect(await screen.findByText(/^no valuation$/i)).toBeInTheDocument()
+    expect((await screen.findAllByText(/^no valuation$/i)).length).toBeGreaterThan(0)
     expect((await screen.findAllByText(/^n\/a$/i)).length).toBeGreaterThan(0)
   })
 

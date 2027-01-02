@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { previewPortfolioBackup, type RestorePortfolioBackupPayload } from '../api/write-model'
+import { StatePreview } from './PortfolioStateSection'
+import { Modal } from './ui/Modal'
 import { Card, SectionHeader } from './ui'
 import { usePortfolioAuditEvents } from '../hooks/use-read-model'
 import {
@@ -26,8 +30,7 @@ export function PortfolioBackupsSection() {
   const runBackupMutation = useRunPortfolioBackup()
   const restoreBackupMutation = useRestorePortfolioBackup()
 
-  const [restoreMode, setRestoreMode] = useState<'MERGE' | 'REPLACE'>('MERGE')
-  const [restoreConfirmation, setRestoreConfirmation] = useState('')
+  const [selected, setSelected] = useState<string>()
   const [backupOutcomeFilter, setBackupOutcomeFilter] = useState<'ALL' | 'SUCCESS' | 'FAILURE'>('ALL')
   const [feedback, setFeedback] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -54,16 +57,12 @@ export function PortfolioBackupsSection() {
     }
   }
 
-  async function handleRestoreClick(fileName: string) {
+  async function handleRestoreClick(payload: RestorePortfolioBackupPayload) {
+    setSelected(undefined)
     setFeedback(null)
     setActionError(null)
-
     try {
-      const result = await restoreBackupMutation.mutateAsync({
-        fileName,
-        mode: restoreMode,
-        confirmation: restoreMode === 'REPLACE' ? restoreConfirmation : undefined,
-      })
+      const result = await restoreBackupMutation.mutateAsync(payload)
       setFeedback(
         formatMessage(t('backups.restoredFeedback'), {
           fileName: result.fileName,
@@ -77,7 +76,6 @@ export function PortfolioBackupsSection() {
           safetyBackup: result.safetyBackupFileName ? formatMessage(t('backups.safetyBackupSuffix'), { fileName: result.safetyBackupFileName }) : '',
         }),
       )
-      setRestoreConfirmation('')
     } catch (error) {
       setActionError(error instanceof Error ? error.message : t('backups.restoreFailed'))
     }
@@ -126,7 +124,7 @@ export function PortfolioBackupsSection() {
         description={t('backups.description')}
       />
 
-      <div className="grid grid-cols-2 gap-4 mb-4 lg:grid-cols-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 lg:grid-cols-5">
         <article className="rounded-lg border border-zinc-800/50 p-4">
           <span className="text-xs text-zinc-400">{t('backups.protection')}</span>
           <strong className="mt-1 block text-sm text-zinc-100">
@@ -188,34 +186,6 @@ export function PortfolioBackupsSection() {
       )}
 
       <div className="flex flex-wrap items-end gap-3 mb-4">
-        <div>
-          <span className={labelClass}>{t('backups.restoreMode')}</span>
-          <select
-            className={filterInput}
-            value={restoreMode}
-            onChange={(event) => {
-              setRestoreMode(event.target.value as 'MERGE' | 'REPLACE')
-              setRestoreConfirmation('')
-            }}
-          >
-            <option value="MERGE">MERGE</option>
-            <option value="REPLACE">REPLACE</option>
-          </select>
-        </div>
-
-        {restoreMode === 'REPLACE' && (
-          <div>
-            <span className={labelClass}>{t('backups.typeReplace')}</span>
-            <input
-              className={filterInput}
-              type="text"
-              value={restoreConfirmation}
-              onChange={(event) => setRestoreConfirmation(event.target.value)}
-              placeholder="REPLACE"
-            />
-          </div>
-        )}
-
         <button className={btnPrimary} type="button" onClick={handleRunBackupClick} disabled={runBackupMutation.isPending || backupsQuery.isLoading}>
           {runBackupMutation.isPending ? t('backups.running') : t('backups.runNow')}
         </button>
@@ -250,7 +220,7 @@ export function PortfolioBackupsSection() {
 
           {backups.map((backup) => (
             <article key={backup.fileName} className="rounded-lg border border-zinc-800/50 p-4">
-              <div className="flex items-start justify-between">
+              <div className="flex flex-wrap gap-2 items-start justify-between">
                 <div>
                   <h4 className="text-sm font-semibold text-zinc-100">{backup.fileName}</h4>
                   <p className="text-sm text-zinc-400">
@@ -324,18 +294,19 @@ export function PortfolioBackupsSection() {
                 <button
                   type="button"
                   className={btnPrimary}
-                  onClick={() => handleRestoreClick(backup.fileName)}
-                  disabled={
-                    restoreBackupMutation.isPending ||
-                    !backup.isReadable ||
-                    (restoreMode === 'REPLACE' && restoreConfirmation.trim().toUpperCase() !== 'REPLACE')
-                  }
+                  onClick={() => setSelected(backup.fileName)}
+                  disabled={restoreBackupMutation.isPending || !backup.isReadable}
                 >
                   {restoreBackupMutation.isPending
                     ? t('backups.restoring')
                     : t('backups.restoreBackup')}
                 </button>
               </div>
+              {selected === backup.fileName && backup.isReadable && (
+                <RestoreDialog key={backup.fileName + backup.createdAt + backup.sizeBytes}
+                  fileName={backup.fileName} date={backup.exportedAt ?? backup.createdAt}
+                  onClose={() => setSelected(undefined)} onRestore={handleRestoreClick} />
+              )}
             </article>
           ))}
         </div>
@@ -351,7 +322,7 @@ export function PortfolioBackupsSection() {
       <div className="flex flex-wrap items-end gap-3 mb-4">
         <div>
           <span className={labelClass}>{t('backups.outcome')}</span>
-          <select className={filterInput} value={backupOutcomeFilter} onChange={(event) => setBackupOutcomeFilter(event.target.value as 'ALL' | 'SUCCESS' | 'FAILURE')}>
+          <select className={filterInput} aria-label={t('backups.outcome')} value={backupOutcomeFilter} onChange={(event) => setBackupOutcomeFilter(event.target.value as 'ALL' | 'SUCCESS' | 'FAILURE')}>
             <option value="ALL">{labelAuditOutcome('ALL')}</option>
             <option value="SUCCESS">{labelAuditOutcome('SUCCESS')}</option>
             <option value="FAILURE">{labelAuditOutcome('FAILURE')}</option>
@@ -368,7 +339,7 @@ export function PortfolioBackupsSection() {
         <div className="space-y-3">
           {visibleBackupEvents.map((event) => (
             <article className="rounded-lg border border-zinc-800/50 p-4" key={event.id}>
-              <div className="flex items-start justify-between">
+              <div className="flex flex-wrap gap-2 items-start justify-between">
                     <div>
                       <strong className="text-sm text-zinc-100">{formatAuditEventTitle(event.action)}</strong>
                       <p className="text-sm text-zinc-400">
@@ -498,4 +469,53 @@ function labelBackupRetentionClass(retentionClass: string) {
     default:
       return retentionClass
   }
+}
+
+function RestoreDialog({ fileName, date, onClose, onRestore }: {
+  fileName: string
+  date: string
+  onClose: () => void
+  onRestore: (payload: RestorePortfolioBackupPayload) => void
+}) {
+  const [mode, setMode] = useState('MERGE')
+  const [confirmation, setConfirmation] = useState('')
+  const preview = useMutation({ mutationFn: previewPortfolioBackup })
+  const result = preview.data
+  const allowed = result?.preview.isValid && (mode === 'MERGE' || confirmation === 'REPLACE')
+  return (
+    <Modal open onClose={onClose} title={t('backups.restoreBackup')} size="2xl">
+      <div className="space-y-4">
+        <p>{fileName} · {formatDateTime(date)}</p>
+        <label className="block">
+          <span className={labelClass}>{t('backups.restoreMode')}</span>
+          <select className={filterInput} value={mode} onChange={event => {
+            preview.reset()
+            setMode(event.target.value)
+            setConfirmation('')
+          }}>
+            <option value="MERGE">{t('ui.merge')}</option>
+            <option value="REPLACE">{t('ui.replace')}</option>
+          </select>
+        </label>
+        <p className="text-sm text-ui-text-secondary">{t(mode === 'MERGE' ? 'state.importDescriptionMerge' : 'state.importDescriptionReplace')}</p>
+        {mode === 'REPLACE' && <p className="text-ui-highlight">{t('backups.replaceNotice')}</p>}
+        <button type="button" className={btnSecondary} disabled={preview.isPending} onClick={() => {
+          setConfirmation('')
+          preview.mutate({ fileName, mode })
+        }}>{t(preview.isPending ? 'state.previewing' : 'state.previewSnapshot')}</button>
+        {preview.error && <p role="alert">{preview.error.message}</p>}
+        {result && <StatePreview previewResult={result.preview} />}
+        {result?.preview.isValid && mode === 'REPLACE' && (
+          <label className="block">
+            <span className={labelClass}>{t('backups.typeReplace')}</span>
+            <input autoComplete="off" className={filterInput} value={confirmation}
+              onChange={event => setConfirmation(event.target.value)} placeholder="REPLACE" />
+          </label>
+        )}
+        <button type="button" className={btnPrimary} disabled={!allowed} onClick={() => {
+          if (allowed && result) onRestore({ fileName, mode, confirmation: confirmation || undefined, expectedSha256: result.sha256 })
+        }}>{t('ui.confirmRestore')}</button>
+      </div>
+    </Modal>
+  )
 }

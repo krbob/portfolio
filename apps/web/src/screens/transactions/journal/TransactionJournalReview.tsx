@@ -281,7 +281,7 @@ export function TransactionJournalReview({
               <div className="mt-1 flex flex-wrap gap-2">
                 {transaction.quantity ? (
                   <span className={`${badge} bg-zinc-800 text-zinc-400`}>
-                    {t('journal.qtyBadge')} {formatNumber(transaction.quantity, { maximumFractionDigits: 0 })}
+                    {t('journal.qtyBadge')} {formatNumber(transaction.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })}
                   </span>
                 ) : null}
                 {transaction.unitPrice ? (

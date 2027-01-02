@@ -83,7 +83,7 @@ export const transactionMessages = {
   'journal.previewShortfall': { pl: 'Niedobór w podglądzie', en: 'Preview shortfall' },
   'journal.lotValuationUnavailable': { pl: 'Wycena partii jest chwilowo niedostępna.', en: 'Lot valuation is currently unavailable.' },
   'journal.fullyConsumedFifo': { pl: 'W całości w FIFO', en: 'Fully consumed in FIFO' },
-  'journal.redeemThisLot': { pl: 'Wykup tę partię', en: 'Redeem this lot' },
+  'journal.redeemThisLot': { pl: 'Wstaw {count} szt.', en: 'Insert {count} units' },
   'journal.unitPrice': { pl: 'Cena jednostkowa', en: 'Unit price' },
   'journal.grossAmount': { pl: 'Kwota brutto', en: 'Gross amount' },
   'journal.grossAmountAuto': { pl: 'Liczona z ilości i ceny.', en: 'Calculated from quantity and price.' },

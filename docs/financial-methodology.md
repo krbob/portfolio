@@ -37,6 +37,11 @@ new investor capital.
   can advance the PLN valuation date before the instrument's next session. In that
   case the valuation remains available, previous close is omitted, and no empty
   same-day history probe is sent. Matching dates still require the history check.
+- Daily change reprices the current quantities at their previous closes with cash held constant.
+  For EDO, each lot uses the day before its valuation date. The backend sums lot values before
+  rounding. A missing close, stale or partial valuation, missing FX or unsupported correction
+  suppresses the comparison. A complete unchanged valuation produces zero. The percentage uses
+  the previous total as its denominator and is unavailable for a nonpositive total.
 
 Upstream prices carry source, market time/date, retrieval time, currency basis, adjustment and
 coverage metadata. A successful response may still be stale or partial; retrieval time alone does

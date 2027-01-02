@@ -100,17 +100,9 @@ function DashboardContent({ overview, overviewQuery }: {
   const usesBookBasisOnly = isBookOnlyValuationState(valuationState)
   const hasMarketBackedCurrentValuation = isMarketValuationState(valuationState)
 
-  // Daily change = current value - previous close value (both from overview, same price source)
-  const previousCloseValue = overview?.totalPreviousCloseValuePln != null ? Number(overview.totalPreviousCloseValuePln) : null
-  const currentValue = overview != null ? Number(overview.totalCurrentValuePln) : null
-  const dailyChange =
-    hasMarketBackedCurrentValuation && currentValue != null && previousCloseValue != null
-      ? currentValue - previousCloseValue
-      : null
-  const dailyChangePct =
-    dailyChange != null && previousCloseValue != null && previousCloseValue !== 0
-      ? (dailyChange / previousCloseValue) * 100
-      : null
+  const complete = valuationState === 'MARK_TO_MARKET' && overview.previousCloseComplete === true
+  const dailyChange = complete && overview.dailyChangePln != null ? Number(overview.dailyChangePln) : null
+  const dailyChangePct = complete && overview.dailyChangePct != null ? Number(overview.dailyChangePct) : null
 
   const displayedTotalValuePln = overview
     ? usesBookBasisOnly

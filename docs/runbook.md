@@ -129,6 +129,11 @@ Important semantics:
   both modes;
 - preview and real import enforce the same business validation.
 
+Select one backup, review its export date and contents, then choose the mode and preview
+the changes. The UI binds confirmation to that selection. Restore checks the previewed file
+digest before applying the same bytes. If the file changed, repeat the preview. Changing
+the mode or the selected JSON file also clears the preview and confirmation.
+
 ## Backup and recovery posture
 
 - Scheduled and post-change JSON backups are the first server-side recovery path.

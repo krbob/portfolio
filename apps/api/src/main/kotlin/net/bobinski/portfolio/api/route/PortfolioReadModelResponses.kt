@@ -55,6 +55,9 @@ data class PortfolioOverviewResponse(
     val missingFxTransactions: Int,
     val unsupportedCorrectionTransactions: Int,
     val totalPreviousCloseValuePln: String? = null,
+    val previousCloseComplete: Boolean? = null,
+    val dailyChangePln: String? = null,
+    val dailyChangePct: String? = null,
     val valuationSnapshot: ValuationSnapshotResponse? = null
 )
 
@@ -424,7 +427,10 @@ internal fun PortfolioOverview.toResponse(): PortfolioOverviewResponse = Portfol
     valuationIssueCount = valuationIssueCount,
     missingFxTransactions = missingFxTransactions,
     unsupportedCorrectionTransactions = unsupportedCorrectionTransactions,
-    totalPreviousCloseValuePln = totalPreviousCloseValuePln?.toPlainString()
+    totalPreviousCloseValuePln = totalPreviousCloseValuePln?.toPlainString(),
+    previousCloseComplete = previousCloseComplete,
+    dailyChangePln = dailyChangePln?.toPlainString(),
+    dailyChangePct = dailyChangePct?.toPlainString()
 )
 
 internal fun HoldingSnapshot.toResponse(): HoldingResponse = HoldingResponse(

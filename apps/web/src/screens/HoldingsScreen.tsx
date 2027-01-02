@@ -77,7 +77,7 @@ export function HoldingsContent() {
 
   const filterOptions = useMemo(
     () => ({
-      accounts: uniqueValues(holdings.map((h) => h.accountName)),
+      accounts: uniqueValues(holdings.map((h) => h.accountId)),
       assetClasses: uniqueValues(holdings.map((h) => h.assetClass)),
       statuses: uniqueValues(holdings.map((h) => h.valuationStatus ?? 'UNAVAILABLE')),
     }),
@@ -90,9 +90,10 @@ export function HoldingsContent() {
     }
 
     if (accountFilter !== 'ALL' && !filterOptions.accounts.includes(accountFilter)) {
-      setAccountFilter('ALL')
+      const legacy = uniqueValues(holdings.filter(h => h.accountName === accountFilter).map(h => h.accountId))
+      setAccountFilter(legacy.length === 1 ? legacy[0] : 'ALL')
     }
-  }, [accountFilter, filterOptions.accounts, holdingsQuery.isLoading, setAccountFilter])
+  }, [accountFilter, holdings, filterOptions.accounts, holdingsQuery.isLoading, setAccountFilter])
 
   useEffect(() => {
     if (holdingsQuery.isLoading) {
@@ -129,7 +130,7 @@ export function HoldingsContent() {
 
   const filteredHoldings = useMemo(() => {
     const visible = holdings.filter((h) => {
-      if (accountFilter !== 'ALL' && h.accountName !== accountFilter) return false
+      if (accountFilter !== 'ALL' && h.accountId !== accountFilter) return false
       if (assetClassFilter !== 'ALL' && h.assetClass !== assetClassFilter) return false
       if (statusFilter !== 'ALL' && (h.valuationStatus ?? 'UNAVAILABLE') !== statusFilter) return false
       if (!deferredSearch) return true
@@ -233,7 +234,7 @@ export function HoldingsContent() {
       </div>
 
       {/* Filters */}
-      {holdings.length > 5 && (
+      {(holdings.length > 0 || activeFilterCount > 0) && (
         <FilterBar
           activeCount={activeFilterCount}
           onClear={clearFilters}
@@ -244,7 +245,10 @@ export function HoldingsContent() {
           <FilterSelect
             label={t('holdings.filterAccount')}
             value={accountFilter}
-            options={filterOptions.accounts}
+            options={filterOptions.accounts.map(value => {
+              const name = holdings.find(h => h.accountId === value)?.accountName
+              return { value, label: holdings.some(h => h.accountName === name && h.accountId !== value) ? name + ' · ' + value : name ?? value }
+            })}
             allLabel={t('holdings.filterAllAccounts')}
             onChange={setAccountFilter}
           />
@@ -345,8 +349,9 @@ export function HoldingsContent() {
                         <span className={`inline-block h-1.5 w-1.5 rounded-full mr-1.5 ${assetClassDot(holding.assetClass)}`} />
                         <span className="text-zinc-400">{labelAssetClass(holding.assetClass)}</span>
                       </td>
-                      <td className={tdRight}>{formatNumber(holding.quantity, { maximumFractionDigits: 0 })}</td>
+                      <td className={tdRight}>{formatNumber(holding.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })}</td>
                       <td className={`${tdRight} font-medium text-zinc-100`}>
+                        {holding.currentValuePln == null && <span className="block text-xs text-ui-highlight">{t('ui.book')}</span>}
                         {formatCurrencyPln(holding.currentValuePln ?? holding.bookValuePln)}
                       </td>
                       <td className={`${tdRight} font-medium ${gainColor(gainPln)}`}>
@@ -409,8 +414,8 @@ export function HoldingsContent() {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <DetailStat label={t('holdings.quantity')} value={formatNumber(selectedHolding.quantity, { maximumFractionDigits: 0 })} />
-            <DetailStat label={t('holdings.currentValue')} value={formatCurrencyPln(selectedHolding.currentValuePln ?? selectedHolding.bookValuePln)} />
+            <DetailStat label={t('holdings.quantity')} value={formatNumber(selectedHolding.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })} />
+            <DetailStat label={t('holdings.currentValue')} value={formatCurrencyPln(selectedHolding.currentValuePln)} />
             <DetailStat label={t('holdings.bookValue')} value={formatCurrencyPln(selectedHolding.bookValuePln)} />
             <DetailStat
               label={t('holdings.unrealizedPL')}
@@ -460,11 +465,11 @@ export function HoldingsContent() {
                 >
                   <div>
                     <p className="text-sm font-medium text-zinc-200">
-                      {formatDate(lot.purchaseDate)} · {formatNumber(lot.quantity, { maximumFractionDigits: 0 })} {t('holdings.units')}
+                      {formatDate(lot.purchaseDate)} · {formatNumber(lot.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 })} {t('holdings.units')}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm tabular-nums text-zinc-100">{formatCurrencyPln(lot.currentValuePln ?? lot.costBasisPln)}</p>
+                    <p className="text-sm tabular-nums text-zinc-100">{formatCurrencyPln(lot.currentValuePln)}</p>
                   </div>
                 </div>
               ))}
@@ -494,7 +499,7 @@ export function HoldingsContent() {
                     className={btnPrimary}
                     onClick={() => openRedeemFlow(selectedHolding, selectedHolding.quantity)}
                   >
-                    {formatMessage(t('holdings.redeemAllButton'), { count: formatNumber(selectedHolding.quantity, { maximumFractionDigits: 0 }) })}
+                    {formatMessage(t('holdings.redeemAllButton'), { count: formatNumber(selectedHolding.quantity, { minimumFractionDigits: 0, maximumFractionDigits: 8 }) })}
                   </button>
                 </div>
               </div>
