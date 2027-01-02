@@ -43,6 +43,8 @@ prices, book valuations and incomplete comparisons have explicit labels.
   for details. Use the sidebar or the **+** button on a phone to record a transaction.
   **More** on phones contains Strategy, Data, System and session controls.
 - Start a contribution or withdrawal simulation in **Strategy**. Neither planner records a trade.
+  Enter non-negative contribution amounts with up to two decimal places. A comma or dot is
+  accepted. Leave a bucket empty to allocate zero to it.
 - Use **Data** to preview a transaction import, transfer the portfolio as JSON or inspect a
   specific backup before restoring it. See the [runbook](docs/runbook.md) for recovery steps.
 

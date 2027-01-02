@@ -52,22 +52,28 @@ class TransactionService(
         commands: List<CreateTransactionCommand>,
         skipDuplicates: Boolean,
         context: TransactionImportContext? = null
-    ): TransactionImportResult {
-        val prepared = transactionRunner.inTransaction {
-            val import = prepareImport(commands, Instant.now(clock))
+    ): TransactionImportResult = importBatch { TransactionBatch(commands, skipDuplicates, context) }
+
+    // Resolve CSV profiles, mappings and the optimistic revision inside the write transaction.
+    // The audit repository uses another connection and must run after commit.
+    internal suspend fun importBatch(resolve: suspend () -> TransactionBatch): TransactionImportResult {
+        val (batch, prepared) = transactionRunner.inTransaction {
+            val batch = resolve()
+            val import = prepareImport(batch.commands, Instant.now(clock))
             require(import.preview.invalidRowCount == 0) {
                 import.preview.rows.firstOrNull { it.status == TransactionImportRowStatus.INVALID }?.message
                     ?: "Import contains invalid rows."
             }
-            require(skipDuplicates || import.preview.duplicateRowCount == 0) {
+            require(batch.skipDuplicates || import.preview.duplicateRowCount == 0) {
                 "Import contains duplicate rows. Preview the batch or enable skipDuplicates."
             }
 
             TransactionLedger.requireLongOnly(transactionRepository.list() + import.transactions)
             import.transactions.forEach { transaction -> transactionRepository.save(transaction) }
-            import
+            batch to import
         }
 
+        val context = batch.context
         val result = TransactionImportResult(
             createdCount = prepared.transactions.size,
             skippedDuplicateCount = prepared.preview.duplicateRowCount,
@@ -238,18 +244,7 @@ class TransactionService(
 
         return PreparedTransactionImport(
             transactions = importableTransactions,
-            preview = TransactionImportPreview(
-                totalRowCount = rows.size,
-                importableRowCount = rows.count { it.status == TransactionImportRowStatus.IMPORTABLE },
-                duplicateRowCount = rows.count {
-                    it.status == TransactionImportRowStatus.DUPLICATE_EXISTING ||
-                        it.status == TransactionImportRowStatus.DUPLICATE_BATCH
-                },
-                duplicateExistingCount = rows.count { it.status == TransactionImportRowStatus.DUPLICATE_EXISTING },
-                duplicateBatchCount = rows.count { it.status == TransactionImportRowStatus.DUPLICATE_BATCH },
-                invalidRowCount = rows.count { it.status == TransactionImportRowStatus.INVALID },
-                rows = rows
-            )
+            preview = summarizeImportRows(rows)
         )
     }
 
@@ -348,6 +343,12 @@ data class CreateTransactionCommand(
     val notes: String
 )
 
+internal data class TransactionBatch(
+    val commands: List<CreateTransactionCommand>,
+    val skipDuplicates: Boolean,
+    val context: TransactionImportContext?
+)
+
 data class TransactionImportResult(
     val createdCount: Int,
     val skippedDuplicateCount: Int,
@@ -361,13 +362,36 @@ data class TransactionImportPreview(
     val duplicateExistingCount: Int,
     val duplicateBatchCount: Int,
     val invalidRowCount: Int,
-    val rows: List<TransactionImportPreviewRow>
+    val rows: List<TransactionImportPreviewRow>,
+    val previewToken: String? = null
 )
+
+internal fun summarizeImportRows(rows: List<TransactionImportPreviewRow>, token: String? = null): TransactionImportPreview {
+    val existing = rows.count { it.status == TransactionImportRowStatus.DUPLICATE_EXISTING }
+    val repeated = rows.count { it.status == TransactionImportRowStatus.DUPLICATE_BATCH }
+    return TransactionImportPreview(
+        totalRowCount = rows.size,
+        importableRowCount = rows.count { it.status == TransactionImportRowStatus.IMPORTABLE },
+        duplicateRowCount = existing + repeated,
+        duplicateExistingCount = existing,
+        duplicateBatchCount = repeated,
+        invalidRowCount = rows.count { it.status == TransactionImportRowStatus.INVALID },
+        rows = rows,
+        previewToken = token
+    )
+}
 
 data class TransactionImportPreviewRow(
     val rowNumber: Int,
     val status: TransactionImportRowStatus,
-    val message: String
+    val message: String,
+    val issueCode: String? = null,
+    val issueField: String? = null,
+    val accountName: String? = null,
+    val instrumentName: String? = null,
+    val type: TransactionType? = null,
+    val grossAmount: BigDecimal? = null,
+    val currency: String? = null
 )
 
 enum class TransactionImportRowStatus {

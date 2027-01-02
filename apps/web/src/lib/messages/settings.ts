@@ -369,7 +369,7 @@ export const settingsMessages = {
   'targets.contributionCurrency': { pl: 'PLN', en: 'PLN' },
   'targets.calculateContributionPlan': { pl: 'Przelicz plan wpłaty', en: 'Calculate contribution plan' },
   'targets.calculatingContributionPlan': { pl: 'Liczenie planu wpłaty...', en: 'Calculating contribution plan...' },
-  'targets.contributionAmountInvalid': { pl: 'Podaj dodatnią kwotę wpłaty w PLN.', en: 'Enter a positive PLN contribution amount.' },
+  'targets.contributionAmountInvalid': { pl: 'Podaj dodatnią kwotę w PLN z maksymalnie dwoma miejscami po przecinku.', en: 'Enter a positive PLN amount with up to two decimal places.' },
   'targets.contributionPlannerEmptyTitle': { pl: 'Brak wyliczonego planu', en: 'No contribution plan yet' },
   'targets.contributionPlannerEmptyDescription': {
     pl: 'Wpisz kwotę i uruchom kalkulator, aby zobaczyć sugerowany split oraz stan portfela po tej wpłacie.',
@@ -394,6 +394,10 @@ export const settingsMessages = {
   'targets.manualContributionReveal': { pl: 'Inaczej rozdziel ręcznie', en: 'Split manually instead' },
   'targets.manualContributionHide': { pl: 'Ukryj ręczny split', en: 'Hide manual split' },
   'targets.manualContributionCalculating': { pl: 'Liczenie ręcznej symulacji...', en: 'Calculating manual preview...' },
+  'targets.manualContributionFieldInvalid': {
+    pl: 'Podaj zero lub kwotę dodatnią z maksymalnie dwoma miejscami po przecinku.',
+    en: 'Enter zero or a positive amount with up to two decimal places.',
+  },
   'targets.manualContributionAmountInvalid': {
     pl: 'Podaj dodatnią kwotę łączną dla co najmniej jednego segmentu.',
     en: 'Enter a positive total amount for at least one bucket.',

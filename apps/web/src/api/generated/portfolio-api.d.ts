@@ -1007,7 +1007,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a CSV transaction import
-         * @description Parses the provided CSV payload with a saved import profile and returns row-level validation results.
+         * @description Resolves the CSV using a saved profile and returns a previewToken bound to this request and portfolio revision.
          */
         post: operations["previewTransactionCsvImport"];
         delete?: never;
@@ -1027,7 +1027,7 @@ export interface paths {
         put?: never;
         /**
          * Import transactions from CSV
-         * @description Imports transactions from the provided CSV payload using the selected saved profile.
+         * @description Supply expectedPreviewToken from preview to reject changed input or portfolio data with HTTP 409. Older clients may omit it.
          */
         post: operations["importTransactionCsv"];
         delete?: never;
@@ -2335,12 +2335,20 @@ export interface components {
             skipDuplicates?: boolean | null;
             sourceFileName?: string | null;
             sourceLabel?: string | null;
+            expectedPreviewToken?: string | null;
         };
         /** ImportTransactionsPreviewRowResponse */
         ImportTransactionsPreviewRowResponse: {
             rowNumber: number;
             status: string;
             message: string;
+            issueCode?: string | null;
+            issueField?: string | null;
+            accountName?: string | null;
+            instrumentName?: string | null;
+            type?: string | null;
+            grossAmount?: string | null;
+            currency?: string | null;
         };
         /** ImportTransactionsPreviewResponse */
         ImportTransactionsPreviewResponse: {
@@ -2351,6 +2359,7 @@ export interface components {
             duplicateBatchCount: number;
             invalidRowCount: number;
             rows: components["schemas"]["ImportTransactionsPreviewRowResponse"][];
+            previewToken?: string | null;
         };
         /** TransactionResponse */
         TransactionResponse: {

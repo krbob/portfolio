@@ -198,7 +198,11 @@ private fun ManualContributionPreviewRequest.toDomain(): Map<AssetClass, BigDeci
     AssetClass.CASH to cashAmountPln.toMoneyAmount("cashAmountPln")
 )
 
-private fun String.toMoneyAmount(fieldName: String): BigDecimal =
-    toBigDecimalOrNull()
-        ?.setScale(2, RoundingMode.HALF_UP)
-        ?: throw IllegalArgumentException("Field $fieldName must be a valid PLN amount.")
+private val contributionAmountPattern = Regex("""[0-9]+(?:[.][0-9]{1,2})?""")
+
+private fun String.toMoneyAmount(fieldName: String): BigDecimal {
+    require(contributionAmountPattern.matches(this)) {
+        "Field $fieldName must be a non-negative PLN amount with up to two decimal places."
+    }
+    return toBigDecimal()
+}
