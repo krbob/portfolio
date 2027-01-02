@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('UI/UX improvements', () => {
-  test('dashboard renders with hover-enabled chart card', async ({ page }) => {
+  test('dashboard chart carries the selected period into performance', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible()
 
@@ -44,20 +44,19 @@ test.describe('UI/UX improvements', () => {
     await expect(page).toHaveURL(/\/portfolio\/accounts$/)
   })
 
-  test('performance screen renders stat cards and tabs', async ({ page }) => {
+  test('performance switches between value and returns tabs', async ({ page }) => {
     await page.goto('/performance')
     await expect(page.getByRole('heading', { level: 1, name: 'Wyniki', exact: true })).toBeVisible()
 
-    // Tab bar with Charts and Returns tabs
     const chartsTab = page.getByRole('tab', { name: 'Wartość' })
     const returnsTab = page.getByRole('tab', { name: 'Zwroty' })
     await expect(chartsTab).toBeVisible()
     await expect(returnsTab).toBeVisible()
 
-    // Switch tabs
     await returnsTab.click()
-    await page.waitForTimeout(300)
+    await expect(returnsTab).toHaveAttribute('aria-selected', 'true')
     await chartsTab.click()
+    await expect(chartsTab).toHaveAttribute('aria-selected', 'true')
   })
 
   test('transactions screen renders', async ({ page }) => {
@@ -68,8 +67,8 @@ test.describe('UI/UX improvements', () => {
   test('a single tap opens the mobile composer and Escape protects edits', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.goto('/')
-    await page.locator('.phone-tools button').first().click()
-    const editor = page.getByRole('dialog')
+    await page.getByRole('button', { name: 'Dodaj transakcję', exact: true }).click()
+    const editor = page.getByRole('dialog', { name: 'Nowa transakcja', exact: true })
     await expect(editor).toBeVisible()
     const amount = editor.getByLabel('Kwota brutto', { exact: true })
     await amount.fill('751,51')

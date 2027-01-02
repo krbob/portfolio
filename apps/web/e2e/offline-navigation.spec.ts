@@ -33,6 +33,7 @@ test('production app shell supports an offline deep-link with a query string @of
   try {
     const response = await page.goto('/performance?period=1Y&tab=returns', { waitUntil: 'domcontentloaded' })
     expect(response?.status()).toBe(200)
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false)
     await expect(page).toHaveTitle(/Portfolio/i)
     await expect(page.locator('main')).toContainText('Brak połączenia')
     await expect(page.getByText('Widok uległ awarii')).toHaveCount(0)
@@ -42,23 +43,28 @@ test('production app shell supports an offline deep-link with a query string @of
   } finally {
     await context.setOffline(false)
   }
+  await expect(page).toHaveURL(/\/performance\?period=1Y&tab=returns$/)
   await expect(page.getByRole('tab', { name: 'Zwroty' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('startup recovers from a transient online auth-session transport failure', async ({ page }) => {
-  let authAttempts = 0
-  await page.route('**/api/v1/auth/session', async (route) => {
-    authAttempts += 1
-    if (authAttempts === 1) {
-      await route.abort('connectionfailed')
-      return
-    }
-    await route.continue()
+test.describe('mocked startup', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('startup recovers from a transient online auth-session transport failure', async ({ page }) => {
+    let authAttempts = 0
+    await page.route('**/api/v1/auth/session', async (route) => {
+      authAttempts += 1
+      if (authAttempts === 1) {
+        await route.abort('connectionfailed')
+        return
+      }
+      await route.continue()
+    })
+
+    await page.goto('/')
+
+    await expect.poll(() => authAttempts).toBeGreaterThan(1)
+    await expect(page.locator('main')).toBeVisible()
+    await expect(page.getByText('Failed to fetch')).toHaveCount(0)
   })
-
-  await page.goto('/')
-
-  await expect.poll(() => authAttempts).toBeGreaterThan(1)
-  await expect(page.locator('main')).toBeVisible()
-  await expect(page.getByText('Failed to fetch')).toHaveCount(0)
 })

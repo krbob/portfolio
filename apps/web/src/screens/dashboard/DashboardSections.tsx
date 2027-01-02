@@ -84,9 +84,9 @@ export function DashboardTargetDriftCard({
           {allocation.configured && <>
           <RecommendationHero allocation={allocation} />
           <div className="flex flex-col gap-3">
-            <p className="text-xs text-ui-text-secondary">
+            {allocation.recommendedAction !== 'WITHIN_TOLERANCE' && <p className="text-xs text-ui-text-secondary">
               ±{formatPercent(allocation.toleranceBandPctPoints, { suffix: '\u00a0pp' })} {t('dashboardSections.toleranceMeta')} · {allocation.breachedBucketCount} {t('dashboardSections.outsideBand')}
-            </p>
+            </p>}
             <div className="flex flex-wrap items-center gap-2">
               {!inlinePlanner && <button
                 type="button"

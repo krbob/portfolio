@@ -222,7 +222,7 @@ select, input, textarea { max-width: 100%; }
   .balance summary { font-size: 1rem; }
   .overview-grid { margin-top: 4px; }
   .trend { padding: 0; background: transparent; }
-  .period-row { justify-content: center; gap: 4px; }
+  .period-row { gap: 4px 12px; }
   .period-title, .wide-twr { display: none; }
   .small-twr { display: inline; }
   .results { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 12px 0; }

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+test.use({ serviceWorkers: 'block' })
+
 for (const fails of [false, true]) {
   test(`@smoke saved overview stays visible during ${fails ? 'failed' : 'slow'} refresh`, async ({ page }) => {
     let saved: Record<string, unknown>

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' })
+
 test('dashboard history fills the wider card after an iPad rotates to portrait @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 1194, height: 834 })
   const points = Array.from({ length: 366 }, (_, day) => ({
@@ -14,6 +16,7 @@ test('dashboard history fills the wider card after an iPad rotates to portrait @
   await page.goto('/')
 
   const canvas = page.locator('[data-no-pull] canvas').first()
+  await expect(canvas).toBeVisible()
   // The dotted price line spans even an empty chart. Look for the filled area near the left edge.
   const leftCoverage = () => canvas.evaluate((el: HTMLCanvasElement) => {
     const column = el.getContext('2d')!.getImageData(Math.floor(el.width * 0.1), 0, 1, el.height)
@@ -29,12 +32,7 @@ test('dashboard history fills the wider card after an iPad rotates to portrait @
 
 test('navigation closes on rotation and the chart works with the keyboard @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await mockDashboardApi(page, async (url, body) => ({
-    body: url.pathname.endsWith('/portfolio/history/daily') ? { ...(body as object), points: [
-      { date: '2026-07-12', totalCurrentValuePln: '209000', netContributionsPln: '200000' },
-      { date: '2026-07-13', totalCurrentValuePln: '210000', netContributionsPln: '200000' },
-    ] } : body,
-  }))
+  await mockDashboardApi(page)
   await page.goto('/')
   const canvas = page.locator('[data-no-pull] canvas').first()
   await expect(canvas).toBeVisible()
@@ -160,7 +158,8 @@ for (const width of [393, 1920]) {
         else await expect(status).not.toContainText('Odświeżanie')
         await page.screenshot({ path: testInfo.outputPath('dashboard-status.png') })
 
-        await status.click()
+        await status.focus()
+        await status.press('Enter')
         const dialog = page.getByRole('dialog', { name: 'Aktualność danych' })
         await expect(dialog).toBeVisible()
         await expect(dialog.locator('time')).toHaveCount(4)
@@ -253,7 +252,10 @@ async function mockDashboardApi(page: Page, transform?: (url: URL, body: unknown
         benchmarkSeriesIssueCount: 0,
         missingFxTransactions: 0,
         unsupportedCorrectionTransactions: 0,
-        points: [],
+        points: [
+          { date: '2026-07-12', totalCurrentValuePln: '209000', netContributionsPln: '200000', activeHoldingCount: 3, valuedHoldingCount: 3 },
+          { date: '2026-07-13', totalCurrentValuePln: '210000', netContributionsPln: '200000', activeHoldingCount: 3, valuedHoldingCount: 3 },
+        ],
       }
     } else if (pathname.endsWith('/portfolio/returns')) {
       body = {

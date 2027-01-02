@@ -218,21 +218,36 @@ Required CI runs deterministic source, API, web, generated OpenAPI and supply-ch
 no-push builds of both production images. Full-stack Docker smoke tests, SBOM generation and vulnerability
 scans remain available as explicit maintenance commands, but do not block dependency updates.
 
+### Responsive and offline tests
+
+After `npm run build` in `apps/web`, run `npm run test:e2e:responsive`. Playwright starts and
+stops Vite preview on `127.0.0.1:24674` with local API fixtures. The offline test uses the
+production service worker and disconnects the browser before opening a deep link.
+
+Local runs use Chrome and Playwright WebKit. Install WebKit once with
+`npx playwright install webkit`. CI installs and runs Playwright Chromium and WebKit.
+To use an installed Playwright Chromium locally, set `PORTFOLIO_E2E_BUNDLED=1`.
+Append `-- --project=chromium` or `-- --project=webkit` to run a single engine.
+
 ## Screenshot maintenance
 
-The responsive regression suite uses synthetic data, intercepts API calls in the browser and
-checks the layout at ten viewport sizes. With a local web preview running, regenerate the five
-English screenshots with the following command.
+The responsive suite checks synthetic data at ten viewport sizes. On Linux the Chromium
+project also compares the five main views at 390, 834 and 1440 pixels against the committed
+Polish screenshots. CI saves the image differences for five days after a failed comparison.
+For intentional changes, review the differences and regenerate the baselines on the same
+Ubuntu image as CI with the Playwright browser installed from the lockfile.
 
 ```bash
 cd apps/web
-PORTFOLIO_DOC_SCREENSHOTS=1 \
-PORTFOLIO_E2E_BASE_URL=http://127.0.0.1:4174 \
-npx playwright test e2e/portfolio-visual.spec.ts
+npm run build
+PORTFOLIO_E2E_BUNDLED=1 npm run test:e2e:responsive -- --project=chromium --grep 'responsive portfolio' --update-snapshots
 ```
 
-Omit `PORTFOLIO_DOC_SCREENSHOTS` to test the Polish UI without changing the documentation.
-Set `PORTFOLIO_E2E_WEBKIT=1` to run with Playwright WebKit instead of Chrome.
+Generate the English documentation screenshots separately from `apps/web` after building.
+
+```bash
+PORTFOLIO_DOC_SCREENSHOTS=1 npm run test:e2e:responsive -- --project=chromium --grep 'responsive portfolio'
+```
 
 The separate integration screenshot suite temporarily replaces all canonical portfolio data. Run it only against a
 disposable loopback instance created for documentation; never point it at a personal or production

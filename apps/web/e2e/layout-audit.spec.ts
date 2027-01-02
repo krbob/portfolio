@@ -16,13 +16,15 @@ const MOBILE = { width: 390, height: 844 }
 // ── helpers ───────────────────────────────────────────────────────────
 
 async function waitForContent(page: Page) {
+  await expect(page.locator('main h1')).toBeVisible()
   // Polish UI uses "Ładowanie", English uses "Loading"
   await expect(page.getByText(/Loading|Ładowanie/)).toHaveCount(0, { timeout: 20_000 })
   await page.waitForTimeout(800)
 }
 
 async function snap(page: Page, name: string) {
-  await page.screenshot({ path: `${OUTPUT}/${name}.png`, fullPage: true })
+  await expect(page.getByText(/Widok uległ awarii|This view has crashed/)).toHaveCount(0)
+  await page.screenshot({ path: `${OUTPUT}/${name}.png`, fullPage: true, animations: 'disabled' })
 }
 
 // ── desktop screenshots ───────────────────────────────────────────────
@@ -175,12 +177,8 @@ test.describe('Mobile layout audit', () => {
   test('Transactions > Composer (modal)', async ({ page }) => {
     await page.goto('/transactions')
     await waitForContent(page)
-    // Open the composer
-    const addBtn = page.getByRole('button', { name: /dodaj|nowa|composit|add/i })
-    if (await addBtn.count() > 0) {
-      await addBtn.first().click()
-      await page.waitForTimeout(400)
-    }
+    await page.getByRole('button', { name: /^(dodaj transakcję|add transaction)$/i }).click()
+    await expect(page.getByRole('dialog', { name: /^(nowa transakcja|new transaction)$/i })).toHaveCSS('opacity', '1')
     await snap(page, 'mobile-07-transactions-composer')
   })
 
@@ -223,12 +221,8 @@ test.describe('Mobile layout audit', () => {
   test('Navigation drawer', async ({ page }) => {
     await page.goto('/')
     await waitForContent(page)
-    // Open mobile nav
-    const menuBtn = page.getByRole('button', { name: /nawigac|menu|open/i })
-    if (await menuBtn.count() > 0) {
-      await menuBtn.first().click()
-      await page.waitForTimeout(300)
-    }
+    await page.getByRole('button', { name: /^(otwórz nawigację|open navigation)$/i }).click()
+    await expect(page.getByRole('dialog', { name: /^(nawigacja|navigation)$/i })).toHaveCSS('opacity', '1')
     await snap(page, 'mobile-11-navigation')
   })
 })

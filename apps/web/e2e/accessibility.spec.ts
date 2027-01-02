@@ -6,8 +6,7 @@ test.describe('keyboard accessibility', () => {
     await page.goto('/')
 
     const opener = page.getByRole('button', { name: /open navigation|otwórz nawigację/i })
-    await opener.focus()
-    await opener.click()
+    await opener.press('Enter')
 
     const dialog = page.getByRole('dialog', { name: /navigation|nawigacja/i })
     const close = dialog.getByRole('button', { name: /^close$|^zamknij$/i })

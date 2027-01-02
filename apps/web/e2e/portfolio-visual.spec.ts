@@ -40,9 +40,11 @@ function history() {
     noise = noise * 0.96 + (seed / 2147483647 - 0.5) * 4600
     const x = (i - 365) / 365
     const variation = (noise + 7400 * Math.sin(x * 13) - 3700 * Math.sin(x * 37)) * Math.sin(x * Math.PI)
-    const value = 540030 + 120320.14 * x + variation
+    // Final day combines a 6,000 PLN deposit with 927 PLN of investment income.
+    const value = i === 729 ? 660350.14 - 6000 - 927 : 540030 + 120320.14 * x + variation
     return {
       date: new Date(Date.UTC(2024, 11, 18 + i)).toISOString().slice(0, 10),
+      activeHoldingCount: 4, valuedHoldingCount: 4,
       totalCurrentValuePln: value.toFixed(2), netContributionsPln: String(492000 + Math.floor(x * 12) * 6000),
       portfolioPerformanceIndex: (100 + 8.63 * x + variation / 5000).toFixed(4),
     }
@@ -67,12 +69,12 @@ async function fixture(page: Page) {
     accounts, transactions,
     instruments: positions.map(row => ({ id: row.instrumentId, name: row.instrumentName, symbol: row.instrumentName, kind: row.kind })),
     'portfolio/holdings': positions,
-    'portfolio/overview': { ...values, previousCloseComplete: true, dailyChangePln: '927.00', dailyChangePct: '0.14058',
+    'portfolio/overview': { ...values, previousCloseComplete: false,
       totalBookValuePln: '613200.00', cashBalancePln: '145400.00', accountCount: 3, activeHoldingCount: 4, valuedHoldingCount: 4,
       totalUnrealizedGainPln: '47150.14', valuationSnapshot: { generatedAt: asOf + 'T15:42:00Z', refreshRequired: false } },
     'portfolio/history/daily': { ...values, from: points[0].date, until: asOf, points,
-      calendarDayResult: { from: '2026-12-17', until: asOf, status: 'AVAILABLE', amountPln: '927.00', percent: '0.14058' } },
-    'portfolio/returns': { ...values, periods },
+      calendarDayResult: { from: '2026-12-17', until: asOf, status: 'AVAILABLE', amountPln: '927.00', percent: '0.141868' } },
+    'portfolio/returns': { ...values, periods, returnInputsComplete: true },
     'portfolio/allocation': { ...values, configured: true, toleranceBandPctPoints: '5.00', breachedBucketCount: 0, recommendedAction: 'WITHIN_TOLERANCE', buckets },
     'portfolio/benchmark-settings': { options: [], enabledKeys: [], pinnedKeys: [], customBenchmarks: [] },
   }
@@ -114,10 +116,17 @@ for (const [name, path, selector, limit] of screens) {
         await expect(daily).toContainText('927')
         await expect(page.locator('.recent a:visible')).toHaveCount(width < 768 ? 3 : 5)
       }
-      if ([375, 390, 1440].includes(width)) {
-        console.log(name, width, top)
+      if ([375, 390, 834, 1440].includes(width)) {
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
         const docs = process.env.PORTFOLIO_DOC_SCREENSHOTS === '1' && width === 1440
-        await page.screenshot({ path: docs ? '../../docs/screenshots/' + name + '.png' : info.outputPath(name + width + '.png'), animations: 'disabled' })
+        const compare = process.platform === 'linux' && info.project.name === 'chromium' &&
+          process.env.PORTFOLIO_DOC_SCREENSHOTS !== '1' && [390, 834, 1440].includes(width)
+        if (compare) {
+          await expect(page).toHaveScreenshot(name + '-' + width + '.png', { maxDiffPixelRatio: 0.0005 })
+        } else {
+          const path = docs ? '../../docs/screenshots/' + name + '.png' : info.outputPath(name + width + '.png')
+          await page.screenshot({ path, animations: 'disabled' })
+        }
       }
     }
   })
@@ -125,6 +134,22 @@ for (const [name, path, selector, limit] of screens) {
 
 test.describe('Chart interaction', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('YTD keeps the calendar result when the previous close is unavailable', async ({ page }) => {
+    await page.clock.setFixedTime(new Date(asOf + 'T15:43:00Z'))
+    await fixture(page)
+    await page.goto('/')
+    const daily = page.locator('.balance summary')
+    await expect(daily).toContainText(/927.*(Wynik od wczoraj|Return since yesterday)/i)
+    await page.locator('.period-row').getByText('YTD', { exact: true }).tap()
+    await expect(page.locator('.trend input[type=range]')).toHaveAttribute('max', '352')
+    await expect(daily).toContainText('927')
+    await daily.tap()
+    const detail = page.locator('.balance details')
+    await expect(detail).toContainText(/EDO/)
+    await expect(detail).toContainText(/poprzednim zamknięciem|previous close comparison/)
+    await expect(detail).not.toContainText('6 927')
+  })
 
   test('inspect dates, open the table and continue with the same period', async ({ page }) => {
     await fixture(page)
