@@ -813,7 +813,7 @@ describe('App', () => {
     expect((await scope.findAllByRole('heading', { name: /^portfolio$/i })).length).toBeGreaterThan(0)
 
     fireEvent.click(await scope.findByRole('row', { name: /EDO0336/ }))
-    fireEvent.click(await scope.findByRole('button', { name: /redeem all/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /redeem all/i }))
 
     expect((await scope.findAllByRole('heading', { name: /^transactions$/i })).length).toBeGreaterThan(0)
 

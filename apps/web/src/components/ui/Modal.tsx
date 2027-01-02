@@ -73,7 +73,7 @@ export function Modal({ open, onClose, title, children, footer, variant, size = 
   }, [mounted, open, variant])
 
   function handleTransitionEnd() {
-    if (!visible) setMounted(false)
+    if (!open && !visible) setMounted(false)
   }
 
   useEffect(() => {

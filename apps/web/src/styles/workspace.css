@@ -107,7 +107,16 @@ select, input, textarea { max-width: 100%; }
   .app-shell { flex-direction: column; }
   .rail { display: none; }
   .workspace { padding: 4px 16px 24px; }
-  .masthead { flex-wrap: wrap; gap: 0; margin-bottom: 8px; }
+  #content { scroll-padding-top: 96px; }
+  .masthead {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--ui-color-canvas);
+    flex-wrap: wrap;
+    gap: 0;
+    margin-bottom: 8px;
+  }
   .masthead h1 { font-size: 1.25rem; }
   .phone-tools { display: flex; }
   .phone-tools button { display: grid; place-items: center; color: var(--ui-color-action); background: transparent; padding: 0; }
@@ -127,9 +136,12 @@ select, input, textarea { max-width: 100%; }
   .modal-root.editor > [role=dialog] { max-width: none; padding-inline: var(--safe-left) var(--safe-right); }
   .modal-root > [role=dialog] > div { padding: 12px 16px; }
   .segments button { padding-inline: 8px; }
+}
+@media (width < 768px), (any-pointer: coarse) {
   :is(input,textarea,select) { font-size: 16px; }
   :is(button,input:not([type=checkbox],[type=radio]),select,summary,.nav-links a) { min-height: 44px; min-width: 44px; }
   summary { align-content: center; }
+  .workspace .freshness { min-height: 44px; }
 }
 @container workspace (width < 720px) {
   .rounded-ui-card.p-5 { padding: 16px; }
@@ -240,8 +252,8 @@ select, input, textarea { max-width: 100%; }
 .selection-details { min-width: 0; }
 .selection-details .grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .selection-details .grid > * { min-width: 0; }
-@container workspace (min-width: 960px) {
-  .catalog-grid { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); }
+@container workspace (min-width: 1280px) {
+  .catalog-grid:has(> .selection-details) { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); }
   .selection-details { position: sticky; top: 8px; max-height: calc(100dvh - 16px); overflow: auto; }
 }
 .investor-table { container: rows / inline-size; }

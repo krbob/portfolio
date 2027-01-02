@@ -1,3 +1,4 @@
+import { useRowDetails } from '../hooks/use-row-details'
 import { InvestorTable, SelectionDetails } from '../components/ui/InvestorTable'
 import { useAccounts } from '../hooks/use-write-model'
 import { CatalogActions, CatalogFallback } from '../components/CatalogActions'
@@ -57,9 +58,9 @@ export function AccountsContent() {
   const isRefreshing = useBackgroundRefreshing([accountsQuery, holdingsQuery])
   const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data])
   const holdings = useMemo(() => holdingsQuery.data ?? [], [holdingsQuery.data])
-  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [detailKey, showDetails] = useRowDetails()
   const [sortState, setSortState] = usePersistentState<AccountsSortState>(ACCOUNTS_PREFERENCE_KEYS.sortState, defaultSort, { validate: isAccountsSortState })
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(detailKey)
   const catalogQuery = useAccounts()
   const catalog = catalogQuery.data ?? []
   const sortedAccounts = useMemo(
@@ -76,6 +77,7 @@ export function AccountsContent() {
 
   useEffect(() => {
     if (accountsQuery.isError || holdingsQuery.isError) return
+    if (accountsQuery.isLoading) return
     if (sortedAccounts.length === 0) {
       setSelectedAccountId(null)
       return
@@ -84,11 +86,11 @@ export function AccountsContent() {
     if (!selectedAccountId || !sortedAccounts.some((account) => account.accountId === selectedAccountId)) {
       setSelectedAccountId(sortedAccounts[0]?.accountId ?? null)
     }
-  }, [sortedAccounts, selectedAccountId, accountsQuery.isError, holdingsQuery.isError])
+  }, [sortedAccounts, selectedAccountId, accountsQuery.isError, holdingsQuery.isError, accountsQuery.isLoading])
 
   const selected = catalog.find(item => item.id === (selectedAccountId ?? selectedAccount?.accountId))
   const actions = <CatalogActions selected={selected?.id} add={t('accounts.addAccount')} edit={t('ui.editAccount')}
-    render={(id, close) => <AccountsSection account={catalog.find(item => item.id === id)} onClose={close} />} />
+    render={(id, editor) => <AccountsSection account={catalog.find(item => item.id === id)} {...editor} />} />
   if (accountsQuery.isError || holdingsQuery.isError) {
     return <CatalogFallback retry={() => void Promise.all([accountsQuery.refetch(), holdingsQuery.refetch(), catalogQuery.refetch()])}>
       {actions}
@@ -145,12 +147,12 @@ export function AccountsContent() {
                           className={`${tr} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400 ${isSelected ? 'bg-blue-500/10 ring-1 ring-inset ring-blue-500/30' : ''}`}
                           key={account.accountId}
                           aria-selected={isSelected}
-                          onClick={() => { setSelectedAccountId(account.accountId); setDetailsOpen(true) }}
+                          onClick={() => { setSelectedAccountId(account.accountId); showDetails(account.accountId) }}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault()
                               setSelectedAccountId(account.accountId)
-                              setDetailsOpen(true)
+                              showDetails(account.accountId)
                             }
                           }}
                           tabIndex={0}
@@ -226,7 +228,7 @@ export function AccountsContent() {
             )}
           </Card>
 
-          <SelectionDetails open={detailsOpen} onClose={() => setDetailsOpen(false)} token={selectedAccount?.accountId}>
+          <SelectionDetails open={detailKey != null && detailKey === selectedAccountId} onClose={() => showDetails(null)} token={selectedAccount?.accountId}>
             {selectedAccount && (
               <AccountDetailsCard
                 account={selectedAccount}
