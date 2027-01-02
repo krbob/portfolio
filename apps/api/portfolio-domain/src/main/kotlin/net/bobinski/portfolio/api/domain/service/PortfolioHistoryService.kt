@@ -118,6 +118,7 @@ class PortfolioHistoryService(
         var netContributionsAu = BigDecimal.ZERO
         var missingFxTransactions = 0
         var unsupportedCorrectionTransactions = 0
+        var completeDailyEdoPrices = true
         val points = mutableListOf<PortfolioDailyHistoryPoint>()
 
         var date = from
@@ -278,6 +279,15 @@ class PortfolioHistoryService(
             }
 
             val activeHoldings = holdings.values.filter { it.quantity.signum() > 0 }
+            // Sparse long-term history can carry prices forward. The one-day result
+            // requires an actual EDO observation on both dates for every open lot.
+            if (scope == PortfolioPerformanceScope.ALL && date >= until.minusDays(1)) {
+                completeDailyEdoPrices = completeDailyEdoPrices && activeHoldings.all { holding ->
+                    holding.edoLots.all { lot ->
+                        historyLoads.priceLookup(EdoLotKey(holding.instrument.id, lot.purchaseDate)).containsKey(date)
+                    }
+                }
+            }
             val valuedHoldingCount = activeHoldings.count { holding -> holding.isValuedOn(date, historyLoads) }
 
             val equityCurrentValuePln = activeHoldings
@@ -342,6 +352,7 @@ class PortfolioHistoryService(
             missingFxTransactions = missingFxTransactions,
             unsupportedCorrectionTransactions = unsupportedCorrectionTransactions,
             points = enrichedPoints,
+            completeDailyEdoPrices = completeDailyEdoPrices,
             scopeInstrumentIds = scopeInstrumentIds,
             scope = scope
         )
@@ -1289,7 +1300,7 @@ class PortfolioHistoryService(
         if (instrument.kind == InstrumentKind.BOND_EDO) {
             edoLots
                 .filter { it.quantity.signum() > 0 }
-                .all { lot -> historyLoads.priceLookup(EdoLotKey(instrument.id, lot.purchaseDate)).containsKey(date) }
+                .all { lot -> historyLoads.priceLookup(EdoLotKey(instrument.id, lot.purchaseDate)).floorEntry(date)?.value != null }
         } else {
             historyLoads.priceLookup(instrument.id).floorEntry(date)?.value != null
         }
@@ -1521,7 +1532,8 @@ data class PortfolioDailyHistory(
     val unsupportedCorrectionTransactions: Int,
     val points: List<PortfolioDailyHistoryPoint>,
     val scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL,
-    val scopeInstrumentIds: Set<UUID> = emptySet()
+    val scopeInstrumentIds: Set<UUID> = emptySet(),
+    val completeDailyEdoPrices: Boolean = true
 )
 
 data class PortfolioDailyHistoryPoint(

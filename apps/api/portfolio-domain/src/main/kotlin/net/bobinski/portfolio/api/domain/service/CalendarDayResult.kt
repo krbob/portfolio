@@ -42,6 +42,7 @@ private fun PortfolioDailyHistory.valuationIssue(
     missingFxTransactions > 0 -> CalendarDayStatus.MISSING_FX
     unsupportedCorrectionTransactions > 0 -> CalendarDayStatus.UNSUPPORTED_CORRECTION
     valuationState == ValuationState.STALE -> CalendarDayStatus.STALE
+    !completeDailyEdoPrices -> CalendarDayStatus.INCOMPLETE_VALUATION
     valuationState != ValuationState.MARK_TO_MARKET ||
         yesterday.valuedHoldingCount != yesterday.activeHoldingCount ||
         today.valuedHoldingCount != today.activeHoldingCount -> CalendarDayStatus.INCOMPLETE_VALUATION
