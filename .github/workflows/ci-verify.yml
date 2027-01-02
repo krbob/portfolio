@@ -149,6 +149,14 @@ jobs:
         working-directory: apps/web
         run: npm run build
 
+      - name: Install Chromium and WebKit for Playwright
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Verify responsive layouts and offline navigation on the production build
+        working-directory: apps/web
+        run: npm run test:e2e:responsive
+
       - name: Set up pinned JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:

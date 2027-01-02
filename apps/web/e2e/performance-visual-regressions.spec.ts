@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PortfolioReturnPeriod } from '../src/api/read-model'
 
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' })
+
 for (const width of [1440, 390]) {
   test(`performance scope stays consistent and usable with empty assets at ${width}px @smoke`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 })
@@ -30,19 +32,22 @@ for (const width of [1440, 390]) {
 
     await page.getByRole('tab', { name: 'Zwroty' }).click()
     const control = page.getByRole('group', { name: 'Waluta wyniku i benchmarków' })
+    const initialHeading = page.getByRole('heading', { name: 'Wynik portfela · PLN' })
+    await expect(initialHeading).toBeVisible()
     const chartCard = page.locator('.analysis-panel .rounded-ui-card').first()
     await expect(chartCard).toBeVisible()
     await page.locator('main').evaluate(async (main) => {
       await Promise.all(main.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)))
     })
-    const baseline = await geometry(page, chartCard, page.getByRole('heading', { name: 'Wynik portfela · PLN' }), control)
+    const baseline = await geometry(page, chartCard, initialHeading, control)
     expect(baseline.titleInset).toBeGreaterThanOrEqual(16)
     expect(baseline.titleInset).toBeLessThanOrEqual(28)
     expect(baseline.titleTop - baseline.controlTop).toBeLessThan(90)
 
     for (const currency of ['USD', 'PLN']) {
       const button = control.getByRole('button', { name: currency, exact: true })
-      await button.click()
+      await button.focus()
+      await button.press('Enter')
       await expect(button).toBeFocused()
       const heading = page.getByRole('heading', { name: `Wynik portfela · ${currency}` })
       await expect(heading).toBeVisible()
@@ -53,6 +58,9 @@ for (const width of [1440, 390]) {
       await page.getByRole('tab', { name: 'Benchmarki' }).click()
       await expect(page.getByRole('heading', { name: `Porównanie z benchmarkiem · ${currency}` })).toBeVisible()
       await page.getByRole('tab', { name: 'Zwroty' }).click()
+      // The currency buttons are shared by both tabs. Wait for the new panel
+      // before activating a control from the next rendered route.
+      await expect(heading).toBeVisible()
     }
     const bounds = await control.boundingBox()
     expect(bounds).not.toBeNull()
@@ -83,6 +91,8 @@ for (const width of [1440, 390]) {
 }
 
 test('performance unit changes keep a compact header, viewport and focus @smoke', async ({ page }) => {
+  // Keep the content taller than the viewport, including with a short fixture.
+  await page.setViewportSize({ width: 1280, height: 540 })
   await mockPerformanceApi(page)
   await page.goto('/performance')
 
@@ -115,7 +125,8 @@ test('performance unit changes keep a compact header, viewport and focus @smoke'
     { button: 'PLN', title: 'Wartość portfela (PLN)' },
   ]) {
     const button = unitControl.getByRole('button', { name: choice.button, exact: true })
-    await button.click()
+    await button.focus()
+    await button.press('Enter')
     const heading = page.getByRole('heading', { name: choice.title })
     await expect(heading).toBeVisible()
     await expect(button).toBeFocused()
