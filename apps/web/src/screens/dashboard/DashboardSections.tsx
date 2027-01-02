@@ -15,7 +15,9 @@ export function DashboardTargetDriftCard({
   isLoading,
   isError,
   onRetry,
+  inlinePlanner = false,
 }: {
+  inlinePlanner?: boolean
   allocation: PortfolioAllocationSummary | undefined
   isLoading: boolean
   isError: boolean
@@ -77,13 +79,13 @@ export function DashboardTargetDriftCard({
               ±{formatPercent(allocation.toleranceBandPctPoints, { maximumFractionDigits: 2, suffix: ' pp' })} {t('dashboardSections.toleranceMeta')} · {allocation.breachedBucketCount} {t('dashboardSections.outsideBand')}
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              {!inlinePlanner && <button
                 type="button"
                 className={`${btnSecondary} px-3 py-1.5 text-xs`}
                 onClick={() => setIsContributionPlannerOpen(true)}
               >
                 {t('ui.plan')}
-              </button>
+              </button>}
               <Link to={appRoutes.strategy.targets} className="text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-100">
                 {t('dashboardSections.openTargetAllocation')} →
               </Link>
@@ -97,6 +99,7 @@ export function DashboardTargetDriftCard({
             title={t('targets.contributionPlannerTitle')}
             size="2xl"
           >
+            <p className="mb-3 text-sm text-ui-action">{t('ui.simulation')}</p>
             <ContributionPlannerPanel allocation={allocation} autoFocus />
           </Modal>
         </div>

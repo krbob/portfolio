@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import type {
   PortfolioAllocationSummary,
   PortfolioContributionPlan,
@@ -9,7 +9,6 @@ import { formatCurrencyPln, formatPercent } from '../lib/format'
 import { labelAssetClass } from '../lib/labels'
 import { t } from '../lib/messages'
 import { btnGhost, btnPrimary, btnSecondary, input, label as labelClass } from '../lib/styles'
-import { StatePanel } from './ui'
 
 interface ContributionPlannerPanelProps {
   allocation: PortfolioAllocationSummary | undefined
@@ -19,7 +18,7 @@ interface ContributionPlannerPanelProps {
 type ContributionBucket = PortfolioContributionPlan['buckets'][number]
 type MixSegment = {
   assetClass: ContributionBucket['assetClass']
-  weightPct: string
+  weightPct?: string | null
 }
 
 const MIX_ASSET_CLASSES: Array<ContributionBucket['assetClass']> = ['EQUITIES', 'BONDS', 'CASH']
@@ -41,8 +40,31 @@ export function ContributionPlannerPanel({
   const [manualCashInput, setManualCashInput] = useState('')
   const [manualContributionActionError, setManualContributionActionError] = useState<string | null>(null)
   const [isManualSectionOpen, setIsManualSectionOpen] = useState(false)
+  const assumptions = JSON.stringify(allocation)
+  const [submittedAssumptions, setSubmittedAssumptions] = useState(assumptions)
   const contributionPlanQuery = usePortfolioContributionPlan(submittedContributionAmount, contributionPlanRevision)
   const manualContributionPreviewMutation = usePortfolioManualContributionPreview()
+
+  const resetManual = manualContributionPreviewMutation.reset
+  useEffect(() => {
+    if (submittedAssumptions === assumptions) return
+    setSubmittedContributionAmount(null)
+    setSubmittedAssumptions(assumptions)
+    resetManual()
+  }, [assumptions, submittedAssumptions, resetManual])
+
+  function changeAmount(value: string) {
+    setContributionAmountInput(sanitizeMoneyInput(value))
+    setSubmittedContributionAmount(null)
+    setContributionPlannerActionError(null)
+    resetManual()
+  }
+
+  function changeManual(setValue: (value: string) => void, value: string) {
+    setValue(value)
+    setManualContributionActionError(null)
+    resetManual()
+  }
 
   function handleContributionPlanSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -135,6 +157,10 @@ export function ContributionPlannerPanel({
   }
 
   const currentMix = buildCurrentMix(allocation)
+  const targetMix = MIX_ASSET_CLASSES.map(assetClass => ({
+    assetClass,
+    weightPct: allocation?.buckets.find(bucket => bucket.assetClass === assetClass)?.targetWeightPct,
+  }))
   const suggestedSplitBuckets = visibleContributionSplit(contributionPlanQuery.data?.buckets)
   const manualSplitBuckets = visibleContributionSplit(manualContributionPreviewMutation.data?.buckets)
 
@@ -147,8 +173,8 @@ export function ContributionPlannerPanel({
           <p className="mt-2 text-xs text-zinc-400">{t('targets.contributionPlannerAssumption')}</p>
         </div>
 
-        <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={handleContributionPlanSubmit}>
-          <div className="sm:min-w-[220px]">
+        <form className="flex flex-wrap items-end gap-3" onSubmit={handleContributionPlanSubmit}>
+          <div className="min-w-0 flex-auto">
             <label htmlFor={contributionAmountInputId} className={labelClass}>{t('targets.contributionAmount')}</label>
             <div className="relative">
               <input
@@ -157,7 +183,7 @@ export function ContributionPlannerPanel({
                 inputMode="decimal"
                 value={contributionAmountInput}
                 autoFocus={autoFocus}
-                onChange={(event) => setContributionAmountInput(sanitizeMoneyInput(event.target.value))}
+                onChange={(event) => changeAmount(event.target.value)}
               />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-400">
                 {t('targets.contributionCurrency')}
@@ -176,15 +202,15 @@ export function ContributionPlannerPanel({
         {contributionPlannerActionError ? <p className="text-sm text-red-400">{contributionPlannerActionError}</p> : null}
         {contributionPlanQuery.isError ? <p className="text-sm text-red-400">{contributionPlanQuery.error.message}</p> : null}
 
-        {contributionPlanQuery.isLoading ? (
+        {contributionPlanQuery.isFetching ? (
           <p className="text-sm text-zinc-400">{t('targets.calculatingContributionPlan')}</p>
-        ) : contributionPlanQuery.data ? (
+        ) : submittedContributionAmount && submittedAssumptions === assumptions && !contributionPlanQuery.isError && contributionPlanQuery.data ? (
           <div className="space-y-4">
             <ContributionResultCard
               mode="suggested"
               amountPln={contributionPlanQuery.data.amountPln}
               splitBuckets={suggestedSplitBuckets}
-              currentMix={currentMix}
+              currentMix={currentMix} targetMix={targetMix}
               projectedMix={buildProjectedMix(contributionPlanQuery.data.buckets)}
             />
             <div className="flex flex-wrap gap-2">
@@ -198,18 +224,11 @@ export function ContributionPlannerPanel({
               </button>
             </div>
           </div>
-        ) : (
-          <StatePanel
-            eyebrow={t('targets.contributionSuggestedTitle')}
-            title={t('targets.contributionPlannerEmptyTitle')}
-            description={t('targets.contributionPlannerEmptyDescription')}
-            className="border-0 bg-transparent px-0 py-6"
-          />
-        )}
+        ) : null}
       </section>
 
       <section className="rounded-lg border border-zinc-800/50 p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h4 className="text-sm font-semibold text-zinc-100">{t('targets.manualContributionTitle')}</h4>
             <p className="mt-1 text-sm text-zinc-400">{t('targets.manualContributionDescription')}</p>
@@ -231,19 +250,19 @@ export function ContributionPlannerPanel({
                   id={manualEquitiesInputId}
                   label={t('targets.manualContributionEquities')}
                   value={manualEquitiesInput}
-                  onChange={setManualEquitiesInput}
+                  onChange={value => changeManual(setManualEquitiesInput, value)}
                 />
                 <MoneyField
                   id={manualBondsInputId}
                   label={t('targets.manualContributionBonds')}
                   value={manualBondsInput}
-                  onChange={setManualBondsInput}
+                  onChange={value => changeManual(setManualBondsInput, value)}
                 />
                 <MoneyField
                   id={manualCashInputId}
                   label={t('targets.manualContributionCash')}
                   value={manualCashInput}
-                  onChange={setManualCashInput}
+                  onChange={value => changeManual(setManualCashInput, value)}
                 />
               </div>
               <div className="flex flex-wrap gap-2">
@@ -276,12 +295,12 @@ export function ContributionPlannerPanel({
 
             {manualContributionPreviewMutation.isPending ? (
               <p className="text-sm text-zinc-400">{t('targets.manualContributionCalculating')}</p>
-            ) : manualContributionPreviewMutation.data ? (
+            ) : submittedAssumptions === assumptions && manualContributionPreviewMutation.data ? (
               <ContributionResultCard
                 mode="manual"
                 amountPln={manualContributionPreviewMutation.data.amountPln}
                 splitBuckets={manualSplitBuckets}
-                currentMix={currentMix}
+                currentMix={currentMix} targetMix={targetMix}
                 projectedMix={buildProjectedMix(manualContributionPreviewMutation.data.buckets)}
               />
             ) : null}
@@ -297,12 +316,14 @@ function ContributionResultCard({
   amountPln,
   splitBuckets,
   currentMix,
+  targetMix,
   projectedMix,
 }: {
   mode: 'suggested' | 'manual'
   amountPln: string
   splitBuckets: ContributionBucket[]
   currentMix: MixSegment[]
+  targetMix: MixSegment[]
   projectedMix: MixSegment[]
 }) {
   const splitText = splitBuckets
@@ -310,7 +331,7 @@ function ContributionResultCard({
     .join(' · ')
 
   return (
-    <article className="space-y-4 rounded-lg border border-zinc-800/50 bg-zinc-950/40 p-4">
+    <article className="space-y-4">
       <div className="space-y-2">
         <p className="text-sm font-medium text-zinc-100">
           {mode === 'suggested' ? t('targets.resultSuggestedIntro') : t('targets.resultManualIntro')} {splitText}.
@@ -323,80 +344,45 @@ function ContributionResultCard({
         </p>
       </div>
 
-      <MixComparisonCard currentMix={currentMix} projectedMix={projectedMix} />
+      <MixComparisonCard currentMix={currentMix} targetMix={targetMix} projectedMix={projectedMix} />
     </article>
   )
 }
 
 function MixComparisonCard({
   currentMix,
+  targetMix,
   projectedMix,
 }: {
   currentMix: MixSegment[]
+  targetMix: MixSegment[]
   projectedMix: MixSegment[]
 }) {
   return (
-    <div className="space-y-3 rounded-lg border border-zinc-800/60 bg-zinc-900/60 p-4">
+    <div className="space-y-3">
       <h5 className="text-xs font-medium uppercase tracking-[0.2em] text-zinc-400">
         {t('targets.currentVsProjected')}
       </h5>
-      <MixRow label={t('targets.current')} mix={currentMix} />
-      <MixRow label={t('targets.afterContribution')} mix={projectedMix} />
-      <dl className="divide-y divide-zinc-800/60 rounded-lg border border-zinc-800/60 text-xs md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
-        {projectedMix.map((segment) => {
-          const currentWeight = currentMix.find((item) => item.assetClass === segment.assetClass)?.weightPct ?? '0.00'
-          const diff = Number(segment.weightPct) - Number(currentWeight)
-          return (
-            <div
-              key={segment.assetClass}
-              className="flex items-center justify-between gap-3 px-3 py-2 md:flex-col md:items-start md:gap-1"
-            >
-              <dt className="flex items-center gap-2">
-                <span
-                  className={`inline-block h-2 w-2 rounded-full ${mixSegmentColor(segment.assetClass)}`}
-                  aria-hidden="true"
-                />
-                <span className="font-medium text-zinc-300">{labelAssetClass(segment.assetClass)}</span>
-              </dt>
-              <dd className="flex items-baseline gap-2">
-                <span className="text-zinc-400">
-                  {formatPercent(currentWeight, { maximumFractionDigits: 1 })} → {formatPercent(segment.weightPct, { maximumFractionDigits: 1 })}
-                </span>
-                <span className={`font-medium ${diffColor(diff)}`}>
-                  {formatPercent(diff, { signed: true, maximumFractionDigits: 1, suffix: ' pp' })}
-                </span>
-              </dd>
-            </div>
-          )
-        })}
-      </dl>
-    </div>
-  )
-}
-
-function MixRow({
-  label,
-  mix,
-}: {
-  label: string
-  mix: MixSegment[]
-}) {
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">{label}</span>
-        <span className="text-xs text-zinc-400">{formatMixSentence(mix)}</span>
-      </div>
-      <div className="flex h-3 overflow-hidden rounded-full bg-zinc-800">
-        {mix.map((segment) => (
-          <div
-            key={segment.assetClass}
-            className={mixSegmentColor(segment.assetClass)}
-            style={{ width: `${Number(segment.weightPct)}%` }}
-            title={`${labelAssetClass(segment.assetClass)} ${formatPercent(segment.weightPct, { maximumFractionDigits: 1 })}`}
-          />
-        ))}
-      </div>
+      <table className="w-full table-fixed text-right text-xs sm:text-sm">
+        <thead><tr>
+          <th className="text-left">{t('holdings.class')}</th>
+          <th>{t('ui.today')}</th>
+          <th>{t('ui.target')}</th>
+          <th>{t('ui.after')}</th>
+        </tr></thead>
+        <tbody>
+          {projectedMix.map(segment => (
+            <tr key={segment.assetClass} className="border-t border-ui-border">
+              <th className="py-3 text-left font-medium">{labelAssetClass(segment.assetClass)}</th>
+              {[currentMix, targetMix, projectedMix].map((mix, index) => (
+                <td key={index}>
+                  {formatPercent(mix.find(item => item.assetClass === segment.assetClass)?.weightPct, { maximumFractionDigits: 2 })}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -487,7 +473,7 @@ function buildCurrentMix(allocation: PortfolioAllocationSummary | undefined): Mi
 
   return MIX_ASSET_CLASSES.map((assetClass) => ({
     assetClass,
-    weightPct: allocation.buckets.find((bucket) => bucket.assetClass === assetClass)?.currentWeightPct ?? '0.00',
+    weightPct: allocation.buckets.find((bucket) => bucket.assetClass === assetClass)?.currentWeightPct,
   }))
 }
 
@@ -496,7 +482,7 @@ function buildProjectedMix(
 ): MixSegment[] {
   return MIX_ASSET_CLASSES.map((assetClass) => ({
     assetClass,
-    weightPct: buckets.find((bucket) => bucket.assetClass === assetClass)?.projectedWeightPct ?? '0.00',
+    weightPct: buckets.find((bucket) => bucket.assetClass === assetClass)?.projectedWeightPct,
   }))
 }
 
@@ -504,27 +490,4 @@ function formatMixSentence(mix: MixSegment[]) {
   return mix
     .map((segment) => `${formatPercent(segment.weightPct, { maximumFractionDigits: 1 })} ${labelAssetClass(segment.assetClass).toLowerCase()}`)
     .join(' · ')
-}
-
-function mixSegmentColor(assetClass: ContributionBucket['assetClass']) {
-  switch (assetClass) {
-    case 'EQUITIES':
-      return 'bg-blue-500'
-    case 'BONDS':
-      return 'bg-amber-500'
-    case 'CASH':
-      return 'bg-zinc-500'
-    default:
-      return 'bg-zinc-700'
-  }
-}
-
-function diffColor(value: number) {
-  if (value > 0) {
-    return 'text-emerald-400'
-  }
-  if (value < 0) {
-    return 'text-red-400'
-  }
-  return 'text-zinc-400'
 }

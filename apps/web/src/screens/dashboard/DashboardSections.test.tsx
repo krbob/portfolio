@@ -283,7 +283,14 @@ describe('DashboardTargetDriftCard', () => {
       bondsAmountPln: '27753.98',
       cashAmountPln: '0.00',
     })
-    expect(manualPreviewReset).not.toHaveBeenCalled()
+    expect(screen.getByRole('columnheader', { name: 'Today' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Target' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'After contribution' })).toBeVisible()
+    manualPreviewReset.mockClear()
+    fireEvent.change(screen.getByLabelText('Bonds'), { target: { value: '42' } })
+    expect(manualPreviewReset).toHaveBeenCalledOnce()
+    fireEvent.change(screen.getByLabelText('Contribution amount'), { target: { value: '500' } })
+    expect(screen.queryByText('Current vs after contribution')).not.toBeInTheDocument()
   })
 
   it('opens manual mode and clears the entered split', async () => {

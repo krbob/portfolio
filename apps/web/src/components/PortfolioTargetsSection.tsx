@@ -151,52 +151,8 @@ export function PortfolioTargetsSection() {
         {rebalancingSettingsQuery.isError && <p className="text-sm text-red-400">{rebalancingSettingsQuery.error.message}</p>}
       </form>
 
-      <section className="mt-5 rounded-lg border border-zinc-800/50 p-4">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h4 className="text-sm font-semibold text-zinc-100">{t('targets.historyTitle')}</h4>
-            <p className="mt-1 text-sm text-zinc-400">{t('targets.historyDescription')}</p>
-          </div>
-          <Badge variant="default">{targetEventsQuery.data?.length ?? 0}</Badge>
-        </div>
-
-        {targetEventsQuery.isLoading ? <p className="mt-4 text-sm text-zinc-400">{t('targets.loadingHistory')}</p> : null}
-        {targetEventsQuery.isError ? <p className="mt-4 text-sm text-red-400">{targetEventsQuery.error.message}</p> : null}
-
-        {!targetEventsQuery.isLoading && !targetEventsQuery.isError && (targetEventsQuery.data?.length ?? 0) === 0 ? (
-          <p className="mt-4 text-sm text-zinc-400">{t('targets.noHistory')}</p>
-        ) : null}
-
-        {!targetEventsQuery.isLoading && !targetEventsQuery.isError && (targetEventsQuery.data?.length ?? 0) > 0 ? (
-          <div className="mt-4 space-y-3">
-            {targetEventsQuery.data?.map((event) => (
-              <article key={event.id} className="rounded-lg border border-zinc-800/50 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <strong className="text-sm text-zinc-100">{formatAuditEventTitle(event.action)}</strong>
-                    <p className="mt-1 text-sm text-zinc-400">{formatAuditEventMessage(event, language)}</p>
-                  </div>
-                  <span className="text-xs text-zinc-400">{formatDateTime(event.occurredAt)}</span>
-                </div>
-
-                {event.metadata.previousMix || event.metadata.newMix ? (
-                  <dl className="mt-3 grid gap-3 text-sm md:grid-cols-2">
-                    <div>
-                      <dt className="text-zinc-400">{t('targets.previousMix')}</dt>
-                      <dd className="mt-1 text-zinc-100">{formatMixSummary(event.metadata.previousMix)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-zinc-400">{t('targets.newMix')}</dt>
-                      <dd className="mt-1 text-zinc-100">{formatMixSummary(event.metadata.newMix)}</dd>
-                    </div>
-                  </dl>
-                ) : null}
-              </article>
-            ))}
-          </div>
-        ) : null}
-      </section>
-
+      <details className="mt-5">
+        <summary className="cursor-pointer text-ui-action">{t('ui.allocation')} · {t('ui.details')}</summary>
       {allocationQuery.isLoading || rebalancingSettingsQuery.isLoading ? (
         <p className="mt-5 text-sm text-zinc-400">{t('targets.loading')}</p>
       ) : null}
@@ -332,6 +288,54 @@ export function PortfolioTargetsSection() {
           )}
         </>
       ) : null}
+      </details>
+
+      <section className="mt-5 rounded-lg border border-zinc-800/50 p-4">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h4 className="text-sm font-semibold text-zinc-100">{t('targets.historyTitle')}</h4>
+            <p className="mt-1 text-sm text-zinc-400">{t('targets.historyDescription')}</p>
+          </div>
+          <Badge variant="default">{targetEventsQuery.data?.length ?? 0}</Badge>
+        </div>
+
+        {targetEventsQuery.isLoading ? <p className="mt-4 text-sm text-zinc-400">{t('targets.loadingHistory')}</p> : null}
+        {targetEventsQuery.isError ? <p className="mt-4 text-sm text-red-400">{targetEventsQuery.error.message}</p> : null}
+
+        {!targetEventsQuery.isLoading && !targetEventsQuery.isError && (targetEventsQuery.data?.length ?? 0) === 0 ? (
+          <p className="mt-4 text-sm text-zinc-400">{t('targets.noHistory')}</p>
+        ) : null}
+
+        {!targetEventsQuery.isLoading && !targetEventsQuery.isError && (targetEventsQuery.data?.length ?? 0) > 0 ? (
+          <div className="mt-4 space-y-3">
+            {targetEventsQuery.data?.map((event) => (
+              <article key={event.id} className="rounded-lg border border-zinc-800/50 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <strong className="text-sm text-zinc-100">{formatAuditEventTitle(event.action)}</strong>
+                    <p className="mt-1 text-sm text-zinc-400">{formatAuditEventMessage(event, language)}</p>
+                  </div>
+                  <span className="text-xs text-zinc-400">{formatDateTime(event.occurredAt)}</span>
+                </div>
+
+                {event.metadata.previousMix || event.metadata.newMix ? (
+                  <dl className="mt-3 grid gap-3 text-sm md:grid-cols-2">
+                    <div>
+                      <dt className="text-zinc-400">{t('targets.previousMix')}</dt>
+                      <dd className="mt-1 text-zinc-100">{formatMixSummary(event.metadata.previousMix)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-zinc-400">{t('targets.newMix')}</dt>
+                      <dd className="mt-1 text-zinc-100">{formatMixSummary(event.metadata.newMix)}</dd>
+                    </div>
+                  </dl>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
     </Card>
   )
 }

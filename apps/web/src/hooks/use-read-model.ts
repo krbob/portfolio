@@ -116,6 +116,8 @@ export function usePortfolioContributionPlan(
     queryKey: ['portfolio-allocation-contribution-plan', amountPln ?? '', revision, equitiesTargetWeightPct ?? 'BASE'],
     queryFn: () => fetchPortfolioContributionPlan(amountPln ?? '', { equitiesTargetWeightPct }),
     enabled: amountPln != null,
+    staleTime: 0,
+    placeholderData: undefined,
   })
 }
 
