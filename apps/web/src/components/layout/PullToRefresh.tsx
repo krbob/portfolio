@@ -7,7 +7,7 @@ import { useToast } from '../../hooks/use-toast'
 import { t } from '../../lib/messages'
 
 const THRESHOLD = 80
-const EXCLUDED = 'input, textarea, select, button, a, [contenteditable], [role="dialog"], [role="slider"], canvas, [data-no-pull]'
+const EXCLUDED = 'form, summary, input, textarea, select, button, a, [contenteditable], [role="dialog"], [role="slider"], canvas, [data-no-pull]'
 
 function canPull(main: HTMLElement, target: EventTarget | null) {
   if (!(target instanceof Element) || target.closest(EXCLUDED)) return false

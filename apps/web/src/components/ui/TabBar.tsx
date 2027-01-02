@@ -60,7 +60,7 @@ export function TabBar<T extends string>({
   return (
     <div
       ref={containerRef}
-      className="relative mb-6 flex max-w-full gap-0 overflow-x-auto overscroll-x-contain border-b border-zinc-800 [-webkit-overflow-scrolling:touch]"
+      className="relative mb-3 flex max-w-full gap-0 overflow-x-auto overscroll-x-contain border-b border-zinc-800 [-webkit-overflow-scrolling:touch]"
       role="tablist"
       aria-label={ariaLabel}
       aria-orientation="horizontal"
@@ -92,7 +92,7 @@ export function TabBar<T extends string>({
       <span
         className={clsx(
           'absolute bottom-0 h-0.5 rounded-full bg-blue-500',
-          hasInitialized.current && 'transition-[left,width] duration-250 ease-out',
+          hasInitialized.current && 'transition-[left,width] duration-200 ease-out',
         )}
         style={{ left: indicator.left, width: indicator.width }}
       />

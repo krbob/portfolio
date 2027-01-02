@@ -69,7 +69,7 @@ describe('withdrawal planner route', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Strategia portfela' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Wypłaty' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: 'Wypłaty' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('heading', { name: 'Plan wypłaty' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Konta i bufory podatkowe' })).toBeInTheDocument()
   })

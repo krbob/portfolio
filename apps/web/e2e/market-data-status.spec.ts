@@ -53,6 +53,7 @@ test('renders generated Stock provenance as an accessible responsive status bar'
 
   await page.goto('/')
 
+  await page.getByRole('button', { name: /aktualność danych|data freshness/i }).click()
   const statusBar = page.getByRole('region', { name: /status danych rynkowych|market data status/i })
   await expect(statusBar).toBeVisible()
   await expect(statusBar).toContainText('Yahoo Finance')

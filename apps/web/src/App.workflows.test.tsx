@@ -1075,10 +1075,10 @@ describe('App', () => {
     fireEvent.click(navigationOpener)
 
     const navigationDialog = await screen.findByRole('dialog', { name: /navigation/i })
-    const closeNavigationButton = screen.getByRole('button', { name: /close navigation/i })
+    const closeNavigationButton = screen.getByRole('button', { name: /^close$/i })
     await waitFor(() => expect(closeNavigationButton).toHaveFocus())
-    expect(document.querySelector('main')).toHaveAttribute('inert')
-    expect(document.querySelector('main')).toHaveAttribute('aria-hidden', 'true')
+    expect(document.querySelector('main')?.closest('[inert]')).toHaveAttribute('inert')
+    expect(document.querySelector('main')?.closest('[inert]')).toHaveAttribute('aria-hidden', 'true')
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
     expect(navigationDialog).toContainElement(document.activeElement as HTMLElement)
     expect(closeNavigationButton).not.toHaveFocus()
@@ -1089,10 +1089,11 @@ describe('App', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(navigationOpener).toHaveFocus()
 
-    await waitFor(() => {
-      expect(document.getElementById('mobile-navigation')).toHaveClass('-translate-x-full')
-    })
-
+    fireEvent.click(navigationOpener)
+    await screen.findByRole('dialog', { name: /navigation/i })
+    fireEvent.resize(window)
+    expect(document.querySelector('main')?.closest('[inert]')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: /navigation/i })).not.toBeInTheDocument()
     })
@@ -1816,7 +1817,7 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByRole('heading', { name: /portfolio|portfel/i, level: 2 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /portfolio|portfel/i, level: 1 })).toBeInTheDocument()
 
     // Default sort is by value descending: Alpha (1100) before Beta (900)
     const alphaCells = await screen.findAllByText(/^Alpha$/)

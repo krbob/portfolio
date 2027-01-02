@@ -1,15 +1,6 @@
 import type { ReactNode } from 'react'
 
-interface PageHeaderProps {
-  title: string
-  children?: ReactNode
-}
-
-export function PageHeader({ title, children }: PageHeaderProps) {
-  return (
-    <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-2xl font-bold tracking-tight text-zinc-50">{title}</h2>
-      {children && <div className="flex items-center gap-3">{children}</div>}
-    </div>
-  )
+// Layout owns the document heading. Screens can supply contextual actions.
+export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+  return children ? <div role="group" aria-label={title} className="flex flex-wrap items-center gap-3">{children}</div> : null
 }
