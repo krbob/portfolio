@@ -189,6 +189,10 @@ describe('App', () => {
     expect(screen.queryByLabelText(/^settlement date$/i)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByText(/fees, taxes, settlement and notes/i))
+    const fee = screen.getByLabelText(/^fee amount$/i)
+    fireEvent.change(fee, { target: { value: '12' } })
+    fireEvent.change(fee, { target: { value: '' } })
+    expect(fee.closest('details')).toHaveAttribute('open')
     fireEvent.click(screen.getByRole('button', { name: /set another date/i }))
 
     const settlementDateInput = await screen.findByLabelText(/^settlement date$/i)
