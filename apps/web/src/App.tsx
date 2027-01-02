@@ -65,7 +65,7 @@ export function App() {
               <Route path={appRoutes.portfolio.accounts} element={<PortfolioScreen />} />
               <Route path={appRoutes.performance} element={<PerformanceScreen />} />
               <Route path={appRoutes.transactions} element={<TransactionsScreen />} />
-              <Route path={appRoutes.strategy.base} element={<Navigate to={appRoutes.strategy.instruments} replace />} />
+              <Route path={appRoutes.strategy.base} element={<StrategyScreen />} />
               <Route path={appRoutes.strategy.instruments} element={<StrategyScreen />} />
               <Route path={appRoutes.strategy.targets} element={<StrategyScreen />} />
               <Route path={appRoutes.strategy.benchmarks} element={<StrategyScreen />} />

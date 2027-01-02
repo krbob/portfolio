@@ -62,7 +62,7 @@ describe('PortfolioBenchmarkSettingsSection', () => {
     expect(await screen.findByRole('heading', {
       name: 'Harmonogram globalnego benchmarku akcyjnego',
     })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Globalny benchmark akcyjny' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Globalny benchmark akcyjny' })).toBeInTheDocument()
     expect(screen.getByText('Od początku')).toBeInTheDocument()
     expect(screen.getAllByLabelText(/^Obowiązuje od/)).toHaveLength(1)
     expect(screen.getAllByLabelText(/^Symbol benchmarku akcyjnego/)).toHaveLength(2)

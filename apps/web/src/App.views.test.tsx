@@ -386,7 +386,7 @@ describe('App', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/strategy']}>
+      <MemoryRouter initialEntries={['/strategy/instruments']}>
         <QueryClientProvider client={queryClient}>
           <App />
         </QueryClientProvider>
@@ -517,7 +517,7 @@ describe('App', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/strategy']}>
+      <MemoryRouter initialEntries={['/strategy/instruments']}>
         <QueryClientProvider client={queryClient}>
           <App />
         </QueryClientProvider>
@@ -721,7 +721,7 @@ describe('App', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/strategy']}>
+      <MemoryRouter initialEntries={['/strategy/instruments']}>
         <QueryClientProvider client={queryClient}>
           <App />
         </QueryClientProvider>
@@ -882,7 +882,7 @@ describe('App', () => {
     })
 
     const view = render(
-      <MemoryRouter initialEntries={['/strategy']}>
+      <MemoryRouter initialEntries={['/strategy/instruments']}>
         <QueryClientProvider client={queryClient}>
           <App />
         </QueryClientProvider>
@@ -916,7 +916,7 @@ describe('App', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/strategy']}>
+      <MemoryRouter initialEntries={['/strategy/instruments']}>
         <QueryClientProvider client={persistedQueryClient}>
           <App />
         </QueryClientProvider>

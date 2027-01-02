@@ -1,4 +1,5 @@
 export const investingMessages = {
+  'ui.simulation': { pl: 'Symulacja nie zapisuje transakcji.', en: 'This simulation does not record transactions.' },
   'ui.benchPln': { pl: 'Nominalny TWR benchmarku (PLN)', en: 'Nominal benchmark TWR (PLN)' },
   'ui.editAccount': { pl: 'Edytuj konto', en: 'Edit account' },
   'ui.noQuotes': { pl: 'Wycena niedostępna. Możesz edytować katalog.', en: 'Valuation unavailable. You can still edit the catalog.' },

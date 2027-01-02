@@ -10,7 +10,7 @@ models backed by SQLite.
 
 - accounts, instruments, transactions, effective-dated allocation schedules and reusable CSV import profiles
 - scheduled transactions that appear in the journal immediately and affect the portfolio on their trade date (UTC)
-- holdings, allocation drift and contribution-first rebalancing guidance
+- allocation drift, contribution simulations comparing current, target and projected weights, and effective-dated allocation policy
 - read-only withdrawal previews with explicit account priority and user-supplied tax buffers
 - daily history and performance in PLN, USD and gold
 - MWRR and TWR for the whole portfolio, equities or bonds in PLN and USD, including YTD from the previous year-end close

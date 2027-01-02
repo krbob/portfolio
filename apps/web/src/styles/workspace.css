@@ -254,3 +254,8 @@ select, input, textarea { max-width: 100%; }
   .journal-tools > a { min-height: 44px; }
   .journal-list td:nth-child(4) { grid-row: 3; grid-column: span 2; color: var(--ui-color-text-secondary); }
 }
+
+.strategy-overview { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@container workspace (min-width: 960px) {
+  .strategy-overview:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+}

@@ -153,7 +153,6 @@ function WithdrawalPlanCard({
   return (
     <Card as="section" id="withdrawals">
       <SectionHeader
-        eyebrow={t('withdrawals.eyebrow')}
         title={t('withdrawals.title')}
         description={t('withdrawals.description')}
       />
