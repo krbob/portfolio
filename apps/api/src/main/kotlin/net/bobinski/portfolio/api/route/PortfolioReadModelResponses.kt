@@ -59,7 +59,10 @@ data class PortfolioOverviewResponse(
     val previousCloseComplete: Boolean? = null,
     val dailyChangePln: String? = null,
     val dailyChangePct: String? = null,
-    val valuationSnapshot: ValuationSnapshotResponse? = null
+    val valuationSnapshot: ValuationSnapshotResponse? = null,
+    val costBasisComplete: Boolean? = null,
+    val cashBalanceComplete: Boolean? = null,
+    val netContributionsComplete: Boolean? = null
 )
 
 @Serializable
@@ -91,7 +94,8 @@ data class HoldingResponse(
     val valuationStatus: String,
     val valuationIssue: String?,
     val transactionCount: Int,
-    val edoLots: List<HoldingEdoLotResponse> = emptyList()
+    val edoLots: List<HoldingEdoLotResponse> = emptyList(),
+    val costBasisComplete: Boolean? = null
 )
 
 @Serializable
@@ -106,7 +110,8 @@ data class HoldingEdoLotResponse(
     val valuedAt: String?,
     val valuationStatus: String,
     val valuationIssue: String?,
-    val currentRatePercent: String? = null
+    val currentRatePercent: String? = null,
+    val costBasisComplete: Boolean? = null
 )
 
 @Serializable
@@ -129,14 +134,18 @@ data class PortfolioAccountResponse(
     val portfolioWeightPct: String,
     val activeHoldingCount: Int,
     val valuedHoldingCount: Int,
-    val valuationIssueCount: Int
+    val valuationIssueCount: Int,
+    val costBasisComplete: Boolean? = null,
+    val cashBalanceComplete: Boolean? = null,
+    val netContributionsComplete: Boolean? = null
 )
 
 @Serializable
 data class CurrencyAmountResponse(
     val currency: String,
     val amount: String,
-    val bookValuePln: String
+    val bookValuePln: String,
+    val conversionComplete: Boolean? = null
 )
 
 @Serializable
@@ -197,7 +206,8 @@ data class PortfolioReturnsResponse(
     val periods: List<PortfolioReturnPeriodResponse>,
     val rollingReturns: List<RollingReturnWindowResponse>,
     val drawdowns: PortfolioDrawdownsResponse,
-    val scope: String = "ALL"
+    val scope: String = "ALL",
+    val returnInputsComplete: Boolean? = null
 )
 
 @Serializable
@@ -413,6 +423,9 @@ data class BenchmarkStatusResponse(
 )
 
 internal fun PortfolioOverview.toResponse(): PortfolioOverviewResponse = PortfolioOverviewResponse(
+    costBasisComplete = costBasisComplete,
+    cashBalanceComplete = cashBalanceComplete,
+    netContributionsComplete = netContributionsComplete,
     asOf = asOf.toString(),
     valuationState = valuationState.name,
     totalBookValuePln = totalBookValuePln.toPlainString(),
@@ -445,6 +458,7 @@ internal fun PortfolioOverview.toResponse(): PortfolioOverviewResponse = Portfol
 )
 
 internal fun HoldingSnapshot.toResponse(): HoldingResponse = HoldingResponse(
+    costBasisComplete = costBasisComplete,
     accountId = accountId.toString(),
     accountName = accountName,
     instrumentId = instrumentId.toString(),
@@ -466,6 +480,7 @@ internal fun HoldingSnapshot.toResponse(): HoldingResponse = HoldingResponse(
     transactionCount = transactionCount,
     edoLots = edoLots.map { lot ->
         HoldingEdoLotResponse(
+            costBasisComplete = lot.costBasisComplete,
             purchaseDate = lot.purchaseDate.toString(),
             quantity = lot.quantity.toPlainString(),
             costBasisPln = lot.costBasisPln.toPlainString(),
@@ -482,6 +497,9 @@ internal fun HoldingSnapshot.toResponse(): HoldingResponse = HoldingResponse(
 )
 
 internal fun PortfolioAccountSummary.toResponse(): PortfolioAccountResponse = PortfolioAccountResponse(
+    costBasisComplete = costBasisComplete,
+    cashBalanceComplete = cashBalanceComplete,
+    netContributionsComplete = netContributionsComplete,
     accountId = accountId.toString(),
     accountName = accountName,
     institution = institution,
@@ -504,6 +522,7 @@ internal fun PortfolioAccountSummary.toResponse(): PortfolioAccountResponse = Po
 )
 
 internal fun CurrencyAmountSnapshot.toResponse(): CurrencyAmountResponse = CurrencyAmountResponse(
+    conversionComplete = conversionComplete,
     currency = currency,
     amount = amount.toPlainString(),
     bookValuePln = bookValuePln.toPlainString()
@@ -559,6 +578,7 @@ internal fun PortfolioDailyHistoryPoint.toResponse(): PortfolioDailyHistoryPoint
 )
 
 internal fun PortfolioReturns.toResponse(): PortfolioReturnsResponse = PortfolioReturnsResponse(
+    returnInputsComplete = returnInputsComplete,
     scope = scope.name,
     asOf = asOf.toString(),
     periods = periods.map { it.toResponse() },

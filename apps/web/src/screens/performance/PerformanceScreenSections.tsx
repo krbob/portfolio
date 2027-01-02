@@ -17,6 +17,7 @@ import { formatCurrencyPln, formatDate, formatNumber, formatPercent, formatSigne
 import { getActiveUiLanguage, useI18n, type UiLanguage } from '../../lib/i18n'
 import { translateBenchmarkLabel } from '../../lib/labels'
 import { formatMessage, t } from '../../lib/messages'
+import { periodAvailable } from '../../lib/valuation'
 import { card, td, tdRight, th, thRight, tr } from '../../lib/styles'
 
 export type Period = 'YTD' | '1Y' | '3Y' | '5Y' | 'MAX'
@@ -27,6 +28,7 @@ export const PERIODS: Period[] = ['YTD', '1Y', '3Y', '5Y', 'MAX']
 export function ChartsTab({
   scope = 'ALL',
   historyQuery,
+  returnsDisplayAvailable,
   points,
   tab,
   unit,
@@ -37,6 +39,7 @@ export function ChartsTab({
 }: {
   scope?: PortfolioPerformanceScope
   historyQuery: ReturnType<typeof usePortfolioDailyHistory>
+  returnsDisplayAvailable: boolean
   points: PortfolioDailyHistoryPoint[]
   tab: Tab
   unit: Unit
@@ -75,11 +78,24 @@ export function ChartsTab({
     )
   }
 
+  if (historyQuery.data?.missingFxTransactions || (!returnsDisplayAvailable && (tab === 'returns' || tab === 'benchmarks'))) {
+    // ReturnsTab owns the explanation on the returns screen.
+    if (tab === 'returns') return null
+    return <StatePanel
+      eyebrow={t('performanceSections.returnsEmptyEyebrow')}
+      title={t('performanceSections.returnsUnavailableTitle')}
+      description={t(historyQuery.data?.missingFxTransactions ? 'ui.missingRate' : 'performanceSections.returnsUnavailableDescription')}
+    />
+  }
+
   const isRefreshing = historyQuery.isFetching && !historyQuery.isLoading
 
   return (
     <div className="space-y-4">
       <InlineRefreshIndicator active={isRefreshing} />
+      {!returnsDisplayAvailable && <p className="text-sm text-ui-highlight">
+        {t(historyQuery.data?.valuationState === 'BOOK_ONLY' ? 'ui.book' : 'ui.partial')}
+      </p>}
       {tab === 'returns' && <div className={card}>
         <PortfolioPerformanceChart
           points={points}
@@ -170,31 +186,28 @@ export function ReturnsTab({
   }
 
   const selectedPeriod = findSelectedReturnPeriod(data.periods, period)
-  const selectedBenchmarkPeriod = selectedPeriod?.benchmarks.length ? selectedPeriod : null
+  const available = periodAvailable(returnsDisplayAvailable, selectedPeriod)
+  const skippedFx = selectedPeriod?.breakdown?.skippedFxTransactionCount
   const isReal = returnsMode === 'real'
 
   return (
     <div className="space-y-4">
-      {!returnsDisplayAvailable ? (
+      {!available ? (
         <StatePanel
           eyebrow={t('performanceSections.returnsEmptyEyebrow')}
           title={t('performanceSections.returnsUnavailableTitle')}
-          description={t('performanceSections.returnsUnavailableDescription')}
+          description={skippedFx
+            ? formatMessage(t('performanceSections.skippedFxTransactions'), { count: formatNumber(skippedFx, { maximumFractionDigits: 0 }) })
+            : t('performanceSections.returnsUnavailableDescription')}
         />
       ) : null}
 
-      {selectedPeriod ? (
-        <ReturnsBreakdownCard
-          scope={scope}
-          period={selectedPeriod}
-          returnsDisplayAvailable={returnsDisplayAvailable}
-        />
-      ) : null}
+      {available && selectedPeriod && <ReturnsBreakdownCard scope={scope} period={selectedPeriod} />}
 
-      <RollingReturnsAndDrawdownsCard
+      {available && <RollingReturnsAndDrawdownsCard
         returns={data}
         returnsDisplayAvailable={returnsDisplayAvailable}
-      />
+      />}
 
       <div className="flex items-center justify-between gap-3">
         <SegmentedControl
@@ -234,6 +247,7 @@ export function ReturnsTab({
           </thead>
           <tbody>
             {data.periods.map((p) => {
+              const rowAvailable = periodAvailable(returnsDisplayAvailable, p)
               const pln = isReal ? p.realPln : p.nominalPln
               const usd = isReal ? p.realUsd : p.nominalUsd
               return (
@@ -250,16 +264,16 @@ export function ReturnsTab({
                     )}
                   </td>
                   <td data-label="PLN MWRR" className={tdRight}>
-                    <ReturnValue value={pln?.moneyWeightedReturn} available={returnsDisplayAvailable} />
+                    <ReturnValue value={pln?.moneyWeightedReturn} available={rowAvailable} />
                     {isReal && <RealReturnCoverage periodKey={p.key} from={p.inflationFrom} until={p.inflationUntil} />}
                   </td>
                   <td data-label="PLN TWR" className={tdRight}>
-                    <ReturnValue value={pln?.timeWeightedReturn} available={returnsDisplayAvailable} />
+                    <ReturnValue value={pln?.timeWeightedReturn} available={rowAvailable} />
                   </td>
                   <td data-label="USD MWRR" className={tdRight}>
-                    <ReturnValue value={usd?.moneyWeightedReturn} available={returnsDisplayAvailable} />
+                    <ReturnValue value={usd?.moneyWeightedReturn} available={rowAvailable} />
                     {isReal && <RealReturnCoverage periodKey={p.key} from={p.usdInflationFrom} until={p.usdInflationUntil} />}
-                    {isReal && returnsDisplayAvailable && !usd && (
+                    {isReal && rowAvailable && !usd && (
                       <p className="mt-1 text-xs text-zinc-400">
                         {p.usdInflationMissingMonth
                           ? formatMessage(t('performanceSections.usCpiMissingMonth'), { month: formatYearMonth(p.usdInflationMissingMonth) })
@@ -271,10 +285,10 @@ export function ReturnsTab({
                     )}
                   </td>
                   <td data-label="USD TWR" className={tdRight}>
-                    <ReturnValue value={usd?.timeWeightedReturn} available={returnsDisplayAvailable} />
+                    <ReturnValue value={usd?.timeWeightedReturn} available={rowAvailable} />
                   </td>
                   <td data-label={t('performanceSections.annualizedPln')} className={tdRight}>
-                    <ReturnValue value={pln?.annualizedMoneyWeightedReturn} available={returnsDisplayAvailable} />
+                    <ReturnValue value={pln?.annualizedMoneyWeightedReturn} available={rowAvailable} />
                   </td>
                   {!isReal && <td data-label={t('performanceSections.days')} className={`${tdRight} text-zinc-400`}>{p.dayCount}</td>}
                 </tr>
@@ -284,7 +298,7 @@ export function ReturnsTab({
         </table>
       </div>
 
-      <BenchmarkGaps selectedBenchmarkPeriod={selectedBenchmarkPeriod} returnsDisplayAvailable={returnsDisplayAvailable} />
+      <BenchmarkGaps selectedBenchmarkPeriod={selectedPeriod} returnsDisplayAvailable={available} />
     </div>
   )
 }
@@ -293,7 +307,7 @@ export function BenchmarkGaps({ selectedBenchmarkPeriod, returnsDisplayAvailable
   selectedBenchmarkPeriod?: PortfolioReturnPeriod | null
   returnsDisplayAvailable: boolean
 }) {
-  if (!selectedBenchmarkPeriod?.benchmarks.length) return null
+  if (!returnsDisplayAvailable || !selectedBenchmarkPeriod?.benchmarks.length) return null
   return (
         <div key={selectedBenchmarkPeriod.key} className={`${card} animate-fade-in`}>
           <div className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -445,26 +459,18 @@ function benchmarkStatusLabel(status: BenchmarkComparison['status']) {
   }
 }
 
-function ReturnsBreakdownCard({
-  scope,
-  period,
-  returnsDisplayAvailable,
-}: {
+function ReturnsBreakdownCard({ scope, period }: {
   scope: PortfolioPerformanceScope
   period: PortfolioReturnPeriod
-  returnsDisplayAvailable: boolean
 }) {
   const breakdown = period.breakdown
-  const skippedFxTransactionCount = breakdown?.skippedFxTransactionCount ?? 0
 
   return (
     <div className={card}>
       <div className="mb-4">
         <h3 className="text-sm font-semibold text-zinc-200">{t('performanceSections.valueBridge')}</h3>
         <p className="mt-1 text-sm text-zinc-400">
-          {returnsDisplayAvailable
-            ? formatMessage(t('performanceSections.bridgeAvailableDetail'), { label: period.label })
-            : formatMessage(t('performanceSections.bridgeUnavailableDetail'), { label: period.label })}
+          {formatMessage(t('performanceSections.bridgeAvailableDetail'), { label: period.label })}
         </p>
       </div>
 
@@ -521,13 +527,6 @@ function ReturnsBreakdownCard({
               tone="neutral"
             />
           </div>
-          {skippedFxTransactionCount > 0 ? (
-            <p className="mt-3 rounded-lg border border-amber-900/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-100">
-              {formatMessage(t('performanceSections.skippedFxTransactions'), {
-                count: formatNumber(skippedFxTransactionCount, { maximumFractionDigits: 0 }),
-              })}
-            </p>
-          ) : null}
         </>
       ) : (
         <StatePanel

@@ -487,6 +487,16 @@ class PortfolioReadModelServiceTest {
         val accountSummary = fixture.service.accounts().single()
 
         assertEquals(6, overview.missingFxTransactions)
+        assertEquals(false, overview.costBasisComplete)
+        assertEquals(false, overview.cashBalanceComplete)
+        assertEquals(false, overview.netContributionsComplete)
+        assertEquals(false, accountSummary.costBasisComplete)
+        assertEquals(false, accountSummary.cashBalanceComplete)
+        assertEquals(false, accountSummary.netContributionsComplete)
+        assertEquals(false, holding.costBasisComplete)
+        assertNull(holding.unrealizedGainPln)
+        assertEquals("USD", accountSummary.cashBalances.single().currency)
+        assertEquals(0, accountSummary.cashBalances.single().amount.compareTo(BigDecimal("270")))
         assertEquals(ValuationState.PARTIALLY_VALUED, overview.valuationState)
         assertEquals(1, overview.activeHoldingCount)
         assertEquals(1, overview.valuedHoldingCount)
@@ -496,6 +506,56 @@ class PortfolioReadModelServiceTest {
         assertEquals(BigDecimal("214395.00"), holding.currentValuePln)
         assertTrue(holding.valuationIssue?.contains("unavailable for 3 holding transaction(s)") == true)
         assertEquals(ValuationState.PARTIALLY_VALUED, accountSummary.valuationState)
+    }
+
+    @Test
+    fun `unconverted cash remains native and does not invalidate another account`() = runBlocking {
+        val fixture = portfolioFixture()
+        val reserve = account(id = UUID.randomUUID(), name = "Reserve")
+        fixture.accountRepository.save(account(baseCurrency = "USD"))
+        fixture.accountRepository.save(reserve)
+        fixture.transactionRepository.save(depositTransaction(grossAmount = "100", currency = "USD"))
+        fixture.transactionRepository.save(depositTransaction(accountId = reserve.id))
+
+        val accounts = fixture.service.accounts().associateBy { it.accountId }
+        val foreign = accounts.getValue(ACCOUNT_ID)
+        assertEquals(false, foreign.cashBalanceComplete)
+        assertEquals(false, foreign.netContributionsComplete)
+        assertEquals(true, foreign.costBasisComplete)
+        assertEquals(false, foreign.cashBalances.single().conversionComplete)
+        assertEquals(0, foreign.cashBalances.single().amount.compareTo(BigDecimal("100")))
+        assertEquals(true, accounts.getValue(reserve.id).cashBalanceComplete)
+        assertEquals(true, accounts.getValue(reserve.id).netContributionsComplete)
+        val overview = fixture.service.overview()
+        assertEquals(false, overview.cashBalanceComplete)
+        assertEquals(true, overview.cashBalances.single { it.currency == "PLN" }.conversionComplete)
+        assertNull(overview.dailyChangePln)
+    }
+
+    @Test
+    fun `missing purchase FX taints cost until the position closes but leaves converted deposits intact`() = runBlocking {
+        val fixture = portfolioFixture()
+        val stock = etfInstrument("VWRA", "VWRA.L", "USD")
+        fixture.accountRepository.save(account())
+        fixture.instrumentRepository.save(stock)
+        fixture.transactionRepository.save(depositTransaction())
+        val buy = buyTransaction(instrumentId = stock.id, quantity = "2", grossAmount = "200", feeAmount = "0", currency = "USD")
+        fixture.transactionRepository.save(buy)
+        val sale = buy.copy(
+            id = UUID.randomUUID(), tradeDate = buy.tradeDate.plusDays(1), settlementDate = null, type = TransactionType.SELL,
+            quantity = BigDecimal.ONE, grossAmount = BigDecimal("100"), fxRateToPln = BigDecimal("4")
+        )
+        fixture.transactionRepository.save(sale)
+        assertEquals(false, fixture.service.holdings().single().costBasisComplete)
+        assertEquals(true, fixture.service.overview().netContributionsComplete)
+        fixture.transactionRepository.save(sale.copy(id = UUID.randomUUID(), tradeDate = sale.tradeDate.plusDays(1)))
+        fixture.transactionRepository.save(buy.copy(
+            id = UUID.randomUUID(), tradeDate = buy.tradeDate.plusDays(3), settlementDate = null, fxRateToPln = BigDecimal("4")
+        ))
+        val reopened = fixture.service.holdings().single()
+        assertEquals(true, reopened.costBasisComplete)
+        assertEquals(BigDecimal("800.00"), reopened.costBasisPln)
+        assertEquals(false, fixture.service.overview().cashBalanceComplete)
     }
 
     @Test

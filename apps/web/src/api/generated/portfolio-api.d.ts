@@ -1328,6 +1328,7 @@ export interface components {
             currency: string;
             amount: string;
             bookValuePln: string;
+            conversionComplete?: boolean | null;
         };
         /** ValuationSnapshotResponse */
         ValuationSnapshotResponse: {
@@ -1368,6 +1369,9 @@ export interface components {
             dailyChangePln?: string | null;
             dailyChangePct?: string | null;
             valuationSnapshot?: components["schemas"]["ValuationSnapshotResponse"];
+            costBasisComplete?: boolean | null;
+            cashBalanceComplete?: boolean | null;
+            netContributionsComplete?: boolean | null;
         };
         /** HoldingEdoLotResponse */
         HoldingEdoLotResponse: {
@@ -1382,6 +1386,7 @@ export interface components {
             valuationStatus: string;
             valuationIssue?: string | null;
             currentRatePercent?: string | null;
+            costBasisComplete?: boolean | null;
         };
         /** HoldingResponse */
         HoldingResponse: {
@@ -1405,6 +1410,7 @@ export interface components {
             valuationIssue?: string | null;
             transactionCount: number;
             edoLots?: components["schemas"]["HoldingEdoLotResponse"][];
+            costBasisComplete?: boolean | null;
         };
         /** PortfolioAccountResponse */
         PortfolioAccountResponse: {
@@ -1427,6 +1433,9 @@ export interface components {
             activeHoldingCount: number;
             valuedHoldingCount: number;
             valuationIssueCount: number;
+            costBasisComplete?: boolean | null;
+            cashBalanceComplete?: boolean | null;
+            netContributionsComplete?: boolean | null;
         };
         /** BenchmarkStatusResponse */
         BenchmarkStatusResponse: {
@@ -1611,6 +1620,7 @@ export interface components {
             rollingReturns: components["schemas"]["RollingReturnWindowResponse"][];
             drawdowns: components["schemas"]["PortfolioDrawdownsResponse"];
             scope?: string;
+            returnInputsComplete?: boolean | null;
         };
         /** PortfolioContributionPlanTargetMixResponse */
         PortfolioContributionPlanTargetMixResponse: {

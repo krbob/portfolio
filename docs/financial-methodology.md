@@ -57,6 +57,14 @@ Missing FX must not remove native cash or instrument quantities from the ledger.
 cost/value fields become incomplete and the read model is marked partially valued. A partial result
 must not silently replace a compatible last-known-good analytical snapshot.
 
+Cash, external flows and acquisition costs carry separate completeness indicators. When a
+transaction lacks a PLN conversion, balances retain amounts by original currency. A missing
+purchase rate makes the remaining average cost and unrealized gain unavailable through partial
+sales. Closing and reopening the position starts a new cost basis. EDO costs follow the
+remaining FIFO lots. Available market prices and quantities remain visible. Legacy numeric
+totals can contain only the converted portion, so consumers should check completeness before
+displaying them.
+
 ## Currency basis
 
 PLN is the accounting and allocation base. Historical USD views use the USD/PLN series applicable
@@ -89,6 +97,14 @@ one exists rather than treating that move as an investment return.
 
 Calendar gaps such as weekends are expected. A missing requested range, missing FX conversion or
 unvalued holding is a data-quality issue and can make a currency view or return metric unavailable.
+
+Dashboard and Performance use the inclusive dates from the selected API period, including
+the previous December close for YTD and February 28 when a leap-day anniversary falls in a
+non-leap year. Return charts, comparisons, tables and breakdowns share one availability check.
+It requires market-backed history for the selected scope, all active holdings valued and no
+missing transaction conversions, skipped FX or unsupported corrections. Delayed market data
+keeps its freshness indication. Unavailable benchmark or inflation references do not by
+themselves invalidate nominal portfolio returns in PLN.
 
 ## Performance by asset class
 

@@ -744,6 +744,7 @@ class PortfolioReturnsServiceTest {
         assertBigDecimalValue("-15.00", breakdown.taxesPln)
         assertBigDecimalValue("0.00", breakdown.marketAndFxPln)
         assertBigDecimalValue("75.00", breakdown.netInvestmentResultPln)
+        assertEquals(true, returns.returnInputsComplete)
         assertEquals(0, breakdown.skippedFxTransactionCount)
     }
 
@@ -778,6 +779,7 @@ class PortfolioReturnsServiceTest {
 
         assertBigDecimalValue("1000.00", breakdown.netExternalFlowsPln)
         assertBigDecimalValue("0.00", breakdown.interestAndCouponsPln)
+        assertEquals(false, returns.returnInputsComplete)
         assertEquals(1, breakdown.skippedFxTransactionCount)
     }
 

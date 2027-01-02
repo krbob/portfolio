@@ -278,7 +278,7 @@ export const portfolioMessages = {
   'performanceSections.returnsEmptyTitle': { pl: 'Brak wyliczonych okresów zwrotu', en: 'No return periods calculated yet' },
   'performanceSections.returnsEmptyDescription': { pl: 'Okresy zwrotu pojawią się, gdy Portfolio będzie miało wystarczającą historię i przepływy zewnętrzne.', en: 'Return periods appear after Portfolio has enough history and external cash-flow data to evaluate.' },
   'performanceSections.returnsUnavailableTitle': { pl: 'Zwroty są chwilowo niewiarygodne', en: 'Returns are temporarily unavailable' },
-  'performanceSections.returnsUnavailableDescription': { pl: 'Historia portfela nie ma obecnie wystarczającego pokrycia wyceną rynkową, więc metryki zwrotu pokazujemy jako b/d zamiast udawać 0,00%.', en: 'Portfolio history currently lacks enough market valuation coverage, so return metrics are shown as N/A instead of pretending they are 0.00%.' },
+  'performanceSections.returnsUnavailableDescription': { pl: 'Niektóre wyceny lub przeliczenia są niepełne. Sprawdź kursy walut i aktualność danych.', en: 'Some valuations or conversions are incomplete. Check exchange rates and data freshness.' },
   'performanceSections.period': { pl: 'Okres', en: 'Period' },
   'performanceSections.nominal': { pl: 'Nominalne', en: 'Nominal' },
   'performanceSections.real': { pl: 'Realne (po inflacji)', en: 'Real (inflation-adjusted)' },
@@ -406,9 +406,5 @@ export const portfolioMessages = {
   'performanceSections.bridgeAvailableDetail': {
     pl: 'Otwarcie, przepływy zewnętrzne, dochód, koszty i reszta przypisana do rynku + FX dla okresu {label}.',
     en: 'Opening value, external flows, income, costs and the residual attributed to market + FX for {label}.',
-  },
-  'performanceSections.bridgeUnavailableDetail': {
-    pl: 'Otwarcie i zamknięcie są dostępne, ale reszta nadal używa bieżącej podstawy wyceny dla okresu {label}.',
-    en: 'Opening and closing values are available, but the residual still follows the current valuation basis for {label}.',
   },
 } satisfies MessageCatalog

@@ -60,6 +60,7 @@ class PortfolioReturnsService(
                 asOf = today,
                 scope = history.scope,
                 periods = emptyList(),
+                returnInputsComplete = false,
                 rollingReturns = emptyList(),
                 drawdowns = PortfolioDrawdowns(
                     current = null,
@@ -114,6 +115,8 @@ class PortfolioReturnsService(
             asOf = history.until,
             scope = history.scope,
             periods = periods,
+            returnInputsComplete = history.hasCompleteScopedReturnInputs() &&
+                periods.none { (it.breakdown?.skippedFxTransactionCount ?: 0) > 0 },
             rollingReturns = buildRollingReturns(history),
             drawdowns = buildDrawdowns(history)
         )
@@ -625,7 +628,8 @@ data class PortfolioReturns(
     val periods: List<PortfolioReturnPeriod>,
     val rollingReturns: List<RollingReturnWindow>,
     val drawdowns: PortfolioDrawdowns,
-    val scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL
+    val scope: PortfolioPerformanceScope = PortfolioPerformanceScope.ALL,
+    val returnInputsComplete: Boolean? = null
 )
 
 data class PortfolioReturnPeriod(

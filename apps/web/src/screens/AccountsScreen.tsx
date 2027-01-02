@@ -14,10 +14,12 @@ import { formatCurrencyPln, formatPercent } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { labelAccountType } from '../lib/labels'
 import { t } from '../lib/messages'
+import { cashComplete, hasReliableGain, holdingValue } from '../lib/valuation'
 import { usePersistentState } from '../lib/persistence'
 import {
   calculateGainPct,
   describeHoldingGainRate,
+  formatBalance,
   formatPortfolioGainDisplay,
   labelPortfolioValuationState,
   parsePortfolioNumber,
@@ -67,11 +69,12 @@ export function AccountsContent() {
     () => [...accounts].sort((a, b) => compareAccounts(a, b, sortState)),
     [accounts, sortState],
   )
+  const weightsAvailable = accounts.every(cashComplete)
   const selectedAccount = sortedAccounts.find((account) => account.accountId === selectedAccountId) ?? sortedAccounts[0] ?? null
   const selectedAccountHoldings = useMemo(
     () => holdings
       .filter((holding) => holding.accountId === selectedAccount?.accountId)
-      .sort((left, right) => parsePortfolioNumber(right.currentValuePln ?? right.bookValuePln) - parsePortfolioNumber(left.currentValuePln ?? left.bookValuePln)),
+      .sort((left, right) => parsePortfolioNumber(holdingValue(right)) - parsePortfolioNumber(holdingValue(left))),
     [holdings, selectedAccount?.accountId],
   )
 
@@ -140,7 +143,8 @@ export function AccountsContent() {
                   </thead>
                   <tbody>
                     {sortedAccounts.map((account) => {
-                      const gainPct = calculateGainPct(account.totalCurrentValuePln, account.totalBookValuePln)
+                      const gainAvailable = hasReliableGain(account)
+                      const gainPct = gainAvailable ? calculateGainPct(account.totalCurrentValuePln, account.totalBookValuePln) : null
                       const isSelected = selectedAccount?.accountId === account.accountId
                       return (
                         <tr
@@ -170,7 +174,7 @@ export function AccountsContent() {
                             <div>
                               <p className="text-zinc-200">{labelAccountType(account.type)}</p>
                               <p className="text-xs text-zinc-400">
-                                {formatPercent(account.portfolioWeightPct)} {t('accountsScreen.ofPortfolio')}
+                                {formatPercent(weightsAvailable ? account.portfolioWeightPct : null)} {t('accountsScreen.ofPortfolio')}
                               </p>
                             </div>
                           </td>
@@ -184,15 +188,15 @@ export function AccountsContent() {
                           </td>
                           <td className={tdRight}>
                             <div>
-                              <p className="tabular-nums text-zinc-100">{formatCurrencyPln(account.cashBalancePln)}</p>
+                              <p className="tabular-nums text-zinc-100">{formatBalance(account, 'cash')}</p>
                               <p className="text-xs text-zinc-400">
-                                {t('accountsScreen.netContributions')} {formatCurrencyPln(account.netContributionsPln)}
+                                {t('accountsScreen.netContributions')} {formatBalance(account, 'contributions')}
                               </p>
                             </div>
                           </td>
                           <td className={tdRight}>
                             <div>
-                              <p className="tabular-nums text-zinc-100">{formatCurrencyPln(account.totalCurrentValuePln)}</p>
+                              <p className="tabular-nums text-zinc-100">{formatCurrencyPln(cashComplete(account) ? account.totalCurrentValuePln : null)}</p>
                               <p className="text-xs text-zinc-400">
                                 {t('accountsScreen.invested')} {formatCurrencyPln(account.investedCurrentValuePln)}
                               </p>
@@ -201,13 +205,13 @@ export function AccountsContent() {
                           <td className={tdRight}>
                             <div>
                               <p className={`tabular-nums ${
-                                account.valuedHoldingCount === 0
+                                !gainAvailable || account.valuedHoldingCount === 0
                                   ? 'text-zinc-400'
                                   : parsePortfolioNumber(account.totalUnrealizedGainPln) >= 0
                                     ? 'text-emerald-400'
                                     : 'text-red-400'
                               }`}>
-                                {formatPortfolioGainDisplay(parsePortfolioNumber(account.totalUnrealizedGainPln), account.valuedHoldingCount, language)}
+                                {formatPortfolioGainDisplay(gainAvailable ? parsePortfolioNumber(account.totalUnrealizedGainPln) : null, account.valuedHoldingCount, language)}
                               </p>
                               <p className="text-xs text-zinc-400">
                                 {describeHoldingGainRate(account.activeHoldingCount, account.valuedHoldingCount, gainPct, language)}
@@ -274,9 +278,8 @@ function compareAccounts(a: PortfolioAccountSummary, b: PortfolioAccountSummary,
     case 'cashBalancePln': return f * (parsePortfolioNumber(a.cashBalancePln) - parsePortfolioNumber(b.cashBalancePln))
     case 'totalCurrentValuePln': return f * (parsePortfolioNumber(a.totalCurrentValuePln) - parsePortfolioNumber(b.totalCurrentValuePln))
     case 'unrealizedGainPln': {
-      const gainA = parsePortfolioNumber(a.totalCurrentValuePln) - parsePortfolioNumber(a.totalBookValuePln)
-      const gainB = parsePortfolioNumber(b.totalCurrentValuePln) - parsePortfolioNumber(b.totalBookValuePln)
-      return f * (gainA - gainB)
+      if (!hasReliableGain(a) || !hasReliableGain(b)) return Number(hasReliableGain(b)) - Number(hasReliableGain(a))
+      return f * (parsePortfolioNumber(a.totalUnrealizedGainPln) - parsePortfolioNumber(b.totalUnrealizedGainPln))
     }
     default: return 0
   }
