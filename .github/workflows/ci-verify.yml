@@ -157,8 +157,8 @@ jobs:
         working-directory: apps/web
         run: npm run test:e2e:responsive
 
-      - name: Upload synthetic UI captures
-        if: ${{ !cancelled() }}
+      - name: Upload synthetic UI comparisons on failure
+        if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: responsive-ui

@@ -231,19 +231,23 @@ Append `-- --project=chromium` or `-- --project=webkit` to run a single engine.
 
 ## Screenshot maintenance
 
-The responsive regression suite uses synthetic data, intercepts API calls in the browser and
-checks the layout at ten viewport sizes. With a local web preview running, regenerate the five
-English screenshots with the following command.
+The responsive suite checks synthetic data at ten viewport sizes. On Linux the Chromium
+project also compares the five main views at 390, 834 and 1440 pixels against the committed
+Polish screenshots. CI saves the image differences for five days after a failed comparison.
+For intentional changes, review the differences and regenerate the baselines on the same
+Ubuntu image as CI with the Playwright browser installed from the lockfile.
 
 ```bash
 cd apps/web
-PORTFOLIO_DOC_SCREENSHOTS=1 \
-PORTFOLIO_E2E_BASE_URL=http://127.0.0.1:4174 \
-npx playwright test e2e/portfolio-visual.spec.ts
+npm run build
+PORTFOLIO_E2E_BUNDLED=1 npm run test:e2e:responsive -- --project=chromium --grep 'responsive portfolio' --update-snapshots
 ```
 
-Omit `PORTFOLIO_DOC_SCREENSHOTS` to test the Polish UI without changing the documentation.
-Set `PORTFOLIO_E2E_WEBKIT=1` to run with Playwright WebKit instead of Chrome.
+Generate the English documentation screenshots separately from `apps/web` after building.
+
+```bash
+PORTFOLIO_DOC_SCREENSHOTS=1 npm run test:e2e:responsive -- --project=chromium --grep 'responsive portfolio'
+```
 
 The separate integration screenshot suite temporarily replaces all canonical portfolio data. Run it only against a
 disposable loopback instance created for documentation; never point it at a personal or production

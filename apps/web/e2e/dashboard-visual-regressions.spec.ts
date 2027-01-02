@@ -32,12 +32,7 @@ test('dashboard history fills the wider card after an iPad rotates to portrait @
 
 test('navigation closes on rotation and the chart works with the keyboard @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await mockDashboardApi(page, async (url, body) => ({
-    body: url.pathname.endsWith('/portfolio/history/daily') ? { ...(body as object), points: [
-      { date: '2026-07-12', totalCurrentValuePln: '209000', netContributionsPln: '200000' },
-      { date: '2026-07-13', totalCurrentValuePln: '210000', netContributionsPln: '200000' },
-    ] } : body,
-  }))
+  await mockDashboardApi(page)
   await page.goto('/')
   const canvas = page.locator('[data-no-pull] canvas').first()
   await expect(canvas).toBeVisible()
@@ -257,7 +252,10 @@ async function mockDashboardApi(page: Page, transform?: (url: URL, body: unknown
         benchmarkSeriesIssueCount: 0,
         missingFxTransactions: 0,
         unsupportedCorrectionTransactions: 0,
-        points: [],
+        points: [
+          { date: '2026-07-12', totalCurrentValuePln: '209000', netContributionsPln: '200000', activeHoldingCount: 3, valuedHoldingCount: 3 },
+          { date: '2026-07-13', totalCurrentValuePln: '210000', netContributionsPln: '200000', activeHoldingCount: 3, valuedHoldingCount: 3 },
+        ],
       }
     } else if (pathname.endsWith('/portfolio/returns')) {
       body = {

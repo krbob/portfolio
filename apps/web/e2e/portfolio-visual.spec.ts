@@ -119,7 +119,14 @@ for (const [name, path, selector, limit] of screens) {
       if ([375, 390, 834, 1440].includes(width)) {
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
         const docs = process.env.PORTFOLIO_DOC_SCREENSHOTS === '1' && width === 1440
-        await page.screenshot({ path: docs ? '../../docs/screenshots/' + name + '.png' : info.outputPath(name + width + '.png'), animations: 'disabled' })
+        const compare = process.platform === 'linux' && info.project.name === 'chromium' &&
+          process.env.PORTFOLIO_DOC_SCREENSHOTS !== '1' && [390, 834, 1440].includes(width)
+        if (compare) {
+          await expect(page).toHaveScreenshot(name + '-' + width + '.png', { maxDiffPixelRatio: 0.0005 })
+        } else {
+          const path = docs ? '../../docs/screenshots/' + name + '.png' : info.outputPath(name + width + '.png')
+          await page.screenshot({ path, animations: 'disabled' })
+        }
       }
     }
   })
@@ -127,6 +134,22 @@ for (const [name, path, selector, limit] of screens) {
 
 test.describe('Chart interaction', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('YTD keeps the calendar result when the previous close is unavailable', async ({ page }) => {
+    await page.clock.setFixedTime(new Date(asOf + 'T15:43:00Z'))
+    await fixture(page)
+    await page.goto('/')
+    const daily = page.locator('.balance summary')
+    await expect(daily).toContainText(/927.*(Wynik od wczoraj|Return since yesterday)/i)
+    await page.locator('.period-row').getByText('YTD', { exact: true }).tap()
+    await expect(page.locator('.trend input[type=range]')).toHaveAttribute('max', '352')
+    await expect(daily).toContainText('927')
+    await daily.tap()
+    const detail = page.locator('.balance details')
+    await expect(detail).toContainText(/EDO/)
+    await expect(detail).toContainText(/poprzednim zamknięciem|previous close comparison/)
+    await expect(detail).not.toContainText('6 927')
+  })
 
   test('inspect dates, open the table and continue with the same period', async ({ page }) => {
     await fixture(page)
