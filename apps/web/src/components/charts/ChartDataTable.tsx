@@ -7,7 +7,7 @@ export interface ChartDataRow {
   cells: ReactNode[]
 }
 
-interface ChartDataTableProps {
+export interface ChartDataTableProps {
   caption: string
   columns: string[]
   rows: ChartDataRow[]

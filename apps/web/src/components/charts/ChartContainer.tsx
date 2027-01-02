@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import type { ChartDataTableProps } from './ChartDataTable'
 import { createChart, type IChartApi } from 'lightweight-charts'
 import { createPortfolioChartOptions, isInteractiveChartEnvironment } from '../../lib/chart-theme'
 
@@ -8,7 +9,8 @@ interface ChartContainerProps {
   subtitle?: string
   legend?: ReactNode
   headerControl?: ReactNode
-  dataTable?: ReactNode
+  dataTable?: ReactElement<ChartDataTableProps>
+  compact?: boolean
   onChartReady: (chart: IChartApi) => void | (() => void)
 }
 
@@ -19,12 +21,24 @@ export function ChartContainer({
   legend,
   headerControl,
   dataTable,
+  compact,
   onChartReady,
 }: ChartContainerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const onChartReadyRef = useRef(onChartReady)
   const initialHeightRef = useRef(height)
+  const [cursor, setCursor] = useState<string>()
+  const rows = dataTable?.props.rows ?? []
+  const active = cursor ? rows.findIndex(row => row.key === cursor) : -1
+  const row = rows[active < 0 ? rows.length - 1 : active]
+  const readout = row?.cells.map((cell, index) => index ? dataTable?.props.columns[index] + ' ' + cell : cell).join(' · ')
+  function pointAt(clientX: number) {
+    const node = containerRef.current
+    if (!node) return
+    const time = chartRef.current?.timeScale().coordinateToTime(clientX - node.getBoundingClientRect().left)
+    if (typeof time === 'string') setCursor(time)
+  }
   const [chartReady, setChartReady] = useState(false)
 
   useEffect(() => {
@@ -46,6 +60,7 @@ export function ChartContainer({
     const resizeObserver = new ResizeObserver(() => {
       if (containerRef.current) {
         chart.applyOptions({ width: containerRef.current.clientWidth })
+        chart.timeScale().fitContent()
       }
     })
     resizeObserver.observe(containerRef.current)
@@ -68,8 +83,8 @@ export function ChartContainer({
   }, [height])
 
   return (
-    <div data-no-pull>
-      {(title || legend || headerControl) && (
+    <div data-no-pull className={compact ? 'compact-chart' : 'chart'}>
+      {!compact && (title || legend || headerControl) && (
         <div className="mb-3 flex min-h-10 flex-col gap-3 md:flex-row md:items-start md:justify-between">
           {title && (
             <div className="min-w-0">
@@ -88,9 +103,20 @@ export function ChartContainer({
       <div
         ref={containerRef}
         className={`transition-opacity duration-300 ${chartReady ? 'opacity-100' : 'opacity-0'}`}
-        aria-hidden="true"
-        inert
+        onPointerMove={event => pointAt(event.clientX)}
+        onPointerDown={event => pointAt(event.clientX)}
+        onPointerLeave={event => { if (event.pointerType === 'mouse') setCursor(undefined) }}
+        onTouchMove={event => { if (event.touches.length === 1) pointAt(event.touches[0].clientX) }}
+        style={{ touchAction: 'pan-y pinch-zoom' }}
       />
+      {row && <div className="chart-cursor">
+        <input type="range" min={0} max={rows.length - 1} value={active >= 0 ? active : rows.length - 1}
+          aria-label={title} aria-valuetext={readout}
+          onFocus={() => setCursor(row.key)}
+          onBlur={() => setCursor(undefined)}
+          onChange={event => setCursor(rows[event.currentTarget.valueAsNumber].key)} />
+        {active >= 0 ? <output>{readout}</output> : <div className="flex flex-wrap gap-3">{compact ? legend : null}</div>}
+      </div>}
       {dataTable}
     </div>
   )

@@ -74,6 +74,19 @@ describe('dashboard saved valuation', () => {
     await act(async () => pending.forEach((finish) => finish()))
   })
 
+  it('keeps the backend daily comparison while handing the selected period to Performance', async () => {
+    const fallback = createAppFetchMock()
+    globalThis.fetch = vi.fn(async input => {
+      const response = await fallback(input)
+      if (!String(input).includes('/portfolio/overview')) return response
+      return Response.json({ ...await response.json(), previousCloseComplete: true, dailyChangePln: '-25.00', dailyChangePct: '-0.23' })
+    })
+    render(<MemoryRouter><I18nProvider><QueryClientProvider client={createTestQueryClient()}><App /></QueryClientProvider></I18nProvider></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'YTD' }))
+    expect(screen.getByText(formatSignedCurrencyPln(-25), { normalizer: value => value })).toBeVisible()
+    expect(screen.getByRole('link', { name: /Wyniki →/ })).toHaveAttribute('href', '/performance?period=YTD')
+  })
+
   it('warns about a failed analytical refresh before opening freshness details', async () => {
     globalThis.fetch = createAppFetchMock()
     const client = createTestQueryClient()

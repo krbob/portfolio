@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import type { PortfolioPerformanceScope } from '../api/read-model'
 import { ReadModelSnapshotStatus } from '../components/ReadModelSnapshotStatus'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -29,7 +30,9 @@ export function PerformanceScreen() {
   const { language } = useI18n()
   const [scope, setScope] = useState<PortfolioPerformanceScope>('ALL')
   const [tab, setTab] = useState<Tab>('charts')
-  const [period, setPeriod] = useState<Period>('MAX')
+  const [params] = useSearchParams()
+  const initial = params.get('period')
+  const [period, setPeriod] = useState<Period>(initial === 'MAX' || initial === 'YTD' ? initial : '1Y')
   const [unit, setUnit] = useState<Unit>('PLN')
   const unitViewportRef = useRef<UnitViewportSnapshot | null>(null)
 

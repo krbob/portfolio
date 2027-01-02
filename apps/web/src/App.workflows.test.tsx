@@ -1568,6 +1568,8 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('tab', { name: /^returns$/i }))
 
     expect(await screen.findByRole('heading', { name: /value-change bridge/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'MAX' }))
     expect(screen.getByText(/deposits \/ withdrawals/i)).toBeInTheDocument()
     expect(screen.getByText(/interest \/ coupons/i)).toBeInTheDocument()
     expect(screen.getByText(/^market \+ fx$/i)).toBeInTheDocument()

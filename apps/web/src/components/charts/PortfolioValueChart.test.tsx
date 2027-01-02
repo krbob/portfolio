@@ -165,7 +165,8 @@ describe('PortfolioValueChart', () => {
     expect(chartAddSeriesMock).toHaveBeenCalledTimes(2)
     expect(valueSeries.setData).toHaveBeenCalledTimes(1)
     expect(contributionsSeries.setData).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('[aria-hidden="true"]')).toHaveAttribute('inert')
+    expect(container.querySelector('[data-no-pull] [inert]')).toBeNull()
+    expect(container.querySelector('input[type=range]')).toHaveAttribute('aria-valuetext')
 
     rerender(
       <PortfolioValueChart
